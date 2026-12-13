@@ -4,7 +4,7 @@ Start with [contracts and recovery](wsprrypi-qualification.md) and [measurements
 
 ## Recoverable committed sources
 
-- WsprryPi, branch `codex/support-intake-qualification`, HEAD `69cc39dec7efee8e18c6ad6a4e6a35b23168ce43`. Review `AGENTS.md`, `support/dropbox-issuer/{README.md,worker.mjs,client.py,wrangler.jsonc,package-lock.json}`, `src/support_bundle_private_artifact.cpp`, and `scripts/maintainer/inspect_received_support_bundle.py`. The original worktree is locked against removal. The prompts and lab are outside this commit.
+- WsprryPi, branch `codex/support-intake-qualification`, HEAD `69cc39dec7efee8e18c6ad6a4e6a35b23168ce43`. Review `AGENTS.md`, `support/dropbox-issuer/{README.md,worker.mjs,client.py,wrangler.jsonc,package-lock.json}`, `src/support_bundle_private_artifact.cpp`, and `scripts/maintainer/inspect_received_support_bundle.py`. The original worktree was locked at handoff. See the [current source review](existing-project-integration.md) for availability. The prompts and lab are outside this commit.
 - QRSSMac, `main` at `4bc7945c639a60fa1594f12f703729173a7420d1`. See `docs/diagnostic-bundles.md`, `macos/QRSSMacSwiftApp/Sources/{DiagnosticBundleExport,DiagnosticManager,SupportBundleManifest}.swift`, and `tests/support_bundle_manifest_tests.swift`.
 
 ## Disposition of original dependencies
@@ -66,4 +66,4 @@ Disposable means unnecessary for this handoff. It grants no deletion authority. 
 
 ## Independence and retirement
 
-There are no remaining experimental worktree dependencies for the retained investigation. A developer can compare producer bytes, exercise faults, repeat the local matrix, and check the failed historical CPU decision offline. Exact randomized input replay and reenactment of provider provisioning are outside this scope. The original notices, sanitized measurements, and executable controls preserve the useful engineering results. Secure a durable copy of the Support Inbox changes before considering retirement. The worktree remains locked and removal needs separate authorization.
+There are no remaining experimental worktree dependencies for the retained investigation. A developer can compare producer bytes, exercise faults, repeat the local matrix, and check the failed historical CPU decision offline. Exact randomized input replay and reenactment of provider provisioning are outside this scope. The original notices, sanitized measurements, and executable controls preserve the useful engineering results. Secure a durable copy of the Support Inbox changes before considering retirement. Worktree removal requires separate authorization.

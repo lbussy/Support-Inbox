@@ -1,0 +1,20 @@
+# Threat model
+
+Assume an anonymous reporter controls the client, headers, hashes, archive, timing, and retry behavior. Consent belongs to the producer. Hash agreement establishes consistency only. The following controls are requirements for future implementation. The offline lab covers a subset under mocks.
+
+| Compromised boundary | Potential impact | Prevention and recovery |
+|---|---|---|
+| Reporter device | Unauthorized disclosure, fabricated context, or flooding | Require review and explicit consent, preserve local fallback, limit authorizations, and suspend abusive grants. Treat case IDs as public. |
+| Archive | Traversal, overwrite, parser failure, or exhaustion | Reject absolute paths, traversal, links, devices, aliases, duplicates, nested surprises, and malformed metadata. Enforce limits on actual output using isolated descriptor-relative staging. Stop, quarantine, and reconcile partial output. Never launch members or automatic previews. |
+| Receipt | Altered fields, duplicate keys, project confusion, or replacement of both files | Bound input before parsing. Authenticate the independent declaration, hash raw bytes, and check schema, key, artifact, and project. Quarantine mismatches and invalidate stale decisions. |
+| Coordinator | Unauthorized grants, storage exhaustion, or false declarations | Scope capabilities, serialize reservations, restrict destinations, and separate signing from decryption. Suspend intake, rotate exposed authority, and review affected records against independent evidence. A compromised declaration authority defeats that trust claim. |
+| Dropbox | Missing, revised, or substituted objects and ambiguous writes | Encrypt before upload. Bind file IDs, revisions, and both hash algorithms. Pause affected work, reconcile exact destinations, retain liability, and preserve local evidence. |
+| Support Inbox process | Corrupted state, unsafe promotion, or exposure through logs | Separate verification from disposition. Use transactional transitions, narrow permissions, bounded private logs, and recoverable backups. Isolate the host, restore known-good state, and revalidate before resuming. |
+| Private identities | Decryption of historical ciphertext or unauthorized future access | Use separate project identities and protected Keychain access. Revoke or retire compromised material, rotate recipients, and assess past disclosure. Rotation cannot recover lost confidentiality. |
+| Inspected plaintext | Exposure through synchronized folders, backups, screenshots, or mistaken cleanup | Restrict local access, review FileVault and backup scope, exclude sensitive notification details, and minimize retention. Contain affected copies and review access. Do not promise secure erasure on modern storage. |
+
+## Residual risk and review
+
+Rate limits cannot prevent all rejected requests from consuming shared capacity. Source pseudonyms may remain linkable. Receipt names and issue context can disclose private information even with encrypted payloads. Disable automatic external telemetry and crash submission by default. No automatic public posting or deletion.
+
+Exercise replay, concurrent leases, dropped responses, compromised pair replacement, disk exhaustion, cancellation, malicious archives, and cleanup races before qualification. Review unresolved risks and fail closed when evidence is missing. See [security reporting](../SECURITY.md), [storage controls](storage-abuse-prevention.md), and the [test strategy](testing.md).

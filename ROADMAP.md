@@ -1,0 +1,22 @@
+# Support Inbox roadmap
+
+[Section 19 of the plan](docs/implementation-plan.md) defines acceptance for each phase. Work requires explicit selection and the relevant Section 21 gates. The [research lab](Development/Qualification/README.md) is independent historical evidence. Its presence does not count as product implementation.
+
+| Phase | Scope | Status | Acceptance focus |
+|---|---|---|---|
+| 0 | Repository initialization and source reconciliation | Complete | Independent checkout, complete baseline, source reconciliation, reviewed links, and no production changes |
+| 1 | Contracts, threat model, and synthetic test infrastructure | Not started | Both producer contracts, hostile cases, synthetic inputs, and fail-closed local mocks |
+| 2 | Native macOS application foundation | Not started | Responsive native shell, menu bar lifecycle, accessibility, and Impeccable review |
+| 3 | Local persistence and processing coordinator | Not started | Migrations, job recovery, idempotence, and bounded private storage |
+| 4 | Cryptographic verification | Not started | Known answers, exact receipts, approved identities, and failure containment |
+| 5 | Archive inspection and project profiles | Not started | Safe offline inspection, partial bundles, quarantine, and persistent legacy labels |
+| 6 | Dropbox discovery and read-only intake | Not started | Read-only mocks, revision consistency, and cursor recovery. Separate approval for live tests |
+| 7 | Cloudflare upload coordination and storage qualification | Not started | Proven storage enforcement and Free thresholds with actual provider evidence |
+| 8 | WsprryPi producer integration | Not started | Gate G, both WsprryPi paths, v1 compatibility, and local export |
+| 9 | QRSSMac producer integration | Not started | Gate H, ordinary ZIP fallback, encrypted submission, consent, and partial evidence |
+| 10 | Retention, cleanup, and maintenance | Not started | Cleanup preview, durable accounting, explicit approval, and Gate I for remote deletion tests |
+| 11 | Release qualification | Not started | Security, installation, migration, recovery, and reproducibility. Gates J and K remain separate |
+
+The next proposed assignment is Phase 1, contracts, threat model, and synthetic test infrastructure. The existing [threat model](docs/threat-model.md) is a planning baseline. Phase 1 must translate it into precise contracts and testable requirements. No subsequent work is authorized by this roadmap.
+
+Review [open decisions](docs/decisions/README.md) before dependent work. A failed public transport gate leaves manual intake available. Describe any limited offline release accurately and obtain separate release authorization.

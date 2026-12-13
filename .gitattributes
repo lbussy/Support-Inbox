@@ -1,0 +1,17 @@
+* text=auto
+*.md text eol=lf
+*.swift text eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.csv text eol=lf
+*.sha256 text eol=lf
+*.png binary
+*.jpg binary
+*.icns binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.age binary
+*.sqlite binary

@@ -1,0 +1,32 @@
+# Proposed architecture
+
+Support Inbox is intended to run on the maintainer’s Apple silicon Mac. The [research lab](../Development/Qualification/README.md) demonstrates isolated experiments. No production client, service, database, or application has been built in this repository.
+
+## From reporter to maintainer
+
+| Owner | Responsibility | What crosses the boundary |
+|---|---|---|
+| WsprryPi or QRSSMac | Collect diagnostics, obtain consent, preserve local export, and encrypt new secure submissions | Ciphertext and a bounded project-specific receipt. Legacy ZIP files use manual import. |
+| Cloudflare coordinator | Check eligibility, reserve capacity, control provider operations, and retain the authenticated declaration | Operation-scoped authority for the reporter and trusted submission metadata for the Mac |
+| Qualified transfer mechanism | Enforce actual byte counts and exclusive offsets before commit | An exact object pair at a reserved location |
+| Dropbox | Hold temporary objects while the Mac is offline | File identity, revision, provider digest, and bytes through outbound HTTPS |
+| Support Inbox | Discover, reconcile, verify, decrypt with approval, inspect, and quarantine | Private local files and a per-check record for maintainer review |
+| Maintainer | Decide acceptance, support action, resolution, and retention | Explicit decisions. Remote cleanup needs separate authority. |
+
+The Mac needs no public listener. The first Dropbox client should have read-only metadata and content access. Persist each page with its cursor in a transaction. Bind downloads to provider identity and revision, enforce actual length, and invalidate stale results when metadata changes. Resume on restart, wake, or restored connectivity. Re-enumerate expired cursors without duplicate processing. A full backlog must stop new admissions safely.
+
+## Application boundaries
+
+A proposed SwiftUI and AppKit shell owns the menu bar, inbox, settings, and optional login launch. Closing the window leaves monitoring available. Keep status accessible without color and avoid sensitive notification text. Use explicit interfaces for the coordinator, provider, Keychain, cryptographic operations, archive inspection, project profiles, persistence, retention, and alerts. Replace external dependencies with deterministic mocks in routine tests.
+
+The proposed SQLite layer serializes migrations, jobs, revision identities, verification outcomes, dispositions, and bounded activity history. Keep secrets in Keychain and diagnostic contents in restricted application storage outside synchronized folders. Reconcile interrupted downloads, temporary plaintext, and filesystem promotion against durable intent. Preserve ambiguous evidence. Bound jobs, disk, memory, and time independently.
+
+## Trust and disposition
+
+1. Discover and pair within a trusted project boundary. A download establishes local possession only.
+2. Verify the exact receipt digest against the trusted declaration, validate the profile, and check ciphertext length, ordinary SHA-256, Dropbox content hash, and expected object identity.
+3. Await explicit decryption approval. Use an approved project key and maintained age implementation. Require authenticated completion and original archive length and hash before structural inspection.
+4. Inspect hostile content privately. A passing profile makes a submission ready for review. Only the maintainer may accept it. Manual legacy imports retain their unverified classification.
+5. Review resolution and retention independently of remote cleanup. No successful transition implicitly deletes evidence.
+
+See the [threat model](threat-model.md), [storage rules](storage-abuse-prevention.md), [source reconciliation](existing-project-integration.md), and [decisions](decisions/README.md).

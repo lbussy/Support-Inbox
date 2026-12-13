@@ -1,14 +1,14 @@
 # Support Inbox implementation prompt
 
-Use this prompt with the complete 27-section **Support Inbox — Comprehensive Implementation Plan**. Supply the plan separately until an approved copy is available in the repository. The repository already contains the [research handoff](../wsprrypi-qualification.md) and the [offline lab](../../Development/Qualification/README.md). Their presence does not establish completion of Phase 0 or authorize any phase.
+Use this prompt with the complete 27-section [Support Inbox implementation plan](../implementation-plan.md). The repository already contains the [research handoff](../wsprrypi-qualification.md) and the [offline lab](../../Development/Qualification/README.md). Their presence does not establish completion of Phase 0 or authorize any phase.
 
-The owner can use this instruction to authorize the remaining Phase 0 work.
+The following example applies only if the owner explicitly requests a Phase 0 review. Check the [roadmap](../../ROADMAP.md) before selecting work.
 
 > Execute Phase 0 only under Gate A. Verify the existing checkout, reconcile the source references read-only, and complete and validate the documentation and repository configuration. Preserve the qualification lab and evidence. Stop after reporting. Do not stage, commit, push, or begin Phase 1.
 
 ## Establish the assignment
 
-Read the owner's current instruction, the complete plan, and applicable repository instructions before acting. Use the supplied plan initially and the owner's approved copy in `docs/implementation-plan.md` once available. If the plan is missing, incomplete, or materially inconsistent with another supplied version, identify the missing authority before proceeding. Do not reconstruct it from this prompt. Treat Section 27 as a handoff template, never as a standing instruction to restart initialization.
+Read the owner's current instruction, the complete plan, and applicable repository instructions before acting. Use the repository plan and any explicit owner amendments. If the plan is missing, incomplete, or materially inconsistent with another supplied version, identify the missing authority before proceeding. Do not reconstruct it from this prompt. Treat Section 27 as a handoff template, never as a standing instruction to restart initialization.
 
 Identify the one phase the owner has authorized and the applicable gates in Section 21. State the intended deliverables, permitted repositories, exclusions, and validation boundary. The sample instruction above becomes active only when issued by the owner. A request to draft or review a prompt, a roadmap entry, an open gate alone, or completion of an earlier phase does not select or authorize further work. Honor existing explicit authorization within its scope. Stop at the selected phase. In every phase, preserve existing work and do not stage, commit, push, publish, deploy, or open a pull request without explicit authorization for that action. Keep adjacent repositories read-only except for separately authorized producer changes. Use Impeccable whenever implementing or reviewing UI.
 

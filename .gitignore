@@ -1,3 +1,32 @@
+# Reserve intake directories except for Swift source files in source trees.
+Incoming/
+Staging/
+Verified/
+Quarantine/
+Resolved/
+
+# The Swift source tree may use lifecycle names as module directories.
+!**/Sources/**/Incoming/
+**/Sources/**/Incoming/**
+!**/Sources/**/Incoming/**/
+!**/Sources/**/Incoming/**/*.swift
+!**/Sources/**/Staging/
+**/Sources/**/Staging/**
+!**/Sources/**/Staging/**/
+!**/Sources/**/Staging/**/*.swift
+!**/Sources/**/Verified/
+**/Sources/**/Verified/**
+!**/Sources/**/Verified/**/
+!**/Sources/**/Verified/**/*.swift
+!**/Sources/**/Quarantine/
+**/Sources/**/Quarantine/**
+!**/Sources/**/Quarantine/**/
+!**/Sources/**/Quarantine/**/*.swift
+!**/Sources/**/Resolved/
+**/Sources/**/Resolved/**
+!**/Sources/**/Resolved/**/
+!**/Sources/**/Resolved/**/*.swift
+
 # Local tools, caches, and build products
 .DS_Store
 .AppleDouble
@@ -37,11 +66,7 @@ Private/
 PrivateEvidence/
 LocalData/
 LocalRuns/
-Incoming/
-Staging/
-Verified/
-Quarantine/
-Resolved/
+# Sensitive file types remain excluded even inside source trees.
 *.receipt.json
 *.age
 *.zip
@@ -51,3 +76,12 @@ Resolved/
 *.sqlite3
 *.db
 *.log
+
+# Local distribution and package output
+.swiftpm/xcode/
+/build/
+/dist/
+*.dmg
+*.pkg
+*.sqlite3-*
+*.db-*

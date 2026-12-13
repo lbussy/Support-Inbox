@@ -1,0 +1,2633 @@
+# Support Inbox — Comprehensive Implementation Plan
+
+> This is the supplied proposal. Its authorization status, checkout assumptions, and Section 27 prompt describe the initial handoff. See the [roadmap](../ROADMAP.md), [current execution prompt](development/implementation-prompt.md), and [preservation inventory](qualification-inventory.md) for present status and replacements for the historical worktree. Source paths are relative to the named repository. No phase is authorized by this document.
+
+- **Repository:** [lbussy/Support-Inbox](https://github.com/lbussy/Support-Inbox)
+- **Application name:** Support Inbox
+- **Primary platform:** macOS, Apple silicon
+- **Initial supported projects:** WsprryPi and QRSSMac
+- **Status:** Proposed architecture and implementation plan
+- **Operating cost objective:** $0 incremental recurring infrastructure expense
+- **Implementation authorization:** None at this time
+
+---
+
+# 1. Executive summary
+
+Support Inbox will be a standalone, native macOS application for receiving, validating, organizing, and processing diagnostic support submissions from multiple software projects.
+
+It will reside in the macOS menu bar, optionally launch at login, and monitor dedicated Dropbox intake locations for new submissions.
+
+The application will provide a trusted, maintainer-controlled environment for expensive and security-sensitive operations, including cryptographic hash verification, authenticated decryption, archive inspection, diagnostic validation, and submission management.
+
+Cloudflare Workers will remain responsible for lightweight authorization, abuse prevention, quota enforcement, upload coordination, and submission tracking within the Workers Free plan.
+
+Dropbox will provide temporary encrypted storage and transport.
+
+The architecture must allow reporters to submit diagnostics while the maintainer's Mac is offline. Processing will resume automatically when the Mac becomes available.
+
+The initial implementation will support WsprryPi and QRSSMac through separate project-specific validation profiles, with common infrastructure shared between them.
+
+The design must accommodate additional projects without requiring another application or duplicating the underlying intake infrastructure.
+
+---
+
+# 2. Background and existing evidence
+
+## 2.1 Why this project exists
+
+WsprryPi's support intake qualification work investigated automatic encrypted diagnostic submission through Cloudflare Workers and Dropbox.
+
+The primary constraints were:
+
+- Preserve anonymous support reporting.
+- Avoid exposing Dropbox credentials.
+- Prevent unrestricted storage consumption.
+- Enforce upload limits.
+- Maintain independent cryptographic integrity verification.
+- Preserve local diagnostic collection.
+- Avoid recurring infrastructure charges.
+- Keep private decryption keys under maintainer control.
+
+The existing experimental architecture attempted to stream a complete encrypted archive through a Cloudflare Worker, validate its SHA-256 digest, and forward it into a controlled storage session.
+
+The experiment demonstrated a significant CPU limitation.
+
+## 2.2 Existing Cloudflare benchmark evidence
+
+An isolated external benchmark was performed on December 13, 2026, using synthetic encrypted diagnostic data.
+
+The benchmark used:
+
+- A temporary experimental Cloudflare Worker.
+- A private loopback storage consumer.
+- An isolated SQLite-backed Durable Object.
+- A protected temporary HTTP endpoint.
+- No actual Dropbox storage.
+- No production diagnostic submissions.
+
+The temporary resources were removed following the experiment.
+
+### Results
+
+| Operation | 64 KiB CPU | 25 MiB CPU |
+|---|---:|---:|
+| Authorization | 3 ms | 1 ms |
+| Upload | 4 ms | 234 ms |
+| Completion | 2 ms | 1 ms |
+| Private storage consumer | 0 ms | 124 ms |
+
+The 25 MiB upload reported 658 ms of wall time and 234 ms of CPU time.
+
+These measurements were subsequently verified against the original Cloudflare invocation logs.
+
+The private storage consumer was separately instrumented. Its CPU consumption cannot safely be subtracted from the upload measurement.
+
+Cloudflare permits occasional CPU overruns through runtime enforcement flexibility. A successful invocation does not demonstrate sustainable Free-plan operation.
+
+The applicable Free-plan allowance is 10 ms of CPU per HTTP invocation.
+
+References:
+
+- [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
+- [Cloudflare Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
+- [Workers invocation telemetry](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+
+## 2.3 Existing local optimization evidence
+
+Additional isolated local experiments used Cloudflare's `workerd` runtime on Apple silicon with synthetic 25 MiB archives.
+
+Approximate median batch-average local CPU consumption was:
+
+| Stream chunk size | Controlled streaming | SHA-256 alone | Streaming with SHA-256 |
+|---|---:|---:|---:|
+| 4 KiB | 60.8 ms | 15.8 ms | 79.2 ms |
+| 64 KiB | 29.2 ms | 9.2 ms | 37.5 ms |
+| 256 KiB | 26.7 ms | 8.3 ms | 35.0 ms |
+
+These measurements establish useful optimization relationships. They cannot predict Cloudflare production CPU consumption.
+
+The findings indicate that removing SHA-256 verification alone is unlikely to establish reliable Free-plan operation for a JavaScript-controlled, single-request streaming intermediary.
+
+## 2.4 Architectural decision arising from the investigation
+
+Move independent end-to-end cryptographic verification to a trusted maintainer application.
+
+Retain enforceable pre-storage controls through a separately qualified upload mechanism.
+
+The project must preserve this distinction throughout implementation.
+
+**Local verification protects acceptance integrity. Pre-storage controls protect storage capacity. Both are required.**
+
+---
+
+# 3. Existing project references
+
+The following repositories contain the source material necessary to begin implementation.
+
+They remain independent repositories with separate authorization and change boundaries.
+
+## 3.1 WsprryPi
+
+Repository:
+
+[WsprryPi/WsprryPi](https://github.com/WsprryPi/WsprryPi)
+
+Existing experimental worktree:
+
+```text
+WsprryPi (historical qualification worktree)
+```
+
+Branch:
+
+```text
+codex/support-intake-qualification
+```
+
+Reviewed base revision:
+
+```text
+69cc39dec7efee8e18c6ad6a4e6a35b23168ce43
+```
+
+Important experimental materials include untracked files. A fresh clone or checkout of the base revision alone will not reproduce all existing evidence.
+
+### Required reference material
+
+| Path | Purpose |
+|---|---|
+| AGENTS.md (`AGENTS.md`) | Repository boundaries |
+| Qualification requirements (`docs/development/support-intake-qualification-prompt.md`) | Existing security and qualification requirements |
+| Execution prompt (`docs/development/support-intake-qualification-execution-prompt.md`) | Existing implementation instructions |
+| Production support issuer (`support/dropbox-issuer/`) | Dropbox submission implementation |
+| Maintainer inspector (`scripts/maintainer/inspect_received_support_bundle.py`) | Receipt validation, decryption, and archive inspection |
+| Experimental assessment (`support/dropbox-issuer/lab/ASSESSMENT.md`) | Architecture findings |
+| Experimental results (`support/dropbox-issuer/lab/RESULTS.md`) | Local benchmark evidence |
+| State and recovery (`support/dropbox-issuer/lab/STATE.md`) | Submission state and recovery |
+| Resource budget (`support/dropbox-issuer/lab/BUDGET.md`) | Capacity analysis |
+| Gate 2 report (`support/dropbox-issuer/lab/runs/g2-screen-01/report.md`) | External benchmark evidence |
+
+Preserve these materials throughout Support Inbox development.
+
+Do not copy private experimental fixtures, credentials, capabilities, or account-specific information into the new repository.
+
+## 3.2 QRSSMac
+
+Local repository:
+
+```text
+QRSSMac
+```
+
+Reviewed branch and revision:
+
+```text
+main
+4bc7945
+```
+
+### Required reference material
+
+| Path | Purpose |
+|---|---|
+| AGENTS.md (`AGENTS.md`) | Repository instructions |
+| Diagnostic bundle documentation (`docs/diagnostic-bundles.md`) | Existing diagnostic behavior |
+| Tester support guide (`docs/tester-support-guide.md`) | Current reporting workflow |
+| DiagnosticBundleExport.swift (`macos/QRSSMacSwiftApp/Sources/DiagnosticBundleExport.swift`) | ZIP generation |
+| DiagnosticManager.swift (`macos/QRSSMacSwiftApp/Sources/DiagnosticManager.swift`) | Diagnostic collection |
+| SupportBundleManifest.swift (`macos/QRSSMacSwiftApp/Sources/SupportBundleManifest.swift`) | Existing manifest contract |
+| MenuBarController.swift (`macos/QRSSMacSwiftApp/Sources/MenuBarController.swift`) | Native menu bar implementation |
+| QRSSMacAgent.swift (`macos/QRSSMacSwiftApp/Agent/QRSSMacAgent.swift`) | Background application patterns |
+| FtpCredentialBroker.swift (`macos/QRSSMacSwiftApp/Sources/FtpCredentialBroker.swift`) | Keychain implementation patterns |
+| Manifest tests (`tests/support_bundle_manifest_tests.swift`) | Existing diagnostic contract tests |
+
+QRSSMac currently creates ordinary ZIP archives through its native application.
+
+No automated Dropbox diagnostic transport, external cryptographic receipt, or age encryption implementation was identified in the reviewed repository.
+
+Existing operator-managed Dropbox transfers must remain available during migration.
+
+---
+
+# 4. Project goals
+
+## 4.1 Primary goals
+
+1. Provide a single native macOS application for multiple support intake projects.
+2. Remain available through the macOS menu bar.
+3. Support automatic discovery of pending Dropbox submissions.
+4. Independently validate incoming diagnostic artifacts.
+5. Preserve end-to-end encryption and maintainer-controlled decryption.
+6. Prevent unverified artifacts from being accepted as trustworthy.
+7. Enforce bounded local and remote resource consumption.
+8. Recover safely from application crashes, network outages, and interrupted operations.
+9. Preserve the existing WsprryPi diagnostic receipt contract.
+10. Support existing QRSSMac ZIP files while establishing a secure future submission format.
+11. Maintain Cloudflare Workers Free compatibility.
+12. Avoid mandatory recurring infrastructure expenses.
+13. Provide comprehensible operational status and actionable failure information.
+14. Maintain a reviewable, privacy-conscious local processing history.
+
+## 4.2 Non-goals
+
+The initial project will not:
+
+- Replace Dropbox.
+- Provide a general-purpose Dropbox client.
+- Operate a publicly accessible server on the maintainer's Mac.
+- Require inbound port forwarding.
+- Require the maintainer's Mac to remain continuously online.
+- Run diagnostic collection or radio hardware.
+- Automatically execute uploaded scripts or binaries.
+- Automatically install diagnostic content.
+- Automatically modify reporter configurations.
+- Automatically publish diagnostic information.
+- Automatically create GitHub issues.
+- Require paid Cloudflare infrastructure.
+- Require a separate hosted database.
+- Implement a generalized third-party plugin marketplace.
+- Replace either project's native diagnostic collection implementation.
+- Redesign either project's operator interface without separate authorization.
+
+---
+
+# 5. System architecture
+
+```text
+ ┌──────────────────────┐       ┌──────────────────────┐
+ │      WsprryPi        │       │       QRSSMac        │
+ │                      │       │                      │
+ │ Collect diagnostics  │       │ Collect diagnostics  │
+ │ Generate TAR.GZ      │       │ Generate ZIP         │
+ │ Encrypt archive      │       │ Encrypt archive      │
+ │ Generate receipt     │       │ Generate receipt     │
+ └──────────┬───────────┘       └──────────┬───────────┘
+            │                              │
+            └──────────────┬───────────────┘
+                           │
+                           ▼
+              ┌─────────────────────────┐
+              │   Cloudflare Workers    │
+              │                         │
+              │ Authorization           │
+              │ Abuse protection        │
+              │ Quota reservation       │
+              │ Upload coordination     │
+              │ Submission ledger       │
+              └────────────┬────────────┘
+                           │
+                   Bounded transfer
+                           │
+                           ▼
+              ┌─────────────────────────┐
+              │        Dropbox          │
+              │                         │
+              │ Encrypted submissions   │
+              │ Receipts                │
+              │ Pending intake          │
+              └────────────┬────────────┘
+                           │
+                   Outbound HTTPS
+                           │
+                           ▼
+ ┌──────────────────────────────────────────────────────┐
+ │                    Support Inbox                     │
+ │                                                      │
+ │  ┌────────────────┐      ┌────────────────────────┐  │
+ │  │ Dropbox client │      │ Submission coordinator │  │
+ │  └────────────────┘      └────────────────────────┘  │
+ │                                                      │
+ │  ┌────────────────┐      ┌────────────────────────┐  │
+ │  │ Receipt checks │      │ Cryptographic checks   │  │
+ │  └────────────────┘      └────────────────────────┘  │
+ │                                                      │
+ │  ┌────────────────┐      ┌────────────────────────┐  │
+ │  │ WsprryPi       │      │ QRSSMac                │  │
+ │  │ validator      │      │ validator              │  │
+ │  └────────────────┘      └────────────────────────┘  │
+ │                                                      │
+ │  ┌────────────────┐      ┌────────────────────────┐  │
+ │  │ SQLite ledger  │      │ macOS Keychain         │  │
+ │  └────────────────┘      └────────────────────────┘  │
+ │                                                      │
+ │  Verified storage · Quarantine · Retention · Alerts   │
+ └──────────────────────────────────────────────────────┘
+```
+
+## 5.1 Responsibility boundaries
+
+| Responsibility | Owner |
+|---|---|
+| Diagnostic collection | Producing application |
+| Reporter review and consent | Producing application |
+| Encryption | Producing application |
+| Receipt generation | Producing application |
+| Authorization | Cloudflare |
+| Public abuse prevention | Cloudflare |
+| Remote resource reservation | Cloudflare |
+| Transfer size enforcement | Qualified upload mechanism |
+| Temporary storage | Dropbox |
+| Submission discovery | Support Inbox |
+| Independent hash verification | Support Inbox |
+| Authenticated decryption | Support Inbox |
+| Archive inspection | Support Inbox |
+| Final acceptance | Support Inbox |
+| Local retention | Support Inbox |
+| Remote cleanup | Explicitly authorized maintenance mechanism |
+| Human support decisions | Maintainer |
+
+---
+
+# 6. Storage abuse prevention
+
+This is a mandatory architectural acceptance criterion.
+
+The final implementation must demonstrate enforceable storage bounds before enabling unattended public submissions.
+
+## 6.1 Threat model
+
+Assume an attacker can:
+
+- Obtain publicly available client source code.
+- Construct arbitrary HTTP requests.
+- Ignore all client-side validation.
+- Submit arbitrary filenames and file contents.
+- Supply incorrect file sizes.
+- Supply fabricated hashes.
+- Replay authorization capabilities.
+- Interrupt uploads at arbitrary points.
+- Request multiple concurrent authorizations.
+- Attempt unauthorized cross-project submissions.
+- Send archives designed to exhaust local disk or memory.
+- Consume Free-plan capacity through rejected requests.
+
+Clients are untrusted.
+
+Client-provided metadata can establish consistency when independently checked. It cannot establish reporter identity or benign intent.
+
+## 6.2 Upload mechanism candidates
+
+Three candidates should be evaluated before selecting the production transport.
+
+| Candidate | Free-plan prospects | Storage enforcement | Recommendation |
+|---|---|---|---|
+| Direct temporary Dropbox upload links | Favorable | Insufficient until proven | Restricted fallback |
+| Single-request controlled Worker streaming | Unfavorable based on existing evidence | Potentially enforceable | Optimization experiment only |
+| Bounded multi-request Worker upload sessions | Promising but unqualified | Potentially enforceable | Preferred investigation |
+
+### Preferred investigation — bounded upload sessions
+
+The reporter divides the encrypted artifact into bounded transfer units.
+
+Cloudflare authorizes each unit against a durable upload ledger and forwards it into a server-controlled Dropbox upload session.
+
+Dropbox supports sequential upload sessions using `upload_session/start`, `upload_session/append_v2`, and `upload_session/finish`.
+
+Reference: [Dropbox Files API](https://dropbox.github.io/SwiftyDropbox/api-docs/latest/Classes/FilesRoutes.html)
+
+Initial candidate sizes:
+
+- 128 KiB.
+- 256 KiB.
+- 512 KiB.
+- 1 MiB.
+
+The initial engineering preference is 256 KiB, pending qualification.
+
+A 25 MiB submission would require 100 transfer requests at that size.
+
+Each request must independently enforce:
+
+- Valid project.
+- Valid authorization.
+- Valid submission identity.
+- Correct expected offset.
+- Correct expected length.
+- Remaining byte allowance.
+- Unexpired reservation.
+- Permitted operation.
+- Exclusive active transfer ownership.
+- Bounded request processing.
+- Explicit cancellation and timeout behavior.
+
+The Worker must never expose Dropbox OAuth tokens or upload session identifiers to the reporter.
+
+### Important optimization
+
+The Worker no longer needs to calculate the ordinary SHA-256 of the entire encrypted archive.
+
+The Mac performs that verification after downloading the stored object.
+
+The intermediary must still establish actual transferred length and session consistency.
+
+It must prevent an invalid suffix, truncated request, ambiguous retry, or concurrent upload from producing an accepted oversized object.
+
+Where supported, Dropbox's per-call content hash checking should be evaluated as an additional transport safeguard.
+
+## 6.3 Offset and retry handling
+
+The upload ledger must atomically reserve the next permitted operation before contacting Dropbox.
+
+A successful append advances the durable offset.
+
+If the Worker loses the provider response:
+
+1. Mark the operation uncertain.
+2. Prevent further unrelated operations.
+3. Reconcile the provider's reported offset using documented upload-session behavior.
+4. Accept an already-applied operation only when the expected identity, offset, and consistency checks are satisfied.
+5. Otherwise abandon or quarantine the session.
+
+Retry handling must never blindly append the same bytes twice.
+
+A lost final commit response must trigger metadata reconciliation against the exact reserved destination before any repeated commit attempt.
+
+## 6.4 Unnamed session protection
+
+An upload must remain uncommitted until:
+
+- All expected transfer units have succeeded.
+- Actual byte accounting matches the reservation.
+- The expected final offset has been reached.
+- The authorization remains valid.
+- No unresolved transfer operation exists.
+- The destination remains reserved exclusively for that submission.
+
+Dropbox session expiration, abandoned-session behavior, and storage accounting must be independently verified during authorized provider qualification.
+
+Dropbox documents a seven-day maximum upload-session lifetime. The shorter application authorization lifetime must remain independently enforceable.
+
+## 6.5 Proposed initial resource limits
+
+These are conservative proposed starting values. Confirm them against actual Dropbox capacity and representative project artifacts before deployment.
+
+| Resource | Proposed initial limit |
+|---|---:|
+| WsprryPi encrypted artifact | 25 MiB |
+| QRSSMac encrypted artifact | 50 MiB provisional |
+| Receipt | 16 KiB maximum transport envelope |
+| Global submissions per UTC day | 8 |
+| Per-project submissions per UTC day | 6 |
+| Active concurrent submissions | 2 |
+| Active transfer operations per submission | 1 |
+| Total reserved and pending remote storage | 500 MiB |
+| Submission authorization lifetime | 30 minutes |
+| Maximum active upload lifetime | 60 minutes |
+| Transfer retries | 3 per unit |
+| Automated acceptance retries | 3 before review |
+| Unmatched submission review | 14 days |
+
+Existing receipt contracts may enforce stricter limits. Preserve those limits within the common transport envelope.
+
+The proposed reservation lifetimes must be tested against slow upload connections. Extend them only through controlled, bounded renewal.
+
+## 6.6 Storage reservation accounting
+
+Maintain a durable accounting model for:
+
+```text
+Available intake capacity
+    = Configured intake capacity
+    - Pending committed objects
+    - Active upload reservations
+    - Uncertain transfer reservations
+    - Quarantined remote objects
+    - Abandoned session allowance
+    - Safety reserve
+```
+
+Authorization must fail closed when capacity cannot be established.
+
+Releasing a reservation requires confirmed expiration without residual liability, confirmed provider cleanup, or reconciliation establishing the correct outstanding storage charge.
+
+Downloading a submission to the Mac does not independently authorize releasing remote storage capacity.
+
+The system must also account for the Dropbox account's actual available capacity and unrelated storage use. Use a dedicated storage allocation where possible.
+
+## 6.7 Additional abuse controls
+
+Implement:
+
+- Per-project upload enablement.
+- Global emergency intake disablement.
+- Bounded per-origin or privacy-preserving rate limits.
+- Challenge verification for anonymous reporting where appropriate.
+- One-time authorization.
+- Replay-resistant opaque capabilities with at least 256 bits of randomness.
+- Separate capabilities for distinct operations.
+- Strict project and destination binding.
+- Server-generated filenames and paths.
+- Existing issue-specific restrictions where applicable.
+- Bounded authorization and completion payloads.
+- No automatic notification of unverified submissions.
+- No unrestricted GitHub posting mechanism.
+
+A public endpoint can still consume request capacity through rejected traffic. No architecture should promise immunity from Free-plan denial of service.
+
+## 6.8 Mandatory fallback policy
+
+If bounded public uploads cannot satisfy both storage enforcement and Free-plan CPU requirements, automated public uploads must remain disabled.
+
+Permitted fallbacks include:
+
+- Existing manual diagnostic transfer.
+- Maintainer-issued, narrowly controlled upload invitations after explicit residual-risk acceptance.
+- Manual local import into Support Inbox.
+
+Do not silently activate unrestricted direct Dropbox uploads or paid infrastructure.
+
+---
+
+# 7. Cloudflare Free capacity model
+
+Current published limits must be rechecked before deployment.
+
+| Resource | Published Free allowance |
+|---|---:|
+| Worker requests | 100,000/day |
+| Worker CPU | 10 ms per HTTP invocation |
+| Worker memory | 128 MB |
+| Worker subrequests | 50 per invocation |
+| Durable Object requests | 100,000/day |
+| Durable Object duration | 13,000 GB-seconds/day |
+| SQLite rows read | 5 million/day |
+| SQLite rows written | 100,000/day |
+| SQLite storage | 5 GB total |
+
+Workers Free supports SQLite-backed Durable Objects.
+
+References:
+
+- [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
+- [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
+- [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+
+## 7.1 Illustrative workload
+
+Assume eight 25 MiB submissions per day using 256 KiB transfer units.
+
+| Activity | Daily operations |
+|---|---:|
+| Authorizations | 8 |
+| Transfer requests | 800 |
+| Submission completions | 8 |
+| Base Worker requests | 816 |
+
+This represents approximately 0.82% of the published Worker request allowance.
+
+The calculation excludes retries, status checks, challenges, rejected traffic, maintenance, and other Workers sharing the same account.
+
+Four Durable Object requests per transfer would produce approximately 3,200 requests before surrounding operations.
+
+At ten actual SQLite row writes per transfer, transfer bookkeeping would consume approximately 8,000 row writes.
+
+These are illustrative estimates. Actual usage must be measured, including indexes, updates, cleanup, duplicate requests, and the cost of failed operations.
+
+## 7.2 Engineering acceptance thresholds
+
+Preserve the existing qualification margins.
+
+| Metric | Required result |
+|---|---:|
+| Maximum relevant Worker invocation CPU | <10 ms |
+| p95 CPU | ≤7 ms |
+| p99 CPU | ≤8 ms |
+| Valid submission integrity mismatches | 0 |
+| Accepted oversized objects | 0 |
+| Accepted malformed submissions | 0 |
+| Duplicate commits | 0 |
+| Unbounded reservations | 0 |
+| Unexpected infrastructure charges | $0 |
+
+Apply CPU criteria separately to authorization, maximum-size transfer units, final transfer units, completion, reconciliation, and maintenance operations.
+
+Cloudflare rounds invocation CPU and wall measurements down to whole milliseconds. Where available, obtain finer-grained measurements or use conservative interpretation around the acceptance thresholds.
+
+Do not use average CPU, occasional platform tolerance, or successful HTTP responses as substitutes for qualification.
+
+## 7.3 Deployment cost boundary
+
+The architecture must remain functional without:
+
+- Workers Paid.
+- Workers Unbound billing upgrades.
+- Paid queues.
+- Paid log export.
+- Paid object-storage expansion.
+- A paid database.
+- A third-party hosted processing service.
+
+Validate the account's actual effective plan before external qualification.
+
+---
+
+# 8. Support Inbox application design
+
+## 8.1 Recommended technology stack
+
+| Area | Recommended technology |
+|---|---|
+| Language | Swift |
+| UI | SwiftUI with AppKit integration |
+| Menu bar | Native status item or MenuBarExtra |
+| Platform | Apple silicon macOS |
+| Project | Xcode application with local Swift packages |
+| Concurrency | Swift structured concurrency and actors |
+| Networking | URLSession |
+| Authentication | OAuth authorization code flow with PKCE |
+| Credentials | macOS Keychain |
+| Hashing | CryptoKit |
+| Local database | SQLite |
+| Notifications | UserNotifications |
+| Login launch | ServiceManagement |
+| Logging | Unified logging with private data controls |
+| Tests | Swift Testing and XCTest as appropriate |
+
+Select and document the minimum macOS release during initial repository setup. It must support the selected APIs and the maintainer's intended deployment environment.
+
+Avoid unnecessary third-party dependencies.
+
+Evaluate maintained libraries for archive inspection, SQLite integration, and age encryption before selecting implementations.
+
+Do not implement custom cryptographic primitives.
+
+Apple provides native login-item support through [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp).
+
+## 8.2 Application lifecycle
+
+Support Inbox must:
+
+- Launch normally from the Applications folder.
+- Offer optional launch at login.
+- Remain operational when its primary window closes.
+- Provide a persistent menu bar item.
+- Avoid unnecessary Dock presence during background operation.
+- Prevent conflicting simultaneous instances.
+- Restore pending work after restart.
+- Reconcile after sleep and wake.
+- Detect connectivity restoration.
+- Remain responsive during large file operations.
+- Shut down without corrupting state.
+- Avoid requiring administrator privileges.
+
+No public network listener is required.
+
+An OAuth loopback callback may be used if supported by the chosen authentication design. It must bind only to loopback, exist only during authorization, and validate the authorization state.
+
+## 8.3 Application modules
+
+| Module | Responsibility |
+|---|---|
+| Application | Lifecycle and dependency assembly |
+| Menu Bar | Status and primary commands |
+| Inbox | Submission list and detail presentation |
+| Intake Coordinator | Scheduling, state transitions, and recovery |
+| Dropbox | Authentication, discovery, metadata, and downloads |
+| Security | Credentials, hashing, and decryption |
+| Archive Inspection | Safe structural validation and extraction |
+| Project Profiles | Project-specific contracts |
+| Persistence | SQLite and filesystem coordination |
+| Retention | Review, cleanup, and archival policies |
+| Notifications | Local alerts |
+| Diagnostics | Privacy-conscious internal logging |
+
+Use explicit interfaces between modules so that all external services can be replaced by local deterministic test doubles.
+
+---
+
+# 9. User experience
+
+The application should feel like a small native macOS utility with a conventional inbox window.
+
+Use the Impeccable skill during UI implementation and review.
+
+## 9.1 Menu bar
+
+Proposed menu:
+
+```text
+Support Inbox
+────────────────────────────────────
+Monitoring                   Active
+Last checked            2 minutes ago
+
+WsprryPi
+    2 ready for review
+    1 awaiting verification
+
+QRSSMac
+    1 ready for review
+
+1 submission needs attention
+────────────────────────────────────
+Open Support Inbox…
+Check for Uploads Now
+Import Submission…
+Pause Monitoring
+────────────────────────────────────
+Settings…
+View Activity…
+Quit Support Inbox
+```
+
+The menu bar indicator should communicate:
+
+- Idle.
+- Processing.
+- New submissions.
+- Attention required.
+- Authentication failure.
+- Monitoring paused.
+- Offline.
+
+Use accessible symbols and text. Do not rely exclusively on color.
+
+## 9.2 Main inbox window
+
+Recommended layout:
+
+```text
+┌──────────────────────────────────────────────────────────┐
+│ Support Inbox                                      ⚙     │
+├───────────────┬──────────────────────────────────────────┤
+│ All Projects  │ Search submissions…                     │
+│               ├──────────────────────────────────────────┤
+│ WsprryPi      │ Project   Case       Received   Status   │
+│ QRSSMac       │ WsprryPi  492        Today      Verified │
+│               │ QRSSMac   Anonymous  Today      Pending  │
+│ ───────────   │ WsprryPi  490        Yesterday  Review   │
+│ Needs Review  ├──────────────────────────────────────────┤
+│ Pending       │ Submission details                       │
+│ Verified      │                                          │
+│ Quarantine    │ Receipt                     Valid        │
+│ Resolved      │ Ciphertext SHA-256          Matched      │
+│               │ Dropbox content hash        Matched      │
+│               │ Decryption                  Pending      │
+│               │ Archive inspection          Pending      │
+│               │                                          │
+│               │ [Inspect] [Reveal] [More…]               │
+└───────────────┴──────────────────────────────────────────┘
+```
+
+Provide:
+
+- Project filtering.
+- Case and artifact searching.
+- Status filtering.
+- Sort by receipt or processing time.
+- Individual verification results.
+- Actionable failure explanations.
+- Retry controls.
+- Explicit decryption.
+- Reveal verified files in Finder.
+- Resolution and retention controls.
+
+## 9.3 Settings
+
+Organize settings into:
+
+### General
+
+- Launch at login.
+- Background monitoring.
+- Monitoring frequency.
+- Notification preferences.
+- Local storage location.
+- Maximum concurrent processing jobs.
+
+### Projects
+
+- Project enablement.
+- Dropbox intake location.
+- Accepted artifact formats.
+- Maximum artifact sizes.
+- Encryption identity selection.
+- GitHub repository association.
+- Retention policies.
+
+### Accounts
+
+- Dropbox account connection.
+- Authorization status.
+- Granted access.
+- Reauthorization.
+- Disconnect account.
+
+### Security
+
+- Private identity management.
+- Automatic or manual decryption policy.
+- Quarantine review.
+- Local storage protections.
+- Trusted intake configuration.
+
+### Storage
+
+- Local usage.
+- Remote intake usage where available.
+- Pending submissions.
+- Quarantine usage.
+- Retention review.
+- Cleanup preview.
+
+---
+
+# 10. Submission lifecycle
+
+Keep transport, verification, and operator disposition separate.
+
+## 10.1 Primary flow
+
+```text
+Discovered
+    │
+    ▼
+Awaiting counterpart
+    │
+    ▼
+Ready to download
+    │
+    ▼
+Downloading
+    │
+    ▼
+Downloaded
+    │
+    ▼
+Verifying transport
+    │
+    ▼
+Transport verified
+    │
+    ▼
+Awaiting decryption
+    │
+    ▼
+Decrypting
+    │
+    ▼
+Inspecting archive
+    │
+    ▼
+Ready for review
+    │
+    ▼
+Accepted
+    │
+    ▼
+Resolved
+    │
+    ▼
+Retention review
+```
+
+Alternative states include:
+
+- Retry pending.
+- Offline.
+- Authorization required.
+- Unsupported format.
+- Legacy unverified.
+- Quarantined.
+- Rejected.
+- Cleanup pending.
+- Removed.
+
+## 10.2 Verification semantics
+
+| Status | Meaning |
+|---|---|
+| Received | Remote objects have been discovered |
+| Downloaded | Local bytes are present |
+| Transport verified | Required transport hashes and metadata agree |
+| Decrypted | Authenticated decryption completed successfully |
+| Inspected | Archive structure and applicable content checks passed |
+| Ready for review | Automated acceptance prerequisites passed |
+| Accepted | Maintainer explicitly accepted the submission |
+| Quarantined | A security or integrity condition requires review |
+| Legacy unverified | Existing material lacks independent sender-side verification |
+
+Do not collapse these into a single generic success indicator.
+
+A successful download must never imply successful verification.
+
+A valid hash must never imply that a reporter is authenticated.
+
+Authenticated decryption must never imply that the contained diagnostic archive is safe.
+
+---
+
+# 11. Receipt and transport contracts
+
+## 11.1 WsprryPi
+
+Preserve the existing version 1 receipt contract exactly.
+
+Inspect the actual producing implementations and maintainer validator before implementing a Swift equivalent.
+
+Support legitimate serialization from both:
+
+- Browser-originated WsprryPi support bundles.
+- Standalone SSH diagnostic clients.
+
+Preserve handling of:
+
+- Existing field names.
+- Exact schema.
+- Supported protocol version.
+- Project identity.
+- Case identity.
+- Artifact identity.
+- Key identity.
+- Filenames.
+- Size limits.
+- Timestamp validation.
+- Required and optional fields.
+- Actual whitespace and formatting.
+- Raw receipt bytes.
+
+Do not require canonical JSON where the current contract permits multiple serializations.
+
+Treat duplicate JSON keys, invalid types, malformed data, and unknown contract fields according to the existing strict validator.
+
+Implement differential tests against the existing Python inspector and producer fixtures.
+
+## 11.2 QRSSMac
+
+Define a separate versioned transport contract for QRSSMac.
+
+Preserve its existing internal `support-bundle-manifest.json`.
+
+The recommended transport envelope includes:
+
+| Field | Purpose |
+|---|---|
+| Schema identifier | Select QRSSMac receipt contract |
+| Receipt version | Enforce supported transport version |
+| Project | Identify QRSSMac |
+| Case ID | Correlate support requests |
+| Artifact ID | Uniquely identify the submission |
+| Generated timestamp | Record creation time |
+| Application version | Identify the producing release |
+| Key ID | Select approved recipient |
+| Archive format | Identify ZIP |
+| Encrypted filename | Bind encrypted file |
+| Encrypted size | Verify transferred length |
+| Encrypted SHA-256 | Verify ciphertext |
+| Archive size | Bound decrypted output |
+| Archive SHA-256 | Verify original ZIP |
+
+Define exact JSON field spellings, syntax, constraints, and supported serialization in a dedicated specification before implementation.
+
+Use separate project-specific key identities.
+
+## 11.3 Common trusted submission record
+
+The upload coordinator must preserve an immutable or authenticated record of the accepted submission declaration.
+
+Include:
+
+- Project.
+- Submission identifier.
+- Artifact identifier.
+- Expected encrypted size.
+- Expected ciphertext SHA-256.
+- Exact receipt SHA-256.
+- Expected provider destination.
+- Expected Dropbox content hash when applicable.
+- Authorization time.
+- Completion state.
+- Provider file identity and revision when available.
+
+Support Inbox must obtain this record through an authenticated channel or verify a signed record bound to the submission.
+
+This prevents a later replacement of both the receipt and archive from silently appearing identical to the originally authorized submission.
+
+The Worker must never receive the maintainer's decryption identity.
+
+Keep transport authorization keys and age encryption identities independent.
+
+---
+
+# 12. Cryptographic integrity
+
+## 12.1 Required checks
+
+For every supported encrypted submission:
+
+1. Retrieve the bounded receipt.
+2. Hash the exact received receipt bytes.
+3. Compare against the trusted submission declaration.
+4. Parse and validate the applicable receipt contract.
+5. Verify project, artifact, filename, and key binding.
+6. Confirm provider object identity and revision.
+7. Verify actual encrypted size.
+8. Calculate the ordinary ciphertext SHA-256.
+9. Calculate the Dropbox content hash independently.
+10. Compare applicable declared and provider hashes.
+11. Confirm successful authenticated age decryption when authorized.
+12. Bound the decrypted output.
+13. Calculate original archive SHA-256.
+14. Compare the decrypted archive size and digest against the receipt.
+15. Perform structural and project-specific archive validation.
+
+A failure at any mandatory step prevents promotion.
+
+## 12.2 Dropbox content hash
+
+Implement the Dropbox content hash exactly as documented.
+
+The algorithm uses 4 MiB blocks. Each block is SHA-256 hashed, the binary digests are concatenated, and that concatenated sequence is independently SHA-256 hashed.
+
+Reference: [Dropbox content hash specification](https://www.dropbox.com/developers/reference/content-hash)
+
+Compute ordinary SHA-256 and Dropbox content hash during a single bounded read where practical.
+
+Test:
+
+- Empty files.
+- One-byte files.
+- 4 MiB minus one byte.
+- Exactly 4 MiB.
+- 4 MiB plus one byte.
+- Multiple complete blocks.
+- Incomplete final blocks.
+- Full configured artifact limits.
+
+## 12.3 Age identity handling
+
+Use a maintained implementation compatible with the existing WsprryPi age format.
+
+Evaluate:
+
+- A bundled, independently verified age executable.
+- A maintained compatible native library.
+- An isolated helper process with a well-defined interface.
+
+Requirements:
+
+- Never implement age cryptography independently.
+- Never expose private keys in process arguments.
+- Never place private keys in logs.
+- Avoid unprotected temporary identity files.
+- Use Keychain-protected secrets or securely referenced identity files.
+- Support multiple approved keys during rotation.
+- Bind each key to its approved project.
+- Reject unexpected recipient identities.
+- Preserve authenticated-decryption failure semantics.
+- Enforce time and output limits.
+- Keep decrypted output private until complete verification.
+
+The first release should perform automatic ciphertext verification and require explicit maintainer authorization for decryption.
+
+Automatic decryption may be introduced later through a separate security review.
+
+---
+
+# 13. Archive inspection
+
+Treat all downloaded content as hostile until validation completes.
+
+## 13.1 Common archive protections
+
+Reject or safely handle:
+
+- Absolute paths.
+- Parent-directory traversal.
+- Symbolic links.
+- Hard links.
+- Device nodes.
+- Named pipes.
+- Unsupported archive entry types.
+- Duplicate paths.
+- Case-insensitive collisions.
+- Unicode normalization collisions.
+- Malformed names.
+- Excessive path depth.
+- Excessive entry counts.
+- Excessive compressed or uncompressed sizes.
+- Excessive compression ratios.
+- Unexpected nested archives.
+- Truncated archive structures.
+- Conflicting archive metadata.
+- Attempts to overwrite existing files.
+
+Do not invoke Finder, Quick Look, external viewers, or shell interpreters automatically on untrusted files.
+
+Validate structural bounds during actual extraction, independently of header declarations.
+
+Use an isolated staging directory with restrictive permissions and safe descriptor-relative filesystem operations.
+
+## 13.2 WsprryPi profile
+
+Implement compatible handling for:
+
+- Age-encrypted TAR.GZ archives.
+- Existing receipt version 1.
+- Existing archive naming rules.
+- Existing manifest structure.
+- Required diagnostic paths.
+- Existing bounded archive validation.
+- Existing context and correlation requirements.
+- Existing maintainer-inspection outcome classifications.
+
+Use the production Python inspector as a behavioral reference.
+
+Do not silently weaken any currently enforced validation.
+
+## 13.3 QRSSMac profile
+
+Support:
+
+- Native QRSSMac diagnostic ZIP archives.
+- Existing version 1 internal support manifest.
+- Future age-encrypted ZIP submissions.
+- Existing `ditto --keepParent` archive layout.
+- Required `support-summary.txt`.
+- Required `support-bundle-manifest.json`.
+- Conditional diagnostic artifacts.
+- Application-only bundles.
+- Partial diagnostic collection.
+- Optional screenshots.
+- Optional crash reports.
+
+Validate the actual produced ZIP structure, including any legitimate macOS metadata entries, before finalizing the archive allowlist.
+
+### QRSSMac collection states
+
+| Bundle mode | Processing outcome |
+|---|---|
+| `full` | Eligible for acceptance |
+| `app_only` | Eligible with explanatory status |
+| `partial` | Eligible with collection warning |
+| Unknown | Unsupported or quarantine |
+
+A failed Runtime diagnostic export may be the reason the reporter needs support. Preserve that evidence.
+
+## 13.4 Legacy QRSSMac submissions
+
+Permit explicit manual import of existing ordinary ZIP archives.
+
+Perform:
+
+- Local fingerprinting.
+- Bounded archive inspection.
+- Manifest validation.
+- Diagnostic inventory.
+- Duplicate detection.
+- Safe presentation.
+
+Clearly identify them as:
+
+> Legacy submission — sender integrity unverified.
+
+Never retroactively label these submissions cryptographically verified.
+
+Automatic import from an untrusted public intake location must remain disabled for legacy unencrypted archives unless separately reviewed.
+
+---
+
+# 14. Dropbox integration
+
+## 14.1 Recommended integration
+
+Use the Dropbox API directly.
+
+Do not require the Dropbox desktop synchronization client.
+
+Use an OAuth authorization code flow with PKCE and background access through refresh tokens where required.
+
+Reference: [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide)
+
+Prefer a dedicated application-scoped Dropbox storage boundary.
+
+Confirm that the upload coordinator and Support Inbox can securely access the same intended storage namespace without unnecessary access to unrelated Dropbox data. Separate Dropbox applications with App Folder access may have different isolated folders.
+
+Resolve this before registering production applications.
+
+## 14.2 Permission separation
+
+| Component | Required access |
+|---|---|
+| Reporter | Temporary submission capability only |
+| Cloudflare coordinator | Minimum upload and metadata permissions |
+| Support Inbox discovery | Metadata read |
+| Support Inbox download | Content read |
+| Cleanup mechanism | Separately controlled write/delete authority |
+| Maintainer | Account administration |
+
+The first Support Inbox Dropbox integration should be read-only.
+
+Do not grant deletion authority merely to simplify discovery or verification.
+
+## 14.3 Proposed remote organization
+
+```text
+Support/
+├── WsprryPi/
+│   └── Incoming/
+│       └── <submission-id>/
+│           ├── <artifact>.tar.gz.age
+│           └── <artifact>.receipt.json
+└── QRSSMac/
+    └── Incoming/
+        └── <submission-id>/
+            ├── <artifact>.zip.age
+            └── <artifact>.receipt.json
+```
+
+This layout is provisional and must be reconciled with existing WsprryPi filename and destination requirements.
+
+The reporter must never select the remote path.
+
+## 14.4 Change discovery
+
+Use Dropbox's supported change cursor mechanism.
+
+Reference: [Dropbox change detection guide](https://developers.dropbox.com/detecting-changes-guide)
+
+The application should:
+
+1. Perform an initial bounded enumeration.
+2. Persist each discovered object and its metadata.
+3. Store the change cursor only after the relevant changes are durably recorded.
+4. Continue paginated enumeration until complete.
+5. Poll or long-poll for changes.
+6. Resume after restart.
+7. Reconcile expired cursors through controlled re-enumeration.
+8. Detect missing or moved intake directories.
+9. Handle renamed, revised, or deleted objects.
+10. Avoid repeated processing of known revisions.
+
+Use provider file IDs and revisions as part of the durable object identity.
+
+## 14.5 Download consistency
+
+Before trusting a download:
+
+- Check the expected project location.
+- Check remote metadata.
+- Check remote size against configured limits.
+- Bind the download to the expected revision where supported.
+- Download into a private temporary file.
+- Enforce actual received-byte limits.
+- Verify returned metadata.
+- Check revision consistency.
+- Verify hashes.
+- Promote only after successful validation.
+
+If the object changes during processing, invalidate the affected verification result and restart safely.
+
+Incomplete uploads must remain pending until reconciled or expired.
+
+---
+
+# 15. Local storage and SQLite
+
+## 15.1 Application storage
+
+Proposed default location:
+
+```text
+~/Library/Application Support/Support Inbox/
+├── Database/
+│   └── support-inbox.sqlite
+├── Incoming/
+├── Staging/
+├── Verified/
+│   ├── WsprryPi/
+│   └── QRSSMac/
+├── Quarantine/
+├── Resolved/
+└── Diagnostics/
+```
+
+Use the appropriate application container location if macOS App Sandbox is selected.
+
+Keep private diagnostic material out of the repository.
+
+Do not place plaintext diagnostics in iCloud Drive, Dropbox synchronization folders, public temporary directories, or ordinary application logs by default.
+
+Use restrictive file and directory permissions.
+
+## 15.2 Database ownership
+
+Use a single clearly defined persistence layer.
+
+Recommended tables:
+
+| Table | Purpose |
+|---|---|
+| `projects` | Project configuration and enablement |
+| `submissions` | Durable submission identity and state |
+| `remote_objects` | Dropbox object IDs, paths, and revisions |
+| `artifacts` | Local artifact metadata |
+| `receipts` | Receipt identity and validation outcome |
+| `verification_results` | Individual verification checks |
+| `processing_jobs` | Queued operations and retry state |
+| `provider_cursors` | Discovery progress |
+| `processing_events` | Privacy-conscious activity history |
+| `retention_records` | Review and retention decisions |
+| `cleanup_operations` | Durable cleanup requests and outcomes |
+| `schema_migrations` | Database migration history |
+
+Do not store OAuth refresh tokens, private encryption keys, reusable bearer credentials, or authorization secrets in SQLite.
+
+## 15.3 Database requirements
+
+- Explicit schema versioning.
+- Transactional migrations.
+- Foreign key enforcement.
+- Uniqueness constraints.
+- Idempotent processing.
+- Durable retry state.
+- Atomic cursor advancement.
+- Explicit recovery of interrupted jobs.
+- Safe concurrency.
+- Bounded event history.
+- Tested database backup and recovery.
+- No plaintext diagnostic contents unless specifically justified.
+
+Document the schema and its relationships in a maintained data-model document.
+
+## 15.4 Crash recovery
+
+For every filesystem and database operation, define behavior for interruption:
+
+- Before download begins.
+- During download.
+- After download but before database update.
+- During verification.
+- During decryption.
+- During archive inspection.
+- Between filesystem promotion and state commit.
+- During acknowledgment.
+- During remote cleanup.
+
+On startup, reconcile unfinished filesystem and database state.
+
+Do not resolve uncertainty by deleting potentially valuable evidence.
+
+---
+
+# 16. Security and privacy requirements
+
+## 16.1 Credential management
+
+Use macOS Keychain for sensitive credentials.
+
+Requirements:
+
+- Dedicated application identity.
+- Application-specific service identifiers.
+- Minimum required access.
+- Separate development and production credentials.
+- Separate project encryption identities.
+- No secrets committed to Git.
+- No secrets embedded in application resources.
+- No credentials in command-line arguments.
+- No secret-bearing diagnostic dumps.
+- Explicit credential revocation and replacement procedures.
+
+## 16.2 Trust boundaries
+
+Treat these as independent security boundaries:
+
+1. Reporter device.
+2. Reporter-generated archive.
+3. Reporter-generated receipt.
+4. Cloudflare authorization service.
+5. Dropbox storage.
+6. Support Inbox application.
+7. Local private identities.
+8. Maintainer-inspected plaintext.
+
+Compromise of any one boundary must have a documented impact and recovery process.
+
+## 16.3 Local privacy
+
+Diagnostic submissions may contain:
+
+- Callsigns.
+- Frequencies.
+- Hostnames.
+- Hardware serial numbers.
+- Local paths.
+- IP addresses.
+- Configuration data.
+- Crash reports.
+- Screenshots.
+- Personal annotations.
+- Log entries.
+
+Use privacy-preserving application logs.
+
+Notifications should avoid sensitive filenames, diagnostic contents, or private issue descriptions.
+
+Disable automatic external telemetry and crash-report submission by default.
+
+Document FileVault expectations, local backups, plaintext retention, and the limits of secure deletion on modern storage.
+
+## 16.4 Resource isolation
+
+Recommended initial local safeguards:
+
+- One active archive extraction.
+- Two concurrent downloads.
+- Bounded hashing buffers.
+- Configurable maximum local intake storage.
+- Minimum free-disk reserve.
+- Maximum decompressed archive size.
+- Maximum archive entry count.
+- Maximum individual entry size.
+- Maximum extraction time.
+- Maximum decryption time.
+- Maximum outstanding processing jobs.
+
+Establish exact archive-specific limits from existing contracts and representative synthetic fixtures.
+
+Consider an isolated, restricted helper process for archive parsing and extraction.
+
+## 16.5 Security review requirements
+
+Before production use, perform adversarial review of:
+
+- File parsing.
+- Archive extraction.
+- Credential handling.
+- Key selection.
+- Receipt correlation.
+- Authorization replay.
+- Provider object replacement.
+- Resource exhaustion.
+- Local filesystem race conditions.
+- SQLite state recovery.
+- Remote storage accounting.
+- Notification information leakage.
+- Cleanup behavior.
+- Cross-project confusion.
+
+---
+
+# 17. Retention and cleanup
+
+The initial implementation must preserve the maintainer's ability to review and recover received evidence.
+
+## 17.1 Proposed default policy
+
+| Material | Default handling |
+|---|---|
+| Incomplete submissions | Review at 14 days |
+| Unmatched receipts | Review at 14 days |
+| Quarantined material | Explicit maintainer review |
+| Active support cases | Retain while active |
+| Resolved cases | Configurable review at 30–90 days |
+| Interrupted staging files | Reconcile before removal |
+| Processing history | Bounded and privacy-conscious |
+
+These are review intervals. They do not authorize automatic deletion.
+
+## 17.2 Remote deletion prerequisites
+
+Before deleting a remote submission, require:
+
+- Correct project and object identity.
+- Confirmed provider revision.
+- Successful local verification or explicit rejection.
+- Durable local disposition.
+- Required local copy preserved.
+- Appropriate retention decision.
+- No unresolved conflicting operation.
+- Explicit administrative authorization under the selected cleanup policy.
+
+Perform deletion against the exact intended object.
+
+Where conditional revision deletion is unavailable, document and mitigate the replacement race before enabling automated cleanup.
+
+Record confirmed outcomes.
+
+An ambiguous delete response must trigger reconciliation.
+
+## 17.3 Cleanup interface
+
+Provide a preview containing:
+
+- Proposed object removals.
+- Project.
+- Submission identifier.
+- Age.
+- Disposition.
+- Expected recovered space.
+- Reason.
+- Protected or blocked objects.
+
+Begin with manual cleanup approval.
+
+Automatic retention enforcement belongs to a later, explicitly authorized phase.
+
+---
+
+# 18. Repository initialization
+
+The repository already exists at:
+
+[https://github.com/lbussy/Support-Inbox](https://github.com/lbussy/Support-Inbox)
+
+The repository is reported to be empty.
+
+The first implementation session must verify the actual state before creating files.
+
+## 18.1 Proposed local checkout
+
+```text
+Support-Inbox
+```
+
+Use this as an independent repository.
+
+Do not place it within WsprryPi, QRSSMac, or an existing experimental worktree.
+
+Do not initialize a second repository inside another checkout.
+
+Verify remote configuration and default branch before proceeding.
+
+## 18.2 Proposed repository structure
+
+```text
+Support-Inbox/
+├── AGENTS.md
+├── README.md
+├── ROADMAP.md
+├── SECURITY.md
+├── CONTRIBUTING.md
+├── CHANGELOG.md
+├── .gitignore
+├── .gitattributes
+├── .editorconfig
+│
+├── App/
+│   ├── Support Inbox.xcodeproj/
+│   ├── Sources/
+│   │   ├── Application/
+│   │   ├── MenuBar/
+│   │   ├── Inbox/
+│   │   ├── Settings/
+│   │   ├── Notifications/
+│   │   └── Resources/
+│   └── Tests/
+│
+├── Packages/
+│   ├── IntakeCore/
+│   ├── IntakePersistence/
+│   ├── DropboxIntegration/
+│   ├── IntakeSecurity/
+│   ├── ArchiveInspection/
+│   ├── WsprryPiSupport/
+│   └── QRSSMacSupport/
+│
+├── Services/
+│   └── Cloudflare/
+│       ├── README.md
+│       ├── src/
+│       ├── tests/
+│       └── fixtures/
+│
+├── Contracts/
+│   ├── README.md
+│   ├── Common/
+│   ├── WsprryPi/
+│   └── QRSSMac/
+│
+├── Tests/
+│   ├── Integration/
+│   ├── Security/
+│   ├── Recovery/
+│   ├── Performance/
+│   ├── Compatibility/
+│   └── Fixtures/
+│
+├── Scripts/
+│   ├── README.md
+│   ├── Development/
+│   ├── Validation/
+│   └── Release/
+│
+├── docs/
+│   ├── README.md
+│   ├── implementation-plan.md
+│   ├── architecture.md
+│   ├── threat-model.md
+│   ├── data-model.md
+│   ├── submission-lifecycle.md
+│   ├── transport-contract.md
+│   ├── storage-abuse-prevention.md
+│   ├── cloudflare-free-budget.md
+│   ├── dropbox-integration.md
+│   ├── cryptographic-validation.md
+│   ├── archive-inspection.md
+│   ├── retention-and-recovery.md
+│   ├── existing-project-integration.md
+│   ├── development.md
+│   ├── testing.md
+│   ├── release.md
+│   ├── configuration.md
+│   ├── operator-guide.md
+│   ├── decisions/
+│   └── development/
+│
+└── .github/
+    ├── ISSUE_TEMPLATE/
+    ├── pull_request_template.md
+    └── workflows/
+```
+
+Internal identifiers must follow Swift, Xcode, and platform syntax requirements. User-facing product names must consistently use **Support Inbox**.
+
+Start with documentation and the necessary tracked directories. Create application projects, packages, and workflow files when their corresponding implementation phases begin.
+
+Avoid filling the repository with empty placeholder implementations.
+
+## 18.3 Initial files to create
+
+The initial repository setup should create the following useful files before application development.
+
+| File | Required initial content |
+|---|---|
+| `README.md` | Product purpose, intended architecture, supported projects, current status |
+| `AGENTS.md` | Repository instructions and authorization boundaries |
+| `ROADMAP.md` | Implementation phases and acceptance status |
+| `SECURITY.md` | Vulnerability handling and disclosure guidance |
+| `CONTRIBUTING.md` | Development conventions and validation expectations |
+| `CHANGELOG.md` | Unreleased section without fabricated releases |
+| `.gitignore` | Build products, credentials, private diagnostic material |
+| `.gitattributes` | Text normalization and appropriate binary handling |
+| `.editorconfig` | UTF-8, indentation, and line-ending conventions |
+| `docs/README.md` | Documentation index |
+| `docs/implementation-plan.md` | Complete approved implementation plan |
+| `docs/architecture.md` | Proposed component boundaries and trust model |
+| `docs/threat-model.md` | Threats, assumptions, and mitigations |
+| `docs/existing-project-integration.md` | Existing WsprryPi and QRSSMac contracts |
+| `docs/cloudflare-free-budget.md` | Benchmarks, limits, qualification requirements |
+| `docs/storage-abuse-prevention.md` | Required storage protections and unresolved transport decisions |
+| `docs/testing.md` | Test strategy and execution boundaries |
+| `Contracts/README.md` | Contract ownership and versioning |
+| `Tests/Fixtures/README.md` | Synthetic fixture rules |
+| `Services/Cloudflare/README.md` | Proposed service boundaries and deployment prohibition |
+
+Do not select or publish a software license without the repository owner's decision.
+
+Do not invent signing identities, production domain names, Dropbox application identifiers, or credential values.
+
+## 18.4 Proposed initial README
+
+```markdown
+# Support Inbox
+
+Support Inbox is a native macOS menu bar application for receiving, validating, and managing encrypted diagnostic support submissions.
+
+The initial supported projects are WsprryPi and QRSSMac.
+
+## Purpose
+
+Support Inbox provides a maintainer-controlled environment for independent cryptographic verification, authenticated decryption, safe archive inspection, submission tracking, and retention management.
+
+The proposed architecture uses Dropbox for temporary storage and Cloudflare Workers Free for bounded upload coordination and abuse prevention.
+
+## Current status
+
+Planning and repository initialization.
+
+No production intake service or application release is available from this repository.
+
+## Design objectives
+
+- Preserve anonymous support reporting.
+- Keep private decryption identities under maintainer control.
+- Verify submission integrity independently.
+- Bound remote and local storage consumption.
+- Support offline recovery.
+- Maintain compatibility with existing WsprryPi diagnostic contracts.
+- Support QRSSMac diagnostic ZIP archives.
+- Avoid mandatory recurring infrastructure expenses.
+
+## Documentation
+
+- [Implementation plan](docs/implementation-plan.md)
+- [Architecture](docs/architecture.md)
+- [Threat model](docs/threat-model.md)
+- [Roadmap](ROADMAP.md)
+- [Documentation index](docs/README.md)
+- [Security](SECURITY.md)
+```
+
+## 18.5 Proposed initial `.gitignore`
+
+```gitignore
+# macOS
+.DS_Store
+.AppleDouble
+
+# Xcode
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcarchive
+*.xcresult
+
+# Swift
+.build/
+.swiftpm/xcode/
+
+# Local build and distribution
+build/
+dist/
+*.dmg
+*.pkg
+
+# JavaScript and Cloudflare
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+
+# Local credentials and signing material
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+*.agekey
+*.age-identity.txt
+
+# Private application data
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.db
+
+# Private diagnostic material
+Private/
+LocalData/
+Incoming/
+Staging/
+Verified/
+Quarantine/
+Resolved/
+*.receipt.json
+*.age
+*.zip
+*.tar.gz
+
+# Local logs and evidence
+*.log
+PrivateEvidence/
+LocalRuns/
+
+# Local AI and design tooling
+.agents/
+.claude/
+.codex/
+.impeccable/
+chatgpt-context/
+```
+
+Prefer generated synthetic fixtures. If specific binary fixtures must be tracked, add narrowly scoped exceptions only after a privacy and provenance review.
+
+Commit dependency lockfiles required for reproducible builds.
+
+## 18.6 Initial `AGENTS.md` requirements
+
+The repository instructions must establish:
+
+- Inspect repository status before editing.
+- Preserve existing work.
+- Do not stage, commit, push, publish, or deploy without explicit authorization.
+- Keep work within the selected implementation phase.
+- Treat adjacent repositories as read-only unless separately authorized.
+- Preserve existing WsprryPi qualification evidence.
+- Require Impeccable for UI implementation.
+- Use external build and DerivedData directories.
+- Keep live diagnostic data outside the repository.
+- Never retrieve credentials without authorization.
+- Never use production Dropbox storage during routine tests.
+- Never perform external benchmarks without explicit authorization.
+- Never enable paid Cloudflare products without explicit authorization.
+- Never weaken validation merely to satisfy performance thresholds.
+- Never automatically delete remote submissions during development.
+- Require project-specific compatibility tests.
+- Require adversarial assessment before phase completion.
+- Require documentation impact reporting.
+- Keep prose paragraphs on one physical Markdown source line.
+- Use the Oxford comma.
+- Distinguish proposed, implemented, verified, and unresolved behavior.
+- Report failed, skipped, and unperformed validation honestly.
+- Keep user-facing naming consistent with **Support Inbox**.
+
+Add explicit instructions that a plan, roadmap, or future-phase document does not independently authorize execution of that phase.
+
+---
+
+# 19. Implementation phases
+
+Each phase must produce a coherent, independently testable result.
+
+Do not silently advance into a later phase or externally authorized activity.
+
+## Phase 0 — Repository initialization and source reconciliation
+
+- **Objective:** Establish the independent project and its engineering authority.
+
+### Tasks
+
+- Verify the empty remote repository.
+- Establish the local checkout.
+- Create the initial repository structure.
+- Create starting documentation and repository configuration.
+- Preserve this complete implementation plan.
+- Inspect the actual WsprryPi and QRSSMac source references.
+- Record reviewed revisions and relevant uncommitted source identities.
+- Identify contract differences.
+- Record existing benchmark evidence without private data.
+- Establish the initial architecture decision register.
+- Identify outstanding owner decisions.
+
+### Acceptance
+
+- Independent repository exists locally.
+- Initial files are complete and internally consistent.
+- All documentation links resolve.
+- No application implementation has begun.
+- No external services have been configured.
+- Neither existing product repository has been modified.
+- No commit or push without explicit authorization.
+
+---
+
+## Phase 1 — Contracts, threat model, and synthetic test infrastructure
+
+- **Objective:** Establish the behavioral requirements before application development.
+
+### Tasks
+
+- Document WsprryPi receipt version 1.
+- Document existing QRSSMac manifest version 1.
+- Define the proposed QRSSMac transport receipt.
+- Define common trusted submission identity.
+- Define error and verification classifications.
+- Define the submission lifecycle.
+- Define remote storage accounting.
+- Establish archive safety requirements.
+- Establish cryptographic trust boundaries.
+- Create synthetic diagnostic fixture generators.
+- Establish isolated local mock services.
+- Define differential testing against existing validators.
+
+### Acceptance
+
+- Valid existing WsprryPi receipt serializations are represented.
+- Legitimate QRSSMac collection modes are represented.
+- Malformed and malicious test cases are specified.
+- No real diagnostic data is required.
+- Network access fails closed in the local harness.
+- Unresolved contract decisions are explicitly identified.
+
+---
+
+## Phase 2 — Native macOS application foundation
+
+- **Objective:** Build the standalone application shell.
+
+### Tasks
+
+- Create the Xcode application.
+- Establish local Swift packages.
+- Implement menu bar lifecycle.
+- Implement primary window management.
+- Implement settings navigation.
+- Implement application logging.
+- Implement optional login launch.
+- Implement single-instance protection.
+- Implement dependency injection.
+- Establish mock submission data.
+- Review light mode, dark mode, accessibility, and display scaling.
+
+### Acceptance
+
+- Application launches and terminates cleanly.
+- Closing the main window preserves intended monitoring behavior.
+- Menu bar commands work.
+- No real network services are required.
+- UI remains responsive under simulated processing.
+- Impeccable review is completed.
+
+---
+
+## Phase 3 — Local persistence and processing coordinator
+
+- **Objective:** Establish durable, recoverable submission processing.
+
+### Tasks
+
+- Implement SQLite schema.
+- Implement migrations.
+- Implement project profiles.
+- Implement submission identities.
+- Implement processing jobs.
+- Implement transactional state transitions.
+- Implement retry handling.
+- Implement restricted local directories.
+- Implement crash recovery.
+- Implement activity history.
+- Implement local resource accounting.
+
+### Acceptance
+
+- Interrupted operations recover correctly.
+- Duplicate imports remain idempotent.
+- Invalid transitions are rejected.
+- Database migrations are tested.
+- Unverified artifacts cannot enter verified storage.
+- Local storage exhaustion fails safely.
+
+---
+
+## Phase 4 — Cryptographic verification
+
+- **Objective:** Restore independent end-to-end integrity verification locally.
+
+### Tasks
+
+- Implement bounded file hashing.
+- Implement ordinary SHA-256.
+- Implement Dropbox content hash.
+- Implement receipt hashing.
+- Implement strict receipt validation.
+- Implement secure credential access.
+- Implement project-specific key selection.
+- Integrate a maintained age implementation.
+- Implement bounded authenticated decryption.
+- Verify original archive hashes.
+- Implement negative cryptographic test cases.
+
+### Acceptance
+
+- Known-answer hash tests pass.
+- Existing valid WsprryPi fixtures pass.
+- Altered ciphertext is rejected.
+- Altered receipt bytes are detected when bound to a trusted declaration.
+- Incorrect identities are rejected.
+- Truncated ciphertext is rejected.
+- Decrypted plaintext is never promoted on authentication failure.
+- No private credentials appear in logs.
+
+---
+
+## Phase 5 — Archive inspection and project profiles
+
+- **Objective:** Safely understand both diagnostic formats.
+
+### Tasks
+
+- Implement common archive safeguards.
+- Implement TAR.GZ inspection.
+- Implement ZIP inspection.
+- Implement WsprryPi manifest validation.
+- Implement QRSSMac manifest validation.
+- Implement collection-quality reporting.
+- Implement legacy ZIP import.
+- Implement isolated extraction.
+- Implement quarantine.
+- Implement manual inspection workflow.
+
+### Acceptance
+
+- Existing legitimate WsprryPi archives pass.
+- Existing legitimate QRSSMac ZIP layouts pass.
+- Application-only and partial QRSSMac bundles are classified correctly.
+- Malicious archive fixtures are rejected safely.
+- No archive member escapes the staging directory.
+- No archive contents are executed.
+- Legacy submissions retain their unverified classification.
+
+**At this point, Support Inbox provides a useful offline maintainer application without Cloudflare or Dropbox integration.**
+
+---
+
+## Phase 6 — Dropbox discovery and read-only intake
+
+- **Objective:** Automate submission discovery and download.
+
+### Tasks
+
+- Implement the Dropbox client.
+- Implement OAuth with PKCE.
+- Implement Keychain credential storage.
+- Implement bounded initial enumeration.
+- Implement change cursors.
+- Implement object reconciliation.
+- Implement revision-bound downloads.
+- Implement offline recovery.
+- Implement unmatched-pair handling.
+- Implement user-visible synchronization status.
+
+Develop against deterministic mocks first.
+
+### Acceptance
+
+- Mock account discovery works.
+- Cursor advancement survives crashes.
+- Expired cursors recover correctly.
+- Repeated events do not cause duplicate acceptance.
+- Changed revisions invalidate stale verification.
+- Interrupted downloads recover safely.
+- No write or delete authority is required for normal intake.
+
+Live Dropbox validation requires separate authorization.
+
+---
+
+## Phase 7 — Cloudflare upload coordination and storage qualification
+
+- **Objective:** Establish whether a bounded public intake mechanism can operate sustainably within Free-plan limits.
+
+### Tasks
+
+- Review existing WsprryPi experimental implementation.
+- Preserve production issuer behavior.
+- Evaluate bounded upload-session variants.
+- Implement local authorization and quota simulations.
+- Implement durable offset accounting.
+- Implement replay and concurrency protection.
+- Implement storage reservations.
+- Implement uncertain-provider-operation recovery.
+- Implement authenticated completion records.
+- Establish local capacity estimates.
+- Perform controlled external qualification only after authorization.
+
+### Acceptance
+
+- Actual transfer limits are enforced.
+- Oversized objects cannot be committed.
+- Replays cannot duplicate storage.
+- Storage reservations remain bounded.
+- Anonymous eligibility and abuse controls remain operational.
+- CPU thresholds are satisfied.
+- Actual provider behavior is qualified.
+- No paid capacity is required.
+- Failed tests do not trigger automatic fallback to unrestricted direct upload.
+
+This phase remains an architectural qualification gate.
+
+---
+
+## Phase 8 — WsprryPi producer integration
+
+- **Objective:** Connect the existing WsprryPi reporting workflow to Support Inbox.
+
+Requires explicit authorization to modify the WsprryPi repository.
+
+### Tasks
+
+- Reconcile the current browser and SSH production paths.
+- Preserve existing receipt version 1.
+- Preserve local diagnostic collection and download.
+- Integrate the selected qualified transport.
+- Preserve anonymous reporting.
+- Preserve issue-specific reporting.
+- Maintain signed configuration and authorization boundaries.
+- Provide truthful submission status.
+- Update operator documentation.
+- Execute existing regression and new integration tests.
+
+### Acceptance
+
+- Both browser and SSH workflows produce compatible submissions.
+- Existing valid receipts remain accepted.
+- Local export remains available during service outages.
+- No client receives Dropbox credentials.
+- No unverified upload is reported as maintainer accepted.
+- Existing production protections remain intact.
+
+---
+
+## Phase 9 — QRSSMac producer integration
+
+- **Objective:** Add secure submission support while preserving ordinary diagnostic ZIP export.
+
+Requires explicit authorization to modify QRSSMac.
+
+### Tasks
+
+- Preserve the current diagnostic collector.
+- Preserve existing native ZIP creation.
+- Define explicit encrypted support submission.
+- Implement age encryption.
+- Implement receipt generation.
+- Integrate the selected upload transport.
+- Preserve screenshot and crash-report consent.
+- Establish representative artifact-size limits.
+- Support application-only and partial bundles.
+- Maintain cancellation and local fallback.
+- Update tester documentation and release notes.
+
+### Acceptance
+
+- Existing local ZIP export remains functional.
+- Encrypted submissions are independently verifiable.
+- No private decryption key is distributed.
+- QRSSMac-specific limits are enforced.
+- Collection failures remain diagnostically useful.
+- Native UI and accessibility review is completed.
+
+---
+
+## Phase 10 — Retention, cleanup, and maintenance
+
+- **Objective:** Provide safe lifecycle management and remote storage recovery.
+
+### Tasks
+
+- Implement retention policies.
+- Implement cleanup preview.
+- Implement explicit remote deletion authorization.
+- Implement local archive disposition.
+- Implement storage accounting reconciliation.
+- Implement ambiguous deletion recovery.
+- Implement maintenance notifications.
+- Implement privacy-conscious support diagnostics.
+
+### Acceptance
+
+- No automatic loss of unresolved evidence.
+- Cleanup targets exact approved objects.
+- Failed cleanup preserves the correct accounting.
+- Local and remote retention remain independent.
+- All destructive actions have clear authorization boundaries.
+
+---
+
+## Phase 11 — Release qualification
+
+- **Objective:** Establish a secure, reproducible maintainer release.
+
+### Tasks
+
+- Complete full regression testing.
+- Perform fresh-account and upgrade tests.
+- Perform extended idle and sleep/wake testing.
+- Perform security review.
+- Review dependency provenance.
+- Verify signing and notarization strategy.
+- Verify application distribution.
+- Verify Keychain behavior after application replacement.
+- Verify clean installation and migration.
+- Complete operator documentation.
+- Establish recovery procedures.
+
+### Acceptance
+
+- All required functional and security tests pass.
+- No unresolved critical or high-severity security defect remains.
+- Required external qualifications are complete.
+- Supported deployment environment is documented.
+- Release artifacts are reproducible.
+- Release publication is separately authorized.
+
+---
+
+# 20. Testing and qualification strategy
+
+## 20.1 Test categories
+
+| Category | Required coverage |
+|---|---|
+| Unit | Parsing, hashing, limits, state transitions |
+| Contract | WsprryPi and QRSSMac compatibility |
+| Integration | Complete local submission lifecycle |
+| Security | Malformed data, traversal, replay, resource abuse |
+| Recovery | Crashes, interrupted transfers, ambiguous provider responses |
+| Performance | CPU, memory, disk, throughput, responsiveness |
+| UI | Workflow, accessibility, appearance, error handling |
+| External | Authorized Cloudflare and Dropbox qualification |
+| Release | Packaging, signatures, installation, upgrades |
+
+## 20.2 Required synthetic fixture sizes
+
+Include at least:
+
+- Zero bytes.
+- One byte.
+- 64 KiB.
+- 128 KiB.
+- 256 KiB.
+- 512 KiB.
+- 1 MiB.
+- 4 MiB minus one byte.
+- Exactly 4 MiB.
+- 4 MiB plus one byte.
+- 5 MiB.
+- 10 MiB.
+- 25 MiB minus one byte.
+- Exactly 25 MiB.
+- 25 MiB plus one byte.
+- Applicable QRSSMac maximum minus one byte.
+- Applicable QRSSMac maximum.
+- Applicable QRSSMac maximum plus one byte.
+
+Generate highly compressible and incompressible fixtures where appropriate.
+
+Generate fresh test-only encryption identities.
+
+Never use production diagnostic submissions in automated tests.
+
+## 20.3 Adversarial cases
+
+Mandatory cases include:
+
+| Test | Expected behavior |
+|---|---|
+| Valid archive with altered receipt | Reject or quarantine |
+| Receipt and archive replaced together | Detect mismatch against trusted declaration |
+| Incorrect project identity | Reject |
+| Incorrect encryption identity | Reject |
+| Duplicate receipt keys | Reject |
+| Unsupported receipt version | Reject |
+| Wrong declared size | Reject |
+| Truncated encryption stream | Reject |
+| Corrupt final authentication tag | Reject |
+| Oversized transfer with misleading headers | Stop within enforced limits |
+| Correct prefix followed by excess bytes | No accepted oversized artifact |
+| Concurrent upload with same authorization | Single authorized owner |
+| Repeated completion | Idempotent outcome |
+| Lost Dropbox append response | Reconcile before advancing |
+| Lost Dropbox finish response | Reconcile destination |
+| Replayed submission | No duplicate acceptance |
+| Changed Dropbox revision | Invalidate stale verification |
+| ZIP traversal | Reject |
+| TAR traversal | Reject |
+| Symbolic link archive entry | Reject |
+| Decompression bomb | Stop within configured bounds |
+| Disk exhaustion | Preserve recoverable state |
+| Expired OAuth token | Refresh or request authorization |
+| Revoked OAuth access | Stop affected processing |
+| Missing private identity | Preserve encrypted submission |
+| Power interruption | Recover safely |
+| Prolonged offline period | Resume and reconcile |
+| Cross-project object | Reject incorrect profile |
+
+## 20.4 Performance testing
+
+Measure:
+
+- Idle CPU.
+- Idle memory.
+- Active hashing throughput.
+- Dropbox download throughput.
+- Maximum memory per artifact.
+- Archive extraction memory.
+- Peak staging disk consumption.
+- Large inbox responsiveness.
+- Launch latency.
+- Sleep and wake recovery.
+- Concurrent download behavior.
+- Cloudflare invocation CPU.
+- Cloudflare wall time.
+- Durable Object operation counts.
+- Actual SQLite row usage.
+- Provider storage consumption.
+
+Define local performance thresholds after recording the initial development baseline.
+
+Avoid arbitrary performance claims until measurements exist.
+
+## 20.5 Assessment and correction loop
+
+At completion of every phase:
+
+1. Compare implementation against approved requirements.
+2. Perform an adversarial assessment.
+3. Record confirmed findings by severity.
+4. Correct defects within the authorized phase.
+5. Rerun applicable tests.
+6. Perform a fresh full assessment.
+7. Review regressions and remaining risks.
+8. Repeat until no further actionable findings remain within scope.
+
+Document unresolved external dependencies, blocked validation, and accepted limitations separately.
+
+Do not represent an incomplete runtime qualification as a passing result.
+
+---
+
+# 21. External execution authorization gates
+
+The project must distinguish ordinary local development from activity affecting external accounts or production infrastructure.
+
+| Gate | Scope |
+|---|---|
+| A | Repository initialization and local documentation |
+| B | Local application implementation and synthetic testing |
+| C | Read-only external account inspection |
+| D | Isolated Dropbox test account or test-area configuration |
+| E | Isolated Cloudflare deployment |
+| F | Controlled external synthetic benchmarks |
+| G | WsprryPi production integration |
+| H | QRSSMac production integration |
+| I | Remote cleanup and deletion testing |
+| J | Production activation |
+| K | Signing, notarization, and release publication |
+
+Authorization for one gate does not automatically authorize later gates.
+
+Previous authorization for WsprryPi's experimental benchmark does not establish continuing authorization for Support Inbox deployments or credential use.
+
+Before requesting external execution authorization, provide:
+
+- Exact purpose.
+- Accounts involved.
+- Credentials required.
+- Resources to be created.
+- Expected traffic.
+- Maximum resource exposure.
+- Expected financial cost.
+- Public accessibility.
+- Data sensitivity.
+- Stopping conditions.
+- Cleanup procedure.
+- Verification procedure.
+
+No real support submissions should be used for initial external qualification.
+
+---
+
+# 22. Architecture decision register
+
+Maintain individual architecture decision records under:
+
+```text
+docs/decisions/
+```
+
+Initial proposed records:
+
+| ID | Decision | Initial status |
+|---|---|---|
+| ADR-001 | Independent Support Inbox application | Selected |
+| ADR-002 | Native Swift macOS implementation | Proposed |
+| ADR-003 | Project-specific validation profiles | Selected |
+| ADR-004 | Local cryptographic verification | Selected |
+| ADR-005 | Dropbox as temporary transport storage | Selected |
+| ADR-006 | Cloudflare Workers Free constraint | Required |
+| ADR-007 | SQLite local persistence | Proposed |
+| ADR-008 | Keychain credential storage | Selected |
+| ADR-009 | Age implementation and identity handling | Open |
+| ADR-010 | Bounded multi-request upload transport | Qualification required |
+| ADR-011 | Authenticated submission declaration | Required, mechanism open |
+| ADR-012 | QRSSMac receipt schema | Open |
+| ADR-013 | Dropbox application and permission boundaries | Open |
+| ADR-014 | Archive inspection isolation | Open |
+| ADR-015 | Maintenance and remote deletion authority | Open |
+| ADR-016 | macOS signing and distribution | Open |
+| ADR-017 | Repository software license | Owner decision |
+| ADR-018 | GitHub integration | Deferred |
+
+---
+
+# 23. Outstanding decisions
+
+The following decisions do not prevent repository initialization or most offline development.
+
+They must be resolved before their dependent implementation or production activities.
+
+| Decision | Recommended starting position |
+|---|---|
+| Software license | Owner selection |
+| Minimum macOS version | Current supported maintainer environment |
+| Application bundle identifier | Dedicated reverse-DNS identifier |
+| Dropbox storage account | Dedicated application boundary where practical |
+| Existing Dropbox content migration | Preserve in place until explicitly authorized |
+| QRSSMac maximum upload size | Provisional 50 MiB pending evidence |
+| Initial automatic decryption | Disabled |
+| Automatic remote deletion | Disabled |
+| GitHub integration | Deferred |
+| Application distribution | Private maintainer application initially |
+| Project enrollment | Compiled, reviewed project profiles initially |
+| Legacy ZIP intake | Explicit manual import |
+| Public upload mechanism | Bounded sessions pending qualification |
+| Branding and icon | Separate native macOS design exercise |
+| Remote storage budget | Provisional 500 MiB pending account review |
+
+---
+
+# 24. Risks and mitigations
+
+| Risk | Severity | Mitigation |
+|---|---|---|
+| Unbounded Dropbox consumption | Critical | Enforce reservations and actual transfer bounds |
+| Private-key disclosure | Critical | Keychain protection and isolated decryption |
+| Malicious archive extraction | Critical | Strict validation and bounded isolation |
+| False integrity acceptance | Critical | Independent hash and authenticated declaration checks |
+| Unauthorized remote deletion | Critical | Separate authority and explicit review |
+| Cloudflare CPU overruns | High | Bounded requests and external qualification |
+| Cloudflare daily quota exhaustion | High | Admission control and operational reserve |
+| Cross-project submission confusion | High | Strict project and key binding |
+| Changed provider object after verification | High | File identity and revision checks |
+| Silent evidence loss | High | Durable state and conservative recovery |
+| Receipt contract incompatibility | High | Differential producer/validator testing |
+| Offline backlog growth | High | Global reservations and backpressure |
+| Excessive local disk consumption | High | Staging limits and free-space reserve |
+| Sensitive notification leakage | Medium | Minimal notification content |
+| Duplicate submissions | Medium | Durable idempotency |
+| Dependency abandonment | Medium | Reviewed dependencies and documented replacements |
+| QRSSMac legitimate archives exceeding limits | Medium | Project-specific measured limits |
+
+---
+
+# 25. Expected cost
+
+The intended deployment assumes existing hardware, Dropbox capacity, and Apple development resources.
+
+| Infrastructure | Expected incremental recurring cost |
+|---|---:|
+| Cloudflare Workers Free | $0 |
+| SQLite-backed Durable Objects within Free limits | $0 |
+| Dropbox within existing capacity | $0 |
+| Local SQLite storage | $0 |
+| Local cryptographic processing | $0 |
+| macOS menu bar application | $0 |
+| Keychain integration | $0 |
+| Native notifications | $0 |
+| Additional hosting | $0 |
+| **Target monthly total** | **$0** |
+
+This depends on actual provider entitlements, existing storage capacity, selected distribution method, and successful qualification.
+
+Any proposed paid service, account upgrade, additional storage subscription, or distribution expense requires explicit authorization.
+
+---
+
+# 26. Definition of done
+
+Support Inbox reaches its initial production objective when:
+
+- The native menu bar application operates reliably.
+- WsprryPi and QRSSMac submissions are independently recognized.
+- Existing WsprryPi receipts remain compatible.
+- Existing QRSSMac ZIP files can be inspected safely.
+- New encrypted QRSSMac submissions are supported.
+- Ordinary SHA-256 and Dropbox content hashes are verified locally.
+- Authenticated decryption works with approved project identities.
+- Unsafe archives are rejected.
+- Submission state survives crashes and restarts.
+- Offline recovery works.
+- Remote storage consumption is demonstrably bounded.
+- Local resource consumption is bounded.
+- The selected Cloudflare transport passes Free-plan qualification.
+- No production credentials or diagnostic contents appear in source control.
+- Retention and cleanup protect unresolved evidence.
+- Both producing applications retain local export capabilities.
+- Required security, recovery, compatibility, and UI assessments pass.
+- Operator and developer documentation accurately describe the delivered system.
+- Required external qualifications have actually been completed.
+
+Until remote storage and Free-plan qualification are established, the application may still be released for explicitly limited offline or existing-submission processing, provided its capabilities are described accurately.
+
+---
+
+# 27. Initial handoff prompt for the new project
+
+Use the following prompt when opening the new project. Transfer this implementation plan into that session as its requirements document.
+
+```text
+Begin work on Support Inbox.
+
+The GitHub repository is:
+
+https://github.com/lbussy/Support-Inbox
+
+The intended local checkout is:
+
+Support-Inbox
+
+The application name is "Support Inbox", including the space.
+The repository name is "Support-Inbox".
+
+Read the complete attached Support Inbox Comprehensive Implementation
+Plan before acting. Treat it as the requirements authority.
+
+This is an independent macOS application supporting WsprryPi and
+QRSSMac diagnostic intake.
+
+Proceed with Phase 0 only.
+
+Verify the repository's actual state. Establish the independent local
+checkout if necessary. Inspect all applicable repository instructions
+and preserve existing work.
+
+Initialize the repository structure and starting documentation defined
+in Section 18 of the implementation plan.
+
+Save the complete implementation plan as:
+
+docs/implementation-plan.md
+
+Create a comprehensive AGENTS.md appropriate to the project and its
+security, privacy, execution, documentation, UI, and validation
+requirements.
+
+Create the initial README.md, ROADMAP.md, SECURITY.md,
+CONTRIBUTING.md, CHANGELOG.md, .gitignore, .gitattributes,
+.editorconfig, documentation index, architecture documentation,
+threat model, existing-project integration documentation, Cloudflare
+Free budget, storage abuse prevention requirements, testing strategy,
+and other Phase 0 starting files.
+
+Use meaningful initial content. Do not populate the repository with
+empty application implementations or fabricated completion claims.
+
+Inspect the following existing repositories as read-only references.
+
+WsprryPi experimental worktree:
+
+WsprryPi (historical qualification worktree)
+
+Branch:
+
+codex/support-intake-qualification
+
+QRSSMac:
+
+QRSSMac
+
+Read the relevant existing diagnostic contracts, production source,
+qualification requirements, experimental assessments, benchmark
+evidence, and maintainer inspection implementation identified in
+Section 3 of the plan.
+
+The WsprryPi qualification work contains untracked experimental
+evidence. Preserve it. Do not assume a fresh checkout contains all
+required materials.
+
+Reconcile consequential assumptions against actual source. Record
+any discrepancies, unresolved decisions, or unavailable evidence in
+the new project's documentation.
+
+Keep the existing WsprryPi and QRSSMac repositories unchanged.
+
+Do not access private diagnostic submissions.
+
+Do not retrieve credentials.
+
+Do not access Dropbox or Cloudflare accounts.
+
+Do not deploy anything.
+
+Do not create external service resources.
+
+Do not run external benchmarks.
+
+Do not enable paid services.
+
+Do not implement the application or begin Phase 1.
+
+Do not select a software license without owner direction.
+
+Do not stage, commit, push, publish, or create a pull request.
+
+Keep prose paragraphs on one physical Markdown source line.
+Use the Oxford comma.
+
+Once repository initialization is complete, perform a comprehensive
+adversarial assessment against the implementation plan.
+
+Correct confirmed deficiencies within Phase 0.
+
+Perform another complete assessment and repeat the assess-fix-assess
+loop until no further actionable issues remain within the authorized
+scope.
+
+Verify documentation links, repository structure, repository status,
+whitespace, security boundaries, consistency, and completeness.
+
+Report:
+
+- Repository location, branch, and working-tree state.
+- Files created.
+- Existing source revisions inspected.
+- Existing evidence reconciled.
+- Architecture decisions recorded.
+- Outstanding decisions.
+- Security and privacy findings.
+- Validation performed.
+- Documentation impact.
+- Anything that remains incomplete.
+- Exact recommended next implementation phase.
+
+Stop after Phase 0.
+```

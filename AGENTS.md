@@ -1,0 +1,21 @@
+# Support Inbox repository instructions
+
+## Before work
+
+Read the owner's current request, [implementation plan](docs/implementation-plan.md), [execution prompt](docs/development/implementation-prompt.md), [roadmap](ROADMAP.md), relevant [decisions](docs/decisions/README.md), and any narrower instructions. Verify the actual checkout, branch, status including untracked files, and affected paths. Preserve existing work. Keep the product name **Support Inbox** and repository name **Support-Inbox**.
+
+Identify the selected phase, applicable Section 21 gates, files in scope, exclusions, and permitted validation. A plan, roadmap, sample prompt, historical approval, or future-phase document never authorizes execution. Stop at the selected phase. Do not stage, commit, push, create a pull request, publish, or deploy without explicit authorization for that action. Do not choose a project license, signing identity, provider identity, or paid service for the owner.
+
+## Boundaries
+
+- Treat WsprryPi and QRSSMac as read-only unless the owner separately authorizes changes in the specific repository. Preserve the [qualification evidence](docs/qualification-inventory.md), including relevant untracked or ignored research if encountered. Never unlock, remove, or clean a worktree as part of ordinary development.
+- Gate A covers repository documentation and setup. Gate B covers authorized local implementation and synthetic tests. Gates C through K are separate. Before any external request for approval, supply the purpose, accounts, necessary credentials, resources, traffic, maximum exposure, cost, accessibility, data sensitivity, stop conditions, cleanup, and verification. Use the complete gate table in Section 21.
+- Never retrieve credentials without authorization. Keep private keys, tokens, capabilities, diagnostic submissions, plaintext, logs, and generated fixture collections outside Git. Never use production Dropbox storage for routine tests. Never automatically delete remote submissions during development. Preserve uncertain writes and evidence.
+- No external benchmark, external account inspection, deployment, paid Cloudflare product, additional recurring expense, live cleanup test, or production activation without its specific authorization. Use deterministic local mocks that fail closed on unexpected network access. The [lab](Development/Qualification/README.md) is development-only and requires separate test scope.
+- Preserve local exports, anonymous intake, project isolation, and existing contracts. Never weaken validation to satisfy a performance threshold. Maintain independent pre-storage enforcement and local acceptance. Keep unattended public uploads disabled until both storage and Free-plan qualification pass.
+
+## Engineering and review
+
+Use external build, DerivedData, and test output directories. Preserve required lockfiles. Use the Impeccable skill for UI implementation and review, including accessibility, display scaling, and light and dark appearances. Follow the [contribution guide](CONTRIBUTING.md). Keep prose paragraphs on one physical Markdown source line and use the Oxford comma.
+
+Require project-specific compatibility checks for affected paths. Follow the [test strategy](docs/testing.md) and Section 20.5. Assess every phase adversarially, correct confirmed in-scope issues, rerun affected checks, and repeat full review until no actionable issues remain. Never count unavailable checks as passes. Report proposed, implemented, verified, and unresolved behavior separately. Include evidence, failed, skipped, and unperformed validation, remaining risk, documentation impact, and the stopping point.

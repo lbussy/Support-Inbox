@@ -2,6 +2,12 @@
 
 Support Inbox is a proposed native macOS menu bar utility for reviewing diagnostic submissions from WsprryPi and QRSSMac. The maintainer’s Mac would verify encrypted artifacts, decrypt them with explicit approval, and inspect their contents. The upload service must independently limit remote storage use while the Mac is offline.
 
+## Current status
+
+Phase 0 establishes the repository and engineering documentation. The proposed architecture uses Cloudflare Workers Free for bounded upload coordination and Dropbox for temporary encrypted storage. The Mac can be offline during intake. The design preserves anonymous reporting, local export, and project-specific validation while targeting $0 additional recurring infrastructure expense.
+
+See the [documentation index](docs/README.md), [implementation plan](docs/implementation-plan.md), [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [roadmap](ROADMAP.md), and [security guidance](SECURITY.md).
+
 ## Research handoff
 
 The single-request streaming experiment exceeded the Cloudflare Free CPU budget. Bounded upload sessions remain unqualified. This repository contains engineering notes and an offline development lab. No application or public intake service is available here.
@@ -12,8 +18,8 @@ The single-request streaming experiment exceeded the Cloudflare Free CPU budget.
 - [Run the isolated qualification lab](Development/Qualification/README.md)
 - [Source fingerprints and preservation decisions](docs/qualification-inventory.md)
 
-The original experimental worktree is unnecessary for local qualification. Verify durable preservation of the repository changes before separately authorizing any retirement. No deployment or production activation is authorized.
+The original experimental worktree is unnecessary for local qualification. No deployment or production activation is authorized.
 
 ## Development planning
 
-The [implementation prompt](docs/development/implementation-prompt.md) describes the remaining Phase 0 work and the scope of later phases. Use it with the separately supplied comprehensive implementation plan.
+Use the [implementation prompt](docs/development/implementation-prompt.md) with the complete plan for a separately authorized assignment. Phase 1 is the next proposed step.

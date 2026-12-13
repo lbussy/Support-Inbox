@@ -1,0 +1,46 @@
+# Architecture decision register
+
+These statuses come from Section 22 of the [plan](../implementation-plan.md). Selected and required positions guide design. They do not establish implementation or live verification. Update the affected record when an owner decision or qualification result changes its status.
+
+| Decision | Status | Dependent phase or milestone |
+|---|---|---|
+| [ADR-001 · Independent Support Inbox application](ADR-001.md) | Selected | 2 |
+| [ADR-002 · Native Swift macOS implementation](ADR-002.md) | Proposed | 2 |
+| [ADR-003 · Project-specific validation profiles](ADR-003.md) | Selected | 1 |
+| [ADR-004 · Local cryptographic verification](ADR-004.md) | Selected | 4 |
+| [ADR-005 · Dropbox as temporary transport storage](ADR-005.md) | Selected | 6 |
+| [ADR-006 · Cloudflare Workers Free constraint](ADR-006.md) | Required | 7 |
+| [ADR-007 · SQLite local persistence](ADR-007.md) | Proposed | 3 |
+| [ADR-008 · Keychain credential storage](ADR-008.md) | Selected | 4 and 6 |
+| [ADR-009 · Age implementation and identity handling](ADR-009.md) | Open | 4 |
+| [ADR-010 · Bounded multi-request upload transport](ADR-010.md) | Qualification required | 7 |
+| [ADR-011 · Authenticated submission declaration](ADR-011.md) | Required, mechanism open | 1 and 7 |
+| [ADR-012 · QRSSMac receipt schema](ADR-012.md) | Open | 1 and 9 |
+| [ADR-013 · Dropbox application and permission boundaries](ADR-013.md) | Open | 6 and 7 |
+| [ADR-014 · Archive inspection isolation](ADR-014.md) | Open | 5 |
+| [ADR-015 · Maintenance and remote deletion authority](ADR-015.md) | Open | 10 |
+| [ADR-016 · macOS signing and distribution](ADR-016.md) | Open | 11 |
+| [ADR-017 · Repository software license](ADR-017.md) | Owner decision | Before licensing or distribution |
+| [ADR-018 · GitHub integration](ADR-018.md) | Deferred | 8 or separate future scope |
+
+## Owner decisions and working assumptions
+
+Section 23 recommendations remain subject to owner direction and evidence. Resolve each before its dependent work.
+
+| Decision | Starting position | Record | Needed by |
+|---|---|---|---|
+| Software license | Owner selection | [ADR-017](ADR-017.md) | Distribution |
+| Minimum macOS version | Current supported maintainer environment | [ADR-002](ADR-002.md) | 2 |
+| Application bundle identifier | Dedicated reverse-DNS identifier | [ADR-002](ADR-002.md) | 2 |
+| Dropbox storage account | Dedicated application boundary where practical | [ADR-013](ADR-013.md) | 6 |
+| Existing Dropbox content migration | Preserve in place until explicitly authorized | [ADR-013](ADR-013.md) | Before migration |
+| QRSSMac maximum upload size | Provisional 50 MiB pending evidence | [ADR-012](ADR-012.md) | 1 and 9 |
+| Initial automatic decryption | Disabled | [ADR-009](ADR-009.md) | 4 |
+| Automatic remote deletion | Disabled | [ADR-015](ADR-015.md) | 10 |
+| GitHub integration | Deferred | [ADR-018](ADR-018.md) | 8 |
+| Application distribution | Private maintainer application initially | [ADR-016](ADR-016.md) | 11 |
+| Project enrollment | Compiled, reviewed project profiles initially | [ADR-003](ADR-003.md) | 1 |
+| Legacy ZIP intake | Explicit manual import | [ADR-012](ADR-012.md) | 5 |
+| Public upload mechanism | Bounded sessions pending qualification | [ADR-010](ADR-010.md) | 7 |
+| Branding and icon | Separate native macOS design exercise | [ADR-002](ADR-002.md) | 2 |
+| Remote storage budget | Provisional 500 MiB pending account review | [ADR-005](ADR-005.md) | 7 |

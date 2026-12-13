@@ -1,0 +1,24 @@
+# Testing and qualification strategy
+
+Use [Section 20 of the plan](implementation-plan.md) for the full size matrix, threat cases, metrics, and review loop. Select only checks permitted for the current assignment. Record revision, dirty inputs, toolchain, configuration, test population, and exclusions. Separate observed results from proposed tests.
+
+## Scope and evidence
+
+| Work | Required checks | Boundary |
+|---|---|---|
+| Phase 0 documentation | Reconcile all 20 starting files, 27 plan sections, 18 decision records, and 15 owner questions. Verify source revisions, evidence fingerprints, Markdown targets, whitespace, ignore behavior, and unchanged neighboring repositories. | Gate A. No lab execution, implementation, service setup, account access, or deployment. |
+| Contracts and producers | Compare browser and SSH raw receipt bytes with the pinned writers and strict inspector. Check native QRSSMac parent layout, manifests, optional artifacts, and full, app_only, and partial modes. | Use [synthetic inputs](../Tests/Fixtures/README.md) and mock services that fail closed. Producer changes require Gates G and H respectively. |
+| Local lifecycle | Unit and integration tests for state transitions, migrations, hash boundaries, decryption, archive validation, resource limits, duplicate events, and recovery after interruption. | Gate B within the selected phase. Keep all private output outside Git. |
+| UI and performance | Measure idle and busy behavior, memory, disk, wake, and large inbox responsiveness. Review keyboard access, contrast, scaling, notifications, and both appearances using Impeccable. | Baseline before selecting thresholds. Simulate services first. |
+| External qualification | Demonstrate actual provider limits, offset and deletion semantics, invocation telemetry, costs, and teardown. Separate sink and real-provider results. | Gates C through F and I as applicable. Never reuse historical approvals. |
+| Release | Fresh installation, upgrades, signature and dependency checks, Keychain continuity, security review, and recovery. | Activation and release require distinct Gates J and K. |
+
+## Adversarial acceptance
+
+Test zero and one byte, 4 MiB boundaries, exact project caps and adjacent sizes, truncated streams, excessive suffixes, and compressible and incompressible inputs. Exercise simultaneous capability reuse, dropped final responses, stale leases, cursor resets, replaced pairs, missing identities, expired credentials, and disk exhaustion. Assert no promotion on a failed mandatory check, no execution or path escape, no duplicate commit, and no unaccounted remote liability. Review the [historical test matrix](wsprrypi-qualification.md) before designing new cases.
+
+For each assessment, compare all tasks and prohibitions with evidence. Record severity and correct confirmed findings within scope. Rerun affected checks, then repeat an independent full review against the original requirements. Perform at least two full reviews and continue until no actionable in-scope issues remain. Report failed, skipped, blocked, and unperformed checks separately. Do not mark an unmet requirement complete.
+
+## Documentation checks
+
+Review tracked diffs and untracked files separately. Inspect every repository-relative link outside fenced examples, including fragments. Check path spelling on a case-sensitive basis. Distinguish external URLs and historical source paths from portable internal links. Check UTF-8, final newlines, whitespace, and table structure. Ensure ignore rules exclude private samples without hiding source files or dependency locks. Verify the research snapshot using `shasum -a 256 -c validated-source.sha256` inside Development/Qualification. A matching checksum establishes byte identity only.

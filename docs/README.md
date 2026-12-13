@@ -1,0 +1,23 @@
+# Support Inbox documentation
+
+Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation plan](implementation-plan.md) for requirements, and the [implementation prompt](development/implementation-prompt.md) for execution boundaries. The [decision register](decisions/README.md) tracks unresolved questions.
+
+## Design and risk
+
+- [Architecture](architecture.md) describes the proposed data flow, trust checks, and operator decisions.
+- [Threat model](threat-model.md) maps each compromise to prevention and recovery.
+- [Storage abuse prevention](storage-abuse-prevention.md) defines the admission and recovery requirements.
+- [Cloudflare Free budget](cloudflare-free-budget.md) identifies the failed CPU gate and capacity assumptions.
+- [Cloudflare service boundary](../Services/Cloudflare/README.md) records the deployment prohibition.
+
+## Compatibility and evidence
+
+- [Existing project integration](existing-project-integration.md) identifies reviewed revisions and contract differences.
+- [Contract ownership](../Contracts/README.md) separates existing formats from planned transport records.
+- [Engineering handoff](wsprrypi-qualification.md) covers receipt compatibility and recovery scenarios.
+- [Historical qualification evidence](qualification-evidence.md) explains the [sanitized measurements](local-qualification.csv).
+- [Preservation inventory](qualification-inventory.md) maps the original research to the [offline qualification lab](../Development/Qualification/README.md).
+
+## Working in this repository
+
+Read the [repository instructions](../AGENTS.md), [contribution guide](../CONTRIBUTING.md), [testing strategy](testing.md), and [fixture policy](../Tests/Fixtures/README.md). Use the [security reporting guide](../SECURITY.md) for sensitive findings. The [changelog](../CHANGELOG.md) tracks unreleased work.
