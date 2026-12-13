@@ -13,3 +13,7 @@ The single-request streaming experiment exceeded the Cloudflare Free CPU budget.
 - [Source fingerprints and preservation decisions](docs/qualification-inventory.md)
 
 The original experimental worktree is unnecessary for local qualification. Verify durable preservation of the repository changes before separately authorizing any retirement. No deployment or production activation is authorized.
+
+## Development planning
+
+The [implementation prompt](docs/development/implementation-prompt.md) describes the remaining Phase 0 work and the scope of later phases. Use it with the separately supplied comprehensive implementation plan.
