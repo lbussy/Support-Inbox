@@ -1,0 +1,11 @@
+{
+  "name": "wsprrypi-support-issuer",
+  "private": true,
+  "scripts": {
+    "test": "echo \"Use bash qualify.sh with a pinned WsprryPi reference\" >&2; exit 1"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.1",
+    "miniflare": "5.20261203.0-beta"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+runs/
+reference/
+__pycache__/
+*.age*
+*.sqlite*
+*.log
