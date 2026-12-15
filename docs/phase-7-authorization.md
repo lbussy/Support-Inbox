@@ -1,6 +1,14 @@
 # Phase 7 · Bounded execution and authorization plan
 
-**No gate is approved by this document.** Separate authorizations covered read-only discovery and local preparation. See the [Gate C snapshot and Gate B results](phase-7-worker.md). Phase 7.4.2 verified the [registered localhost callback](dropbox-integration.md#local-oauth-callback) and read permissions for WsprryPi Support Intake. The remaining Gate D work requires separate authorization for folders, consent, and grants. This [Option A rehearsal](option-a.md) authorizes no external operation. The [local report](upload-qualification.md) supports testing 256 KiB sequential units first. Public uploads stay off. The earlier 25 MiB single-request result failed the CPU test. No direct upload links, production changes, paid capacity, or producer integration are fallback options.
+**No gate is approved by this document.** Separate authorizations covered read-only discovery and local preparation. See the [Gate C snapshot and Gate B results](phase-7-worker.md). Phase 7.4.2 verified the [registered localhost callback](dropbox-integration.md#local-oauth-callback) and read permissions for WsprryPi Support Intake. Phase 7.4.3 created only the WsprryPi qualification path and its missing parents. Consent, grants, and further external work require separate authorization. This [Option A rehearsal](option-a.md) authorizes no external operation. The [local report](upload-qualification.md) supports testing 256 KiB sequential units first. Public uploads stay off. The earlier 25 MiB single-request result failed the CPU test. No direct upload links, production changes, paid capacity, or producer integration are fallback options.
+
+## Phase 7.4.3 folder verification
+
+On 15 December 2026 the maintainer authorized the empty `/Project Support/_Qualification/WsprryPi/Incoming/` path. The directory and missing parents were created through the local Dropbox filesystem. A local recheck confirmed the exact directory names, no symbolic links below the sync root, and zero entries in `Incoming`. A one-time Dropbox web check showed the matching breadcrumb and “Only you” on the folder. This verifies folder placement and the displayed sharing status. Effective API permissions remain untested. No tokens, provider grants, payloads, production intake folders, or QRSSMac directories were created. The legacy tree was left in place.
+
+For authorized folder setup, use the maintainer’s local Dropbox filesystem. Verify the intended sync root, create only missing components, and check the path and contents locally. Stop on a link, a conflicting name, or unexpected contents. Skip routine web checks. Local presence alone does not prove remote synchronization or API access. Keep temporary files, logs, and extraction outside synced directories.
+
+Include the test subtree in the owner’s Gate I review within the 28-day lifetime from first configuration. Preserve the shared root. No cleanup is authorized by this record.
 
 ## WsprryPi Gate C snapshot
 

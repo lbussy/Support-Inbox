@@ -26,7 +26,9 @@
 - ⏳ 7.4 Isolated Dropbox configuration (Gate D)
   - ✅ 7.4.1 Inspect existing registrations
   - ✅ 7.4.2 Verified `files.content.read` and `files.metadata.read` on WsprryPi Support Intake. Tested the [localhost callback](docs/dropbox-integration.md#local-oauth-callback) locally and verified its registration after reload. Live consent and grants remain pending.
-  - ▧ 7.4.3–7.4.5 Approve only the WsprryPi qualification folder, verify separate grants, and assess remaining mixed-account access risks.
+  - ✅ 7.4.3 Created and [verified locally](docs/phase-7-authorization.md#phase-743-folder-verification) the empty Dropbox directory `/Project Support/_Qualification/WsprryPi/Incoming/` under Gate D.
+  - ▧ 7.4.4 Establish and verify separate writer and reader grants under separate authorization.
+  - ▧ 7.4.5 Assess effective access isolation and remaining mixed-account risks.
 - ▧ 7.5 Prepare the single-project adapter locally under Gate B. Verify private ingress, beta liabilities, and current headroom before isolated WsprryPi deployment (Gate E).
 - ▧ 7.6 WsprryPi canary and 25 MiB pilot (Gate F1)
 - ▧ 7.7 WsprryPi extended screening (Gate F2). Plan additional samples under separate approval. The 60-grant cap cannot supply 100 successful completions.
@@ -40,7 +42,7 @@
 - ✅ Align the Worker, Mac discovery, and fixtures on `/Project Support/<project>/Incoming/`. Isolate `_Qualification/` and preserve existing files.
 - ✅ Validate aggregate reporting and run [offline regressions](docs/option-a.md). Verify the unsigned Debug build in Xcode.
 - ▧ Confirm the 200 MiB and 250 MiB allocations, 50 MiB reserve, provider floor, and traffic limits. Keep the deferred QRSSMac share unavailable.
-- ▧ Resume Gate D only with authorization. Verify actual credential isolation and obtain separate deployment and benchmark approvals under Gates E and F. Resolve any sample shortfall before claiming qualification.
+- ▧ Resume Gate D at 7.4.4 only with authorization. Verify actual credential isolation and obtain separate deployment and benchmark approvals under Gates E and F. Resolve any sample shortfall before claiming qualification.
 
 ### Deferred and separately authorized work
 
