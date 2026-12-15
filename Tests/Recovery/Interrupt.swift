@@ -1,0 +1,50 @@
+import Foundation
+import Darwin
+
+/// Compile with the persistence sources so the fault hooks stay internal to the module.
+@main
+struct Interrupt {
+    static func main() async throws {
+        let action = CommandLine.arguments[1]
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Store")
+        let item = Declaration(project: .wsprrypi, identity: UUID(uuidString: "00000000-0000-4000-8000-000000000011")!,
+                               revision: 1, artifact: UUID(uuidString: "00000000-0000-4000-8000-000000000012")!,
+                               bytes: 90000)
+        if action == "transaction" {
+            let vault = try Vault(root: root)
+            let db = try vault.database()
+            try db.migrate()
+            try db.run("BEGIN IMMEDIATE")
+            try db.run("UPDATE projects SET enabled=0")
+            _exit(86)
+        }
+        let store = try Coordinator(root: root, now: { 100 }, interrupt: { step in
+            if String(describing: step) == action { _exit(86) }
+        })
+        let id = try await store.admit(item)
+        if action.hasPrefix("verify-") {
+            let state = try await store.snapshot(id)
+            let usage = try await store.usage()
+            precondition(state.verification == "unchecked")
+            switch action {
+            case "verify-transaction":
+                precondition(state.job == "queued" && usage.reserved == 90000)
+            case "verify-claimed":
+                precondition(state.job == "retry" && state.failures == 1 && state.due == 115)
+            case "verify-writing", "verify-written", "verify-moved":
+                precondition(state.disposition == "quarantine" && state.job == "blocked")
+                precondition(usage.stored == (action == "verify-writing" ? 65536 : 90000))
+            case "verify-committed":
+                precondition(state.job == "done" && usage.stored == 90000 && usage.reserved == 0)
+            default: fatalError("Unknown checkpoint")
+            }
+            print(action, "passed")
+            return
+        }
+        let lease = try await store.claim(id)
+        if action == "claimed" { _exit(86) }
+        try await store.finish(lease, data: Data(count: 90000))
+        if action == "committed" { _exit(86) }
+        fatalError("Checkpoint never reached")
+    }
+}

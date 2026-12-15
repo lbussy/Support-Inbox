@@ -56,8 +56,29 @@ public struct Submission: Identifiable, Sendable {
     }
 }
 
+public struct StorageSummary: Equatable, Sendable {
+    public let stored: Int64
+    public let reserved: Int64
+    public let outstanding: Int
+    public let unmatched: Int
+
+    public init(stored: Int64, reserved: Int64, outstanding: Int, unmatched: Int) {
+        self.stored = stored
+        self.reserved = reserved
+        self.outstanding = outstanding
+        self.unmatched = unmatched
+    }
+}
+
 public protocol SampleSource: Sendable {
     func check() async throws
+    func prepare() async throws -> [String]
+    func storage() async throws -> StorageSummary?
+}
+
+public extension SampleSource {
+    func prepare() async throws -> [String] { [] }
+    func storage() async throws -> StorageSummary? { nil }
 }
 
 @MainActor @Observable
@@ -66,6 +87,7 @@ public final class Inbox {
     public var folder: Folder = .review { didSet { reconcile() } }
     public var query = "" { didSet { reconcile() } }
     public var selection: String?
+    public private(set) var storage: StorageSummary?
     public private(set) var paused = false
     public private(set) var busy = false
     public private(set) var lastCheck: Date?
@@ -107,6 +129,17 @@ public final class Inbox {
         activity = [event] + activity.prefix(49)
     }
 
+    public func restoreHistory() async {
+        do {
+            let history = try await source.prepare()
+            storage = try await source.storage()
+            activity = Array((activity + history).prefix(50))
+        } catch {
+            failed = true
+            record("Local storage unavailable. Check permissions and free space, then retry.")
+        }
+    }
+
     public func check() {
         guard !busy else { return }
         busy = true
@@ -115,13 +148,16 @@ public final class Inbox {
             do {
                 try Task.checkCancellation()
                 try await source.check()
+                let summary = try await source.storage()
                 guard !Task.isCancelled, let self else { return }
+                storage = summary
                 lastCheck = Date()
                 record("Sample check completed")
             } catch {
                 guard !Task.isCancelled, let self else { return }
                 failed = true
-                record("Sample check failed. Try again.")
+                storage = nil
+                record("Sample check failed. Review local storage and retry.")
             }
             self?.busy = false
         }

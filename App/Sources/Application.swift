@@ -29,7 +29,8 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         #endif
-        let delegate = Application(inbox: Inbox(items: Samples.cases(), source: Samples()), login: Login())
+        let root = URL.applicationSupportDirectory.appendingPathComponent("Support Inbox Samples", isDirectory: true)
+        let delegate = Application(inbox: Inbox(items: Samples.cases(), source: LocalSamples(root: root)), login: Login())
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }
@@ -63,6 +64,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.setActivationPolicy(.accessory)
         installMenus()
         updateIcon()
+        Task { await inbox.restoreHistory() }
         inbox.monitor()
         log.info("Sample monitoring started")
         let event = NSAppleEventManager.shared().currentAppleEvent

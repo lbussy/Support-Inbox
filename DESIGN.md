@@ -1,6 +1,6 @@
 ---
 name: Support Inbox
-description: Native macOS interface for reviewing simulated diagnostic submissions in Phase 2.
+description: Native macOS interface for reviewing simulated diagnostic submissions in the sample app.
 ---
 
 # Support Inbox
@@ -33,7 +33,7 @@ Native split panes and dividers separate the work areas. The inbox adds no custo
 
 **Inspection record** — Follow the status with a wrapping explanation. Give receipt, ciphertext SHA-256, Dropbox content hash, decryption, and archive inspection separate rows. Expose each name and result together to assistive technology.
 
-**Settings** — Use grouped forms for General and Projects. Keep login instructions next to the toggle and explain the session limit on monitoring. Accounts, Security, and Storage each describe the limits of the simulation.
+**Settings** — Use grouped forms for General and Projects. Keep login instructions next to the toggle and explain the session limit on monitoring. Accounts and Security describe simulation limits. Storage shows the latest sample file and job totals with a note about database overhead.
 
 ## Do's and Don'ts
 

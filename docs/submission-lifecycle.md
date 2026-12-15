@@ -1,6 +1,6 @@
 # Submission lifecycle and outcomes
 
-This is a behavioral specification. Phase 3 owns persistence and recovery. Each transition is conditional on the same [trusted identity](../Contracts/Common/declaration.md), job owner, and current object revisions. Repeated observations of an identical revision are idempotent.
+This is a behavioral specification. The [Phase 3 implementation](data-model.md) covers synthetic acquisition, retries, storage, and recovery up to unverified possession. Each transition is conditional on the same [trusted identity](../Contracts/Common/declaration.md), job owner, and current object revisions. Repeated observations of an identical revision are idempotent.
 
 ## Three independent dimensions
 

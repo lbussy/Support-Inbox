@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a private SQLite ledger for synthetic jobs, bounded retry and activity history, local storage accounting, and process interruption checks.
+
 - Added a native macOS menu bar shell with a searchable sample inbox, settings, optional login launch, session activity, and local lifecycle tests.
 
 - Defined diagnostic contracts, the proposed QRSSMac receipt, trust and recovery requirements, and an isolated synthetic comparison suite.

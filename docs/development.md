@@ -1,6 +1,6 @@
 # Local macOS development
 
-The Phase 2 shell uses Swift 6, SwiftUI, AppKit, and ServiceManagement. Use an Apple silicon Mac with Xcode 16 or later and a macOS 14 or newer SDK. macOS 14 is the deployment target for Observation and the native empty state. Only the current development host has been exercised. The identifier `local.development.SupportInbox` is for local builds. Distribution identity, sandbox policy, signing, and notarization remain open.
+The sample shell uses Swift 6, SwiftUI, AppKit, and ServiceManagement. Use an Apple silicon Mac with Xcode 16 or later and a macOS 14 or newer SDK. macOS 14 is the deployment target for Observation and the native empty state. Only the current development host has been exercised. The identifier `local.development.SupportInbox` is for local builds. Distribution identity, sandbox policy, signing, and notarization remain open.
 
 ## Build and run
 
@@ -9,6 +9,8 @@ Run from the repository root. Keep DerivedData, package output, and captures out
 ```bash
 set -e
 work=$(mktemp -d /private/tmp/support-inbox.XXXXXXXX)
+swift test --package-path Packages/IntakePersistence --scratch-path "$work/persistence"
+bash Tests/Recovery/run.sh
 swift test --package-path Packages/IntakeCore --scratch-path "$work/swift"
 xcodebuild -project "App/Support Inbox.xcodeproj" -scheme "Support Inbox" \
     -configuration Debug -derivedDataPath "$work/DerivedData" \
@@ -29,7 +31,7 @@ Use the menu bar to open the inbox (⌘1), check samples (⌘R), pause or resume
 
 ## Adapt the sample inbox to another project
 
-First run the unchanged build and checks above. This example adds a fictional project named Demo to a development copy. It exercises presentation only. The shell uses compiled sample definitions, with no runtime project registration or upload endpoint. If you are adapting the architecture for a separate app, confirm permission to reuse code before copying it. The repository owner has not selected a general software license.
+First run the unchanged build and checks above. This example adds a fictional project named Demo to a development copy. It exercises presentation only. The shell uses compiled sample definitions, with no runtime project registration or upload endpoint. Adding a presentation row leaves the two [local persistence profiles](data-model.md) unchanged. Keep the ledger markers synthetic and independent of the sample table. If you are adapting the architecture for a separate app, confirm permission to reuse code before copying it. The repository owner has not selected a general software license.
 
 1. Add `demo = "Demo"` beside `qr` in [Folder](../Packages/IntakeCore/Sources/IntakeCore/Inbox.swift). The project filter compares the display string to `Submission.project`. Use the same enum value everywhere and keep project names distinct from status filters.
 2. Add this entry to the array returned by [Samples.cases](../Packages/IntakeCore/Sources/InboxSamples/Samples.swift). Keep IDs unique across all sample projects because the table uses them for selection.
@@ -49,7 +51,7 @@ Submission("Demo 001", project: Folder.demo.rawValue, received: now.addingTimeIn
 }
 ```
 
-To simulate delays or failures, supply a different `SampleSource` to the inbox initializer. Its asynchronous `check()` returns no submissions. The rows come from the separate `items` argument. For another application built independently, keep the app delegate alive, retain one window per screen, share one model across windows and menus, and isolate the login service behind a test double. Use an independent bundle identifier, lock path, and logging subsystem.
+To simulate delays or failures, supply a different `SampleSource` to the inbox initializer. The default prepare and storage methods support transient tests. The app uses [LocalSamples](../Packages/IntakeCore/Sources/InboxSamples/LocalSamples.swift) for durable markers. Its asynchronous `check()` returns no submissions. The rows come from the separate `items` argument. For another application built independently, keep the app delegate alive, retain one window per screen, share one model across windows and menus, and isolate the login service behind a test double. Use an independent bundle identifier, lock path, and logging subsystem.
 
 ### What a real producer still needs
 
@@ -57,6 +59,6 @@ Start with the [producer comparison](existing-project-integration.md) and [contr
 
 ## Boundaries and review
 
-[Application](../App/Sources/Application.swift) owns the status item, single-instance lock, windows, and fixed lifecycle log messages. [IntakeCore](../Packages/IntakeCore/Sources/IntakeCore/Inbox.swift) holds session-only presentation state. [InboxSamples](../Packages/IntakeCore/Sources/InboxSamples/Samples.swift) supplies six fictional cases and a cancellable two-second check. Automatic checks run every five minutes while running and unpaused. Activity retains the latest 50 events. Quitting clears the sample state. No provider, file import, credential, cryptographic operation, database, or destructive action is connected.
+[Application](../App/Sources/Application.swift) owns the status item, single-instance lock, windows, and fixed lifecycle log messages. [IntakeCore](../Packages/IntakeCore/Sources/IntakeCore/Inbox.swift) holds session-only presentation state. [InboxSamples](../Packages/IntakeCore/Sources/InboxSamples/Samples.swift) supplies six fictional cases and a cancellable two-second check. Automatic checks run every five minutes while running and unpaused. Activity displays up to 50 entries. The [SQLite ledger](data-model.md) keeps up to 500 processing events and two unverified synthetic markers under `~/Library/Application Support/Support Inbox Samples/`. UI selections and pause state reset at launch. The Debug test uses a separate disposable store. No real diagnostic import, provider, credential, cryptographic operation, or deletion service is connected.
 
 Review the [product context](../PRODUCT.md) and [native design](../DESIGN.md) with Impeccable. Inspect Needs Review at 1050 × 660 points, Quarantine and an empty search at 820 × 570, and the settings tabs. Check keyboard selection, the divider, menu commands during a check, resizing, both appearances, and text alongside status symbols. Review the captures at native and logical scale. Distinguish this from physical testing on different displays or a VoiceOver walkthrough.

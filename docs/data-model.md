@@ -1,0 +1,53 @@
+# Local data model and recovery
+
+## Scope and ownership
+
+[Coordinator](../Packages/IntakePersistence/Sources/IntakePersistence/Coordinator.swift) is a Swift actor for one private root. A nonblocking directory lock excludes another cooperative owner. Its synchronous transactions contain no suspension points. The [database adapter](../Packages/IntakePersistence/Sources/IntakePersistence/Database.swift) uses system SQLite, bound values, foreign keys, full synchronization, a rollback journal, and strict tables. Only this module opens the database. No external database server or package download is required.
+
+The app uses `~/Library/Application Support/Support Inbox Samples/` for isolated development. The Debug shell check supplies a fresh private temporary root. The ledger never records reporter text, file contents, filenames from a sender, keys, tokens, capabilities, or live account information. The two synthetic markers are four bytes each. [LocalSamples](../Packages/IntakeCore/Sources/InboxSamples/LocalSamples.swift) maps one immutable marker to each compiled project profile. Its keys are independent of the six fictional presentation rows and their illustrative checks.
+
+## Initial schema
+
+The only application schema is **version 1**. Creation runs in a single immediate transaction. SQLite user_version and the ordered migration history must agree. A newer schema, unexpected nonempty unversioned database, broken integrity check, or failed step stops opening. Never reset a failed database automatically. Upgrade and rollback tests use a hypothetical test-only schema change. There is no prior release or user data to convert.
+
+| Table | Key and relationship | Contents |
+|---|---|---|
+| schema_migrations | version | Applied version and UTC epoch time |
+| projects | id | Compiled WsprryPi and QRSSMac identifiers and enablement |
+| submissions | id, unique project + identity + revision | Project reference, declaration UUIDs, expected bytes, transport, verification, and disposition |
+| processing_jobs | submission references submissions.id, unique active owner | One local acquisition job per revision with state, fencing token, failure count, and due time |
+| artifacts | submission references submissions.id, unique name | Zero or one generated storage UUID and write phase |
+| processing_events | id, submission references submissions.id | Fixed event vocabulary and UTC epoch time, capped at 500 globally |
+| provider_cursors | project references projects.id | Synthetic monotonic page sequence in one test namespace |
+
+The [profiles](../Packages/IntakePersistence/Sources/IntakePersistence/Coordinator.swift) cap encrypted inputs at 25 MiB for WsprryPi TAR.GZ and provisionally 50 MiB for QRSSMac ZIP. They model local admission only. Production receipts, provider object IDs, opaque cursors, per-check results, retention, and cleanup require their own authorized phases. Neither the sequence nor the fixture UUIDs authenticate a declaration. See [trusted identity](../Contracts/Common/declaration.md) and [lifecycle](submission-lifecycle.md).
+
+## Processing a fixture
+
+1. Open a coordinator beneath a trusted local parent. Supply a project, identity UUID, positive local revision, artifact UUID, and expected length to `admit`. Exact current repeats return the same row. Reject conflicts and older revisions. A newer local revision fences prior work and retains prior files. A rejected new admission rolls back the entire transaction. A page of at most 256 entries and its sequence advance together through `ingest`. Disabled projects cannot advance their sequence, even on an empty page.
+2. Use `dueJobs(for:)` for up to 128 eligible IDs per project. Claim a queued or due retry by ID. This reserves exclusive ownership, records a write intent, and enters downloading in one transaction. An opaque lease identifies the exact row and attempt. Claims and completions check durable state. A stale lease loses authority.
+3. Call `finish` once with the declared number of bytes. The current API receives bounded synthetic Data and writes in chunks of at most 64 KiB. It does not implement a streaming provider download. On an error call `fail` with the same lease to reconcile before retrying. A successful finish moves a private file exclusively from Staging to Incoming and then records downloaded, present, and done together. Verification is constrained to unchecked. There is no promotion or acceptance API.
+4. A failed attempt without bytes becomes eligible after 15, 30, and 60 seconds respectively. The fourth failure requires review. A due time is an eligibility boundary. The app revisits the two sample declarations on manual and scheduled checks. It restores processing history at startup and keeps session controls separate. The Storage tab shows the last successful usage snapshot. A blocked project cannot grant another project success or suppress its independent check.
+
+## Interruption decisions
+
+| Last durable evidence | Next open |
+|---|---|
+| Uncommitted database transaction | SQLite rolls it back. Repeating a committed declaration is idempotent. |
+| Job queued or retry scheduled | Preserve eligibility time and failure count. |
+| Running intent without either file | Invalidate the lease and schedule a bounded retry or review. |
+| Partial or complete staged file, or move completed before database commit | Keep the bytes in place, record logical quarantine, and block further automatic processing. Never adopt based on length. |
+| Completed job with missing, duplicated, or wrong-length evidence | Quarantine the record. Matching length alone still leaves verification unchecked. |
+| Unmatched file | Count its bytes and preserve it for review. Reject unsafe paths and unexpected verified content. |
+| Future verification, decryption, inspection, or promotion | Unavailable. Future recovery must revalidate input revisions and independently match any promoted bytes before adoption. |
+| Future acknowledgment or remote cleanup | Unavailable. Preserve uncertainty and reconcile against the exact remote identity before any repeat. |
+
+## Local limits and backup
+
+[Vault](../Packages/IntakePersistence/Sources/IntakePersistence/Vault.swift) creates owner-only directories (0700) and files (0600) under the designated root. It rejects links and permissive files, checks open staging and incoming directory identities, uses descriptor-relative exclusive writes, and never replaces a destination. Keep the parent trusted and outside synchronization folders. Same-user compromise, hardware failure, and tampering with equal-length data remain outside the assurances of this layer.
+
+Development defaults allow 128 outstanding jobs and 512 MiB of logical artifact bytes, with 1 GiB of free space held back. Charge actual managed files plus full queued, retrying, and running declarations. Partial files can be charged twice until reconciliation. Uncertainty reduces availability. Recheck before admission, claim, and writing. The database has a separate 32 MiB page limit. Allow extra space for SQLite journals, filesystem allocation, and backups. These are local safeguards, independent of [remote capacity](storage-abuse-prevention.md).
+
+Use `backup(to:)` with a new private sibling root under an existing trusted parent. SQLite copies the database and checks integrity. The coordinator exclusively creates the destination directory and rejects existing paths and locations inside the active store. The snapshot contains metadata only. Preserve the original and corresponding files separately. For a restore drill, use an isolated copy, reopen it with the same limits, and inspect snapshots, history, missing evidence, and outstanding bytes. Opening performs reconciliation and may change the copy. Never assume the backup contains diagnostics or use it to clear remote liabilities. No automated restore, purge, or remote operation runs.
+
+[Tests and interruption checks](testing.md) cover the implemented guarantees.

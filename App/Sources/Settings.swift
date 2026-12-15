@@ -47,6 +47,7 @@ final class Login {
 struct Preferences: View {
     let inbox: Inbox
     let login: Login
+
     var body: some View {
         TabView {
             Form {
@@ -81,7 +82,7 @@ struct Preferences: View {
             }.formStyle(.grouped).tabItem { Label("Projects", systemImage: "folder") }
             note("Accounts", "person.crop.circle", "No connected accounts", "Checks use local samples. Dropbox and Cloudflare are disconnected.")
             note("Security", "lock.shield", "Simulated checks", "No keys are loaded. Decryption and inspection results are illustrative.")
-            note("Storage", "internaldrive", "In memory only", "No diagnostic files are saved. Samples and activity reset when you quit.")
+            StorageView(inbox: inbox).tabItem { Label("Storage", systemImage: "internaldrive") }
         }
         .padding().frame(minWidth: 550, minHeight: 350)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -92,6 +93,28 @@ struct Preferences: View {
     private func note(_ name: String, _ icon: String, _ title: String, _ message: String) -> some View {
         ContentUnavailableView(title, systemImage: icon, description: Text(message).foregroundStyle(Color(nsColor: .labelColor)))
             .tabItem { Label(name, systemImage: icon) }
+    }
+}
+
+struct StorageView: View {
+    let inbox: Inbox
+
+    var body: some View {
+        Form {
+            Section {
+                if let summary = inbox.storage {
+                    LabeledContent("Stored sample bytes", value: summary.stored.formatted())
+                    LabeledContent("Reserved bytes", value: summary.reserved.formatted())
+                    LabeledContent("Outstanding jobs", value: summary.outstanding.formatted())
+                    LabeledContent("Unmatched files", value: summary.unmatched.formatted())
+                } else {
+                    Text("Storage totals unavailable. Check folder permissions and free space, then check samples again.")
+                }
+            } footer: {
+                Text("Totals reflect startup or the last completed check. Sample files and recent processing events stay on this Mac. Database space is separate.")
+                    .foregroundStyle(Color(nsColor: .labelColor))
+            }
+        }.formStyle(.grouped)
     }
 }
 

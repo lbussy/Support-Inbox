@@ -8,9 +8,10 @@ let package = Package(
         .library(name: "IntakeCore", targets: ["IntakeCore"]),
         .library(name: "InboxSamples", targets: ["InboxSamples"])
     ],
+    dependencies: [.package(path: "../IntakePersistence")],
     targets: [
         .target(name: "IntakeCore"),
-        .target(name: "InboxSamples", dependencies: ["IntakeCore"]),
-        .testTarget(name: "IntakeCoreTests", dependencies: ["IntakeCore", "InboxSamples"])
+        .target(name: "InboxSamples", dependencies: ["IntakeCore", "IntakePersistence"]),
+        .testTarget(name: "IntakeCoreTests", dependencies: ["IntakeCore", "InboxSamples", "IntakePersistence"])
     ]
 )

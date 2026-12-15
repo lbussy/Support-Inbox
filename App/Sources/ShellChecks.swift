@@ -28,7 +28,8 @@ extension Application {
         print("Captures: " + output.path)
         let service = TestLogin()
         let login = Login(service: service)
-        let inbox = Inbox(items: Samples.cases(), source: Samples())
+        let source = LocalSamples(root: output.appendingPathComponent("Ledger"))
+        let inbox = Inbox(items: Samples.cases(), source: source)
         let delegate = Application(inbox: inbox, login: login)
         app.delegate = delegate
         Task { @MainActor in
@@ -79,6 +80,9 @@ extension Application {
             precondition(!window.isVisible && inbox.busy && !inbox.paused)
             for _ in 0..<60 where inbox.busy { try! await Task.sleep(for: .milliseconds(100)) }
             precondition(inbox.lastCheck != nil && !inbox.busy)
+            precondition(inbox.storage == StorageSummary(stored: 8, reserved: 0, outstanding: 0, unmatched: 0))
+            let events = try! await source.prepare()
+            precondition(events.filter { $0 == "Local sample · downloaded" }.count == 2)
             delegate.finishLaunch(atLogin: true)
             precondition(!window.isVisible)
             invoke(#selector(showInbox))
@@ -94,6 +98,12 @@ extension Application {
             invoke(#selector(settings))
             guard let prefs = delegate.preferences, prefs.isVisible else { fatalError("Settings") }
             try! await capture(prefs, "settings", .aqua, size: NSSize(width: 600, height: 390))
+            let display = NSWindow(contentViewController: NSHostingController(rootView: StorageView(inbox: inbox)))
+            display.isReleasedWhenClosed = false
+            display.title = "Storage"
+            display.makeKeyAndOrderFront(nil)
+            try! await capture(display, "storage", .darkAqua, size: NSSize(width: 550, height: 300))
+            display.close()
             login.change(true)
             while login.changing { await Task.yield() }
             precondition(login.status == .requiresApproval)

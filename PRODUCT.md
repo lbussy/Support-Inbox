@@ -24,4 +24,4 @@ A manual launch opens Needs Review. The maintainer scans a table above the selec
 
 ## Capabilities and Constraints
 
-Phase 2 uses synthetic submissions only. A simulated result never authorizes acceptance. Keep decryption explicit, distinguish legacy ZIPs, preserve project boundaries, and keep private information out of logs. Support keyboard navigation, accessible labels, light and dark appearances, and display scaling. Branding, production signing, and live intake remain separate decisions.
+The development app uses synthetic submissions only. Local processing records and test markers persist independently of the example outcomes. A simulated result never authorizes acceptance. Keep decryption explicit, distinguish legacy ZIPs, preserve project boundaries, and keep private information out of logs. Support keyboard navigation, accessible labels, light and dark appearances, and display scaling. Branding, production signing, and live intake remain separate decisions.

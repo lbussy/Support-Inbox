@@ -4,7 +4,7 @@ Support Inbox is a native macOS menu bar utility for reviewing diagnostic submis
 
 ## Current status
 
-Phases 0 through 2 are complete. The [macOS development build](docs/development.md) opens Needs Review with six synthetic cases across the inbox. The menu bar, search, settings, and simulated checks are available for local evaluation. The [contracts](Contracts/README.md) and [offline tests](Tests/Contracts/README.md) document and exercise synthetic submissions from both projects. The proposed architecture uses Cloudflare Workers Free for bounded upload coordination and Dropbox for temporary encrypted storage. The Mac can be offline during intake. The design preserves anonymous reporting, local export, and project-specific validation while targeting $0 additional recurring infrastructure expense.
+The [local coordinator](docs/data-model.md) persists synthetic jobs, file markers, and processing history. The [macOS development build](docs/development.md) opens Needs Review with six synthetic cases across the inbox. The menu bar, search, settings, and simulated checks are available for local evaluation. The [contracts](Contracts/README.md) and [offline tests](Tests/Contracts/README.md) document and exercise synthetic submissions from both projects. The proposed architecture uses Cloudflare Workers Free for bounded upload coordination and Dropbox for temporary encrypted storage. The Mac can be offline during intake. The design preserves anonymous reporting, local export, and project-specific validation while targeting $0 additional recurring infrastructure expense.
 
 To try another project, follow the [worked sample integration](docs/development.md#adapt-the-sample-inbox-to-another-project).
 
@@ -24,4 +24,4 @@ The original experimental worktree is unnecessary for local qualification. No de
 
 ## Development planning
 
-Use the [implementation prompt](docs/development/implementation-prompt.md) with the complete plan for a separately authorized assignment. Phase 3, local persistence and processing coordination, requires separate authorization. See the [phase TODO list](TODO.md).
+Use the [implementation prompt](docs/development/implementation-prompt.md) with the complete plan for a separately authorized assignment. Phase 4, cryptographic verification, requires separate authorization. See the [phase TODO list](TODO.md).

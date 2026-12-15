@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import IntakeCore
+import IntakePersistence
 import InboxSamples
 
 private struct Failure: SampleSource {
@@ -77,4 +78,28 @@ struct InboxTests {
         }
         #expect(model.activity.count == 50)
     }
+}
+
+
+@Test func independentSampleProjects() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    func conflictingMarker() async throws {
+        let store = try Coordinator(root: root)
+        let first = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000001"))
+        _ = try await store.admit(Declaration(project: .wsprrypi, identity: first, revision: 1,
+                                              artifact: UUID(), bytes: 4))
+    }
+    try await conflictingMarker()
+    let source = LocalSamples(root: root)
+    do {
+        try await source.check()
+        Issue.record("The conflicting WsprryPi marker must signal an error")
+    } catch StoreError.unavailable {}
+    let events = try await source.prepare()
+    #expect(events.filter { $0 == "Local sample · downloaded" }.count == 1)
+    let paths = try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Incoming").path)
+    let file = try #require(paths.first)
+    #expect(try Data(contentsOf: root.appendingPathComponent("Incoming/" + file)) == Data([0x53, 0x49, 0, 2]))
 }

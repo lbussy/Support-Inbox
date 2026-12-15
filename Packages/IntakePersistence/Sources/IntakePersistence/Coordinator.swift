@@ -1,0 +1,306 @@
+import Foundation
+
+public enum Project: String, Sendable, CaseIterable {
+    case wsprrypi, qrssmac
+    public var encryptedLimit: Int64 { (self == .wsprrypi ? 25 : 50) * 1024 * 1024 }
+    public var archive: String { self == .wsprrypi ? "tar.gz" : "zip" }
+}
+
+/// Local fixture identity in one fixed namespace. No provider secrets or operator text.
+public struct Declaration: Sendable {
+    public let project: Project
+    public let identity: UUID
+    public let revision: Int64
+    public let artifact: UUID
+    public let bytes: Int64
+
+    public init(project: Project, identity: UUID, revision: Int64, artifact: UUID, bytes: Int64) {
+        self.project = project
+        self.identity = identity
+        self.revision = revision
+        self.artifact = artifact
+        self.bytes = bytes
+    }
+
+    var key: [String] { [project.rawValue, identity.uuidString, String(revision)] }
+}
+
+public struct Lease: Sendable {
+    public let submission: Int64
+    let token: UUID
+}
+
+public struct Snapshot: Sendable, Equatable {
+    public let transport: String
+    public let disposition: String
+    public let verification: String
+    public let job: String
+    public let failures: Int
+    public let due: Int64
+}
+
+public struct Usage: Sendable {
+    public let stored: Int64
+    public let reserved: Int64
+    public let outstanding: Int
+    public let unmatchedFiles: Int
+}
+
+enum Checkpoint { case writing, written, moved }
+
+public actor Coordinator {
+    private let vault: Vault
+    private let db: Database
+    private let limits: Limits
+    private let now: @Sendable () -> Int64
+    private let interrupt: @Sendable (Checkpoint) throws -> Void
+
+    public init(root: URL, limits: Limits = Limits()) throws {
+        try self.init(root: root, limits: limits, now: { Int64(Date().timeIntervalSince1970) },
+                      interrupt: { _ in })
+    }
+
+    init(root: URL, limits: Limits = Limits(), now: @escaping @Sendable () -> Int64,
+         interrupt: @escaping @Sendable (Checkpoint) throws -> Void = { _ in }) throws {
+        guard limits.bytes > 0, limits.reserve >= 0, (1...4096).contains(limits.outstanding)
+        else { throw StoreError.limit }
+        let vault = try Vault(root: root)
+        let db = try vault.database()
+        try db.migrate()
+        try Self.recover(db, files: vault.inventory(), time: now())
+        self.vault = vault
+        self.db = db
+        self.limits = limits
+        self.now = now
+        self.interrupt = interrupt
+    }
+
+    private static func event(_ db: Database, _ id: String, _ kind: String) throws {
+        try db.run("INSERT INTO processing_events(submission,kind) VALUES (?,?)", [id, kind])
+    }
+
+    public func history() throws -> [String] {
+        try db.run("SELECT kind FROM processing_events ORDER BY id DESC").map { $0[0] }
+    }
+
+    public func snapshot(_ id: Int64) throws -> Snapshot {
+        let rows = try db.run("""
+            SELECT transport,disposition,verification,state,failures,due
+            FROM submissions JOIN processing_jobs ON id=submission WHERE id=?
+            """, [String(id)])
+        guard let row = rows.first, let failures = Int(row[4]), let due = Int64(row[5])
+        else { throw StoreError.unavailable }
+        return Snapshot(transport: row[0], disposition: row[1], verification: row[2],
+                        job: row[3], failures: failures, due: due)
+    }
+
+    public func usage() throws -> Usage {
+        let files = try vault.inventory()
+        var stored: Int64 = 0
+        for length in files.values {
+            guard length >= 0, stored <= Int64.max - length else { throw StoreError.limit }
+            stored += length
+        }
+        let active = try db.run("""
+            SELECT count(*),coalesce(sum(bytes),0) FROM submissions JOIN processing_jobs
+            ON id=submission WHERE state IN ('queued','running','retry')
+            """)[0]
+        guard let count = Int(active[0]), let reserved = Int64(active[1]) else { throw StoreError.database }
+        var known = Set<String>()
+        for row in try db.run("SELECT name,phase FROM artifacts") {
+            known.insert("Incoming/" + row[0])
+            if row[1] != "present" { known.insert("Staging/" + row[0]) }
+        }
+        let unknown = files.keys.filter { !known.contains($0) }
+        return Usage(stored: stored, reserved: reserved, outstanding: count, unmatchedFiles: unknown.count)
+    }
+
+    private func checkCapacity(additional: Int64) throws {
+        let balance = try usage()
+        let space = try vault.space()
+        guard balance.stored <= limits.bytes, balance.reserved <= limits.bytes - balance.stored,
+              additional <= limits.bytes - balance.stored - balance.reserved,
+              space >= limits.reserve, balance.reserved <= space - limits.reserve,
+              additional <= space - limits.reserve - balance.reserved,
+              additional == 0 || balance.outstanding < limits.outstanding
+        else { throw StoreError.limit }
+    }
+
+    public func admit(_ item: Declaration) throws -> Int64 {
+        try db.transaction { try insert(item) }
+    }
+
+    /// Synthetic page sequence. This does not interpret or store an OAuth credential.
+    public func ingest(_ items: [Declaration], project: Project, after sequence: Int64) throws -> [Int64] {
+        guard items.count <= 256, sequence >= 0, sequence < Int64.max,
+              items.allSatisfy({ $0.project == project }) else { throw StoreError.conflict }
+        return try db.transaction {
+            guard try db.scalar("SELECT enabled FROM projects WHERE id=?", [project.rawValue]) == "1"
+            else { throw StoreError.limit }
+            guard try cursor(project) == sequence else { throw StoreError.conflict }
+            let ids = try items.map { try insert($0) }
+            try db.run("INSERT OR REPLACE INTO provider_cursors VALUES (?,?)",
+                       [project.rawValue, String(sequence + 1)])
+            return ids
+        }
+    }
+
+    public func cursor(_ project: Project) throws -> Int64 {
+        let value = try db.scalar("SELECT coalesce((SELECT sequence FROM provider_cursors WHERE project=?),0)",
+                                  [project.rawValue])
+        guard let sequence = Int64(value) else { throw StoreError.database }
+        return sequence
+    }
+
+    private func insert(_ item: Declaration) throws -> Int64 {
+        guard item.revision > 0, (1...item.project.encryptedLimit).contains(item.bytes),
+              try db.scalar("SELECT enabled FROM projects WHERE id=?", [item.project.rawValue]) == "1"
+        else { throw StoreError.limit }
+        let key = item.key
+        let previous = try db.run("""
+            SELECT id,revision,artifact,bytes FROM submissions
+            WHERE project=? AND identity=? ORDER BY revision DESC LIMIT 1
+            """, Array(key.prefix(2))).first
+        if let previous {
+            guard let revision = Int64(previous[1]), let id = Int64(previous[0]),
+                  revision <= item.revision else { throw StoreError.conflict }
+            if revision == item.revision {
+                guard previous[2] == item.artifact.uuidString, previous[3] == String(item.bytes)
+                else { throw StoreError.conflict }
+                return id
+            }
+            try Self.block(db, id: previous[0], reason: "stale")
+        }
+        try checkCapacity(additional: item.bytes)
+        try db.run("INSERT INTO submissions(project,identity,revision,artifact,bytes) VALUES (?,?,?,?,?)",
+                   key + [item.artifact.uuidString, String(item.bytes)])
+        let id = try db.scalar("SELECT last_insert_rowid()")
+        try db.run("INSERT INTO processing_jobs(submission,state) VALUES (?,'queued')", [id])
+        try Self.event(db, id, "queued")
+        guard let result = Int64(id) else { throw StoreError.database }
+        return result
+    }
+
+    /// Read-only restart lookup. Claim rechecks eligibility before issuing a lease.
+    public func dueJobs(for project: Project) throws -> [Int64] {
+        let rows = try db.run("""
+            SELECT s.id FROM submissions s JOIN processing_jobs j ON s.id=j.submission
+            JOIN projects p ON p.id=s.project
+            WHERE p.id=? AND p.enabled=1 AND s.disposition='open' AND s.transport='ready'
+              AND j.state IN ('queued','retry') AND j.due<=?
+            ORDER BY j.due,s.id LIMIT 128
+            """, [project.rawValue, String(now())])
+        return try rows.map {
+            guard let id = Int64($0[0]) else { throw StoreError.database }
+            return id
+        }
+    }
+
+    public func claim(_ id: Int64) throws -> Lease {
+        try db.transaction {
+            let state = try snapshot(id)
+            guard ["queued", "retry"].contains(state.job), state.due <= now(),
+                  state.transport == "ready", state.disposition == "open",
+                  try db.scalar("SELECT enabled FROM projects WHERE id=(SELECT project FROM submissions WHERE id=?)",
+                                [String(id)]) == "1"
+            else { throw StoreError.invalidTransition }
+            try checkCapacity(additional: 0)
+            let token = UUID()
+            try db.run("UPDATE processing_jobs SET state='running',owner=? WHERE submission=?",
+                       [token.uuidString, String(id)])
+            try db.run("UPDATE submissions SET transport='downloading' WHERE id=?", [String(id)])
+            try db.run("INSERT INTO artifacts VALUES (?,?,'writing')", [String(id), token.uuidString])
+            try Self.event(db, String(id), "claimed")
+            return Lease(submission: id, token: token)
+        }
+    }
+
+    private func expected(_ lease: Lease) throws -> Int64 {
+        let rows = try db.run("""
+            SELECT bytes FROM submissions s JOIN processing_jobs j ON s.id=j.submission
+            JOIN artifacts a ON a.submission=s.id AND a.name=j.owner
+            WHERE s.id=? AND j.owner=? AND state='running' AND phase='writing'
+            AND transport='downloading' AND disposition='open'
+            """, [String(lease.submission), lease.token.uuidString])
+        guard let row = rows.first, let length = Int64(row[0]) else { throw StoreError.invalidTransition }
+        return length
+    }
+
+    public func finish(_ lease: Lease, data: Data) throws {
+        guard try expected(lease) == data.count else { throw StoreError.conflict }
+        try checkCapacity(additional: 0)
+        try vault.write(data, name: lease.token.uuidString, interrupt: interrupt)
+        try db.transaction {
+            _ = try expected(lease)
+            let key = [String(lease.submission)]
+            try db.run("UPDATE artifacts SET phase='present' WHERE submission=?", key)
+            try db.run("UPDATE submissions SET transport='downloaded' WHERE id=?", key)
+            try db.run("UPDATE processing_jobs SET state='done',owner=NULL WHERE submission=?", key)
+            try Self.event(db, key[0], "downloaded")
+        }
+    }
+
+    public func fail(_ lease: Lease) throws {
+        try db.transaction {
+            _ = try expected(lease)
+            try Self.interrupted(db, id: String(lease.submission), name: lease.token.uuidString,
+                                 files: vault.inventory(), time: now())
+        }
+    }
+
+    private static func block(_ db: Database, id: String, reason: String) throws {
+        try db.run("UPDATE submissions SET disposition=? WHERE id=?", [reason, id])
+        try db.run("UPDATE processing_jobs SET state='blocked',owner=NULL WHERE submission=?", [id])
+        try db.run("UPDATE artifacts SET phase='uncertain' WHERE submission=?", [id])
+        try event(db, id, reason)
+    }
+
+    private static func interrupted(_ db: Database, id: String, name: String,
+                                    files: [String: Int64], time: Int64) throws {
+        if files["Staging/" + name] != nil || files["Incoming/" + name] != nil {
+            try block(db, id: id, reason: "quarantine")
+            return
+        }
+        let value = try db.scalar("SELECT failures FROM processing_jobs WHERE submission=?", [id])
+        guard let attempts = Int(value), attempts < 4, time <= Int64.max - 120 else { throw StoreError.schema }
+        let delay: Int64 = [15, 30, 60, 0][attempts]
+        try db.run("DELETE FROM artifacts WHERE submission=?", [id])
+        try db.run("UPDATE submissions SET transport='ready' WHERE id=?", [id])
+        try db.run("UPDATE processing_jobs SET state='retry',owner=NULL,failures=?,due=? WHERE submission=?",
+                   [String(attempts + 1), String(time + delay), id])
+        if attempts == 3 {
+            try block(db, id: id, reason: "review")
+        } else {
+            try event(db, id, "retry")
+        }
+    }
+
+    private static func recover(_ db: Database, files: [String: Int64], time: Int64) throws {
+        try db.transaction {
+            let rows = try db.run("""
+                SELECT j.submission,j.state,coalesce(a.name,''),s.bytes,coalesce(j.owner,''),
+                       s.transport,s.disposition,coalesce(a.phase,'')
+                FROM processing_jobs j JOIN submissions s ON j.submission=s.id
+                LEFT JOIN artifacts a ON a.submission=s.id WHERE j.state IN ('running','done')
+                """)
+            for row in rows {
+                let name = row[2]
+                guard UUID(uuidString: name)?.uuidString == name, row[6] == "open" else { throw StoreError.schema }
+                if row[1] == "running" {
+                    guard row[4] == name, row[5] == "downloading", row[7] == "writing"
+                    else { throw StoreError.schema }
+                    try interrupted(db, id: row[0], name: name, files: files, time: time)
+                } else if files["Incoming/" + name] != Int64(row[3]) || files["Staging/" + name] != nil
+                            || row[5] != "downloaded" || row[7] != "present" {
+                    try block(db, id: row[0], reason: "quarantine")
+                }
+            }
+        }
+    }
+
+    /// Database-only backup. Restoration requires a separate private root and artifact reconciliation.
+    public func backup(to destination: URL) throws {
+        let target = try Vault(root: destination, backupOf: vault.root)
+        try db.copy(to: target.database(fresh: true))
+    }
+}

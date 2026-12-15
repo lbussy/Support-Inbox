@@ -10,7 +10,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-004 · Local cryptographic verification](ADR-004.md) | Selected | 4 |
 | [ADR-005 · Dropbox as temporary transport storage](ADR-005.md) | Selected | 6 |
 | [ADR-006 · Cloudflare Workers Free constraint](ADR-006.md) | Required | 7 |
-| [ADR-007 · SQLite local persistence](ADR-007.md) | Proposed | 3 |
+| [ADR-007 · SQLite local persistence](ADR-007.md) | Selected for Phase 3 | 3 |
 | [ADR-008 · Keychain credential storage](ADR-008.md) | Selected | 4 and 6 |
 | [ADR-009 · Age implementation and identity handling](ADR-009.md) | Open | 4 |
 | [ADR-010 · Bounded multi-request upload transport](ADR-010.md) | Qualification required | 7 |
