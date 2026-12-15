@@ -27,12 +27,12 @@
   - ✅ 7.4.1 Inspect existing registrations
   - ✅ 7.4.2 Verified `files.content.read` and `files.metadata.read` on WsprryPi Support Intake. Tested the [localhost callback](docs/dropbox-integration.md#local-oauth-callback) locally and verified its registration after reload. These checks apply only to the prior Full Dropbox registration.
   - ✅ 7.4.3 Created and [verified locally](docs/phase-7-authorization.md#phase-743-folder-verification) the empty Dropbox directory `/Project Support/_Qualification/WsprryPi/Incoming/` under Gate D.
-  - ✅ Adopt [one App Folder per project](docs/decisions/ADR-022.md). Preserve the earlier registration and both historical trees.
+  - ✅ Adopt [one App Folder per project](docs/decisions/ADR-022.md). Protect unrelated registrations and preserved directories.
   - ✅ Gate B · Implemented App Folder routing, separate synthetic grants, and namespace-bound storage. [Offline regression and recovery checks passed](docs/option-a.md#app-folder-review).
-  - ⏳ 7.4.4 **Paused before consent.** Follow the [replacement sequence](docs/phase-7-authorization.md#phase-744-app-folder-transition) under fresh Gate D approvals.
-    - ▧ Register a new WsprryPi App Folder app. Verify access type, scopes, and callback.
-    - ▧ Establish distinct writer and reader grants. Verify exact scopes and concurrent validity.
-    - ▧ Confirm the provisioned folder, create only the approved qualification subtree locally, and verify matching folder metadata with both grants.
+  - ✅ 7.4.4 [WsprryPi App Folder and temporary grants verified](docs/phase-7-authorization.md#phase-744-app-folder-transition).
+    - ✅ Verified the new WsprryPi App Folder registration, callback, branding, and relocation.
+    - ✅ Verified exact writer and reader scopes and concurrent metadata access. No tokens retained.
+    - ✅ Created `_Qualification/Incoming/` locally. Fresh reader and writer grants returned the same Dropbox folder ID.
   - ▧ 7.4.5 Assess effective access isolation and remaining mixed-account risks.
 - ▧ 7.5 Prepare the single-project adapter locally under Gate B. Verify private ingress, beta liabilities, and current headroom before isolated WsprryPi deployment (Gate E).
 - ▧ 7.6 WsprryPi canary and 25 MiB pilot (Gate F1)

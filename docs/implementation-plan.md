@@ -256,7 +256,7 @@ The initial project will not:
 
 | Cloudflare account | Planned responsibilities | Proposed Dropbox display path |
 |---|---|---|
-| WsprryPi | `wsprrypi.net`, proposed `apt.wsprrypi.net` redirects, and proposed `support.wsprrypi.net` intake | `/Apps/WsprryPi Support/Incoming/` |
+| WsprryPi | `wsprrypi.net`, proposed `apt.wsprrypi.net` redirects, and proposed `support.wsprrypi.net` intake | `/Apps/Support Bundle Intake/WsprryPi/Incoming/` |
 | QRSSMac | Future domain, distribution, and support. Account creation deferred | `/Apps/QRSSMac Support/Incoming/` |
 
 The [Gate C snapshot](phase-7-authorization.md#wsprrypi-gate-c-snapshot) confirms the active WsprryPi zone and Free account. At inspection, the personal account hosted the beta issuer and neither proposed hostname appeared in the zone. Under [ADR-021](decisions/ADR-021.md), Cloudflare handles APT DNS, TLS, and redirects to GitHub-hosted releases. WsprryPi owns repository signing and must verify metadata and package paths separately. No APT Worker is assumed.
@@ -1216,7 +1216,7 @@ Use an OAuth authorization code flow with PKCE and background access through ref
 
 Reference: [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide)
 
-Use a new App Folder registration for WsprryPi under [ADR-022](decisions/ADR-022.md). Preserve the existing Full Dropbox registration and beta workflow. QRSSMac will have its own registration later. Both grants for a project must use that project’s registration. Verify the registered loopback URI anew, ensure the exact requested permissions remain distinct, and verify the intended folder identity. Stop on ambiguity. Never widen access to make a test pass.
+Under [ADR-022](decisions/ADR-022.md), use the [verified replacement registration for WsprryPi](phase-7-authorization.md#phase-744-app-folder-transition) and preserve the beta workflow. QRSSMac will have its own registration later. Both grants for a project must use that project’s registration. Verify the registered loopback URI anew, ensure the exact requested permissions remain distinct, and verify the intended folder identity. Stop on ambiguity. Never widen access to make a test pass.
 
 ## 14.2 Permission separation
 
@@ -1235,13 +1235,14 @@ Do not grant deletion authority merely to simplify discovery or verification.
 
 ## 14.3 Application-specific Dropbox App Folders
 
-The following names illustrate the proposed Dropbox display layout. Confirm names and the actual sync location before use. QRSSMac is deferred.
+Phase 7.4.4 verified the WsprryPi App Folder and its empty `_Qualification/Incoming/` subtree. The production `Incoming/` directory remains planned. The QRSSMac layout is provisional and provisioning is deferred. Confirm folder identity before use.
 
 ```text
 /Apps/
-├── WsprryPi Support/
-│   ├── Incoming/
-│   └── _Qualification/Incoming/
+├── Support Bundle Intake/
+│   └── WsprryPi/
+│       ├── Incoming/
+│       └── _Qualification/Incoming/
 └── QRSSMac Support/
     ├── Incoming/
     └── _Qualification/Incoming/
@@ -1249,7 +1250,7 @@ The following names illustrate the proposed Dropbox display layout. Confirm name
 
 Follow the [destination contract](../Contracts/Common/declaration.md#dropbox-destination-binding). Each registration sees its own root. Use `/Incoming/` for production and `/_Qualification/Incoming/` for synthetic qualification. Append the server-generated submission directory and reserved filenames. The offline coordinator appends `.receipt.json` to the encrypted filename. Verify compatibility and preserve original receipt bytes. Reporters never choose paths.
 
-Limit normal discovery to the selected project’s intake directory. Use fresh credentials, stores, and cursors per account, registration, project, namespace, and environment. Preserve `/Support Bundle Intake/` and the previous `/Project Support/` qualification tree in place. Never migrate pending submissions or fall back to those roots. Preserve all capacity charges. Folder isolation does not partition the account quota.
+Limit normal discovery to the selected project’s intake directory. Use fresh credentials, stores, and cursors per account, registration, project, namespace, and environment. Preserve legacy material wherever the owner has moved it, including the previous WsprryPi sibling directory and the historical `/Support Bundle Intake/` and `/Project Support/` trees. Never migrate pending submissions or fall back to those roots. Preserve all capacity charges. Folder isolation does not partition the account quota.
 
 ## 14.4 Change discovery
 
@@ -2407,7 +2408,7 @@ Initial proposed records:
 | ADR-010 | Bounded multi-request upload transport | Qualification required |
 | ADR-011 | Authenticated submission declaration | Required, mechanism open |
 | ADR-012 | QRSSMac receipt schema | Open |
-| ADR-013 | Dropbox application and permission boundaries | [Boundary selected, grants pending](decisions/ADR-013.md) |
+| ADR-013 | Dropbox application and permission boundaries | [Temporary WsprryPi grants verified](decisions/ADR-013.md) |
 | ADR-014 | Archive inspection isolation | Open |
 | ADR-015 | Maintenance and remote deletion authority | Open |
 | ADR-016 | macOS signing and distribution | Open |
@@ -2416,7 +2417,7 @@ Initial proposed records:
 | ADR-019 | Project-owned Cloudflare deployments and static storage partitions | [Implemented locally, layout superseded by ADR-022](decisions/ADR-019.md) |
 | ADR-020 | WsprryPi-first qualification and beta cutover | [Selected, execution pending](decisions/ADR-020.md) |
 | ADR-021 | Cloudflare front end for GitHub-hosted APT releases | [Hosting split selected, routing proposed](decisions/ADR-021.md) |
-| ADR-022 | One Dropbox App Folder per project | [Implemented locally, live verification pending](decisions/ADR-022.md) |
+| ADR-022 | One Dropbox App Folder per project | [Temporary grants verified, isolation review pending](decisions/ADR-022.md) |
 
 ---
 

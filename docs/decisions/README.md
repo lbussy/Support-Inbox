@@ -16,7 +16,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-010 · Bounded multi-request upload transport](ADR-010.md) | Qualification required | 7 |
 | [ADR-011 · Authenticated submission declaration](ADR-011.md) | Required, mechanism open | 1 and 7 |
 | [ADR-012 · QRSSMac receipt schema](ADR-012.md) | Open | 1 and 9 |
-| [ADR-013 · Dropbox application and permission boundaries](ADR-013.md) | Boundary selected, grants pending | 6 and 7 |
+| [ADR-013 · Dropbox application and permission boundaries](ADR-013.md) | Temporary WsprryPi grants verified | 6 and 7 |
 | [ADR-014 · Archive inspection isolation](ADR-014.md) | In-memory isolation selected, process sandbox open | 5 |
 | [ADR-015 · Maintenance and remote deletion authority](ADR-015.md) | Open | 10 |
 | [ADR-016 · macOS signing and distribution](ADR-016.md) | Open | 11 |
@@ -25,7 +25,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-019 · Project accounts and partitioned intake](ADR-019.md) | Local partitions, layout superseded by ADR-022 | 7 |
 | [ADR-020 · WsprryPi-first qualification and beta cutover](ADR-020.md) | Selected, execution pending | 7 and 8 |
 | [ADR-021 · Cloudflare front end for GitHub-hosted APT releases](ADR-021.md) | Hosting split selected, routing proposed | Separate WsprryPi distribution work |
-| [ADR-022 · One Dropbox App Folder per project](ADR-022.md) | Implemented locally, live verification pending | 7 |
+| [ADR-022 · One Dropbox App Folder per project](ADR-022.md) | Temporary grants verified, isolation review pending | 7 |
 
 ## Owner decisions and working assumptions
 
