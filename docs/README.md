@@ -4,6 +4,7 @@ Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation
 
 ## Design and risk
 
+- [Local macOS development](development.md) covers the build, UI checks, and a worked example of adding a sample project.
 - [Architecture](architecture.md) describes the proposed data flow, trust checks, and operator decisions.
 - [Submission lifecycle](submission-lifecycle.md) separates possession, verification, and maintainer decisions.
 - [Cryptographic validation](cryptographic-validation.md) and [archive inspection](archive-inspection.md) define checks before review.

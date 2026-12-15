@@ -1,6 +1,6 @@
 # Proposed architecture
 
-Support Inbox is intended to run on the maintainer’s Apple silicon Mac. The [research lab](../Development/Qualification/README.md) demonstrates isolated experiments. No production client, service, database, or application has been built in this repository.
+Support Inbox is intended to run on the maintainer’s Apple silicon Mac. The [research lab](../Development/Qualification/README.md) demonstrates isolated experiments. The [Phase 2 shell](development.md) exercises menu and window behavior with injected sample data. The production client, service, and database remain future work.
 
 ## From reporter to maintainer
 

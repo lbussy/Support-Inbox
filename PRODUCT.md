@@ -1,0 +1,27 @@
+# Support Inbox
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+macOS on Apple silicon
+
+## Stack
+
+SwiftUI with AppKit, ServiceManagement, and local Swift packages.
+
+## Users
+
+The maintainer reviews WsprryPi and QRSSMac diagnostics on a Mac. Reporters use the producing applications.
+
+## Product Purpose
+
+Help the maintainer see what arrived, distinguish transport integrity from archive inspection, and decide what needs attention without disclosing diagnostics.
+
+## Operating Context
+
+A manual launch opens Needs Review. The maintainer scans a table above the selected submission’s verification details. The menu bar remains available after the inbox closes. The maintainer may opt into launch at login. Projects have distinct formats and share one inbox.
+
+## Capabilities and Constraints
+
+Phase 2 uses synthetic submissions only. A simulated result never authorizes acceptance. Keep decryption explicit, distinguish legacy ZIPs, preserve project boundaries, and keep private information out of logs. Support keyboard navigation, accessible labels, light and dark appearances, and display scaling. Branding, production signing, and live intake remain separate decisions.

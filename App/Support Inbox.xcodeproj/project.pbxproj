@@ -1,0 +1,104 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 77;
+    objects = {
+        AAAAAAAAAAAAAAAAAAAAAA01 = {
+            isa = PBXProject;
+            attributes = { LastUpgradeCheck = 1600; };
+            buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAA02;
+            developmentRegion = en;
+            knownRegions = (en, Base);
+            mainGroup = AAAAAAAAAAAAAAAAAAAAAA03;
+            packageReferences = (AAAAAAAAAAAAAAAAAAAAAA04);
+            preferredProjectObjectVersion = 77;
+            productRefGroup = AAAAAAAAAAAAAAAAAAAAAA05;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (AAAAAAAAAAAAAAAAAAAAAA06);
+        };
+        AAAAAAAAAAAAAAAAAAAAAA02 = { isa = XCConfigurationList; buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA07, AAAAAAAAAAAAAAAAAAAAAA08); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        AAAAAAAAAAAAAAAAAAAAAA03 = { isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAA09, AAAAAAAAAAAAAAAAAAAAAA05); sourceTree = "<group>"; };
+        AAAAAAAAAAAAAAAAAAAAAA04 = { isa = XCLocalSwiftPackageReference; relativePath = ../Packages/IntakeCore; };
+        AAAAAAAAAAAAAAAAAAAAAA05 = { isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAA10); name = Products; sourceTree = "<group>"; };
+        AAAAAAAAAAAAAAAAAAAAAA06 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAA11;
+            buildPhases = (AAAAAAAAAAAAAAAAAAAAAA12, AAAAAAAAAAAAAAAAAAAAAA13, AAAAAAAAAAAAAAAAAAAAAA14);
+            buildRules = ();
+            dependencies = ();
+            fileSystemSynchronizedGroups = (AAAAAAAAAAAAAAAAAAAAAA09);
+            name = "Support Inbox";
+            packageProductDependencies = (AAAAAAAAAAAAAAAAAAAAAA15, AAAAAAAAAAAAAAAAAAAAAA16);
+            productName = "Support Inbox";
+            productReference = AAAAAAAAAAAAAAAAAAAAAA10;
+            productType = "com.apple.product-type.application";
+        };
+        AAAAAAAAAAAAAAAAAAAAAA09 = { isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
+        AAAAAAAAAAAAAAAAAAAAAA10 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Support Inbox.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+        AAAAAAAAAAAAAAAAAAAAAA11 = { isa = XCConfigurationList; buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA17, AAAAAAAAAAAAAAAAAAAAAA18); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        AAAAAAAAAAAAAAAAAAAAAA12 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        AAAAAAAAAAAAAAAAAAAAAA13 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA19, AAAAAAAAAAAAAAAAAAAAAA20); runOnlyForDeploymentPostprocessing = 0; };
+        AAAAAAAAAAAAAAAAAAAAAA14 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        AAAAAAAAAAAAAAAAAAAAAA15 = { isa = XCSwiftPackageProductDependency; package = AAAAAAAAAAAAAAAAAAAAAA04; productName = IntakeCore; };
+        AAAAAAAAAAAAAAAAAAAAAA16 = { isa = XCSwiftPackageProductDependency; package = AAAAAAAAAAAAAAAAAAAAAA04; productName = InboxSamples; };
+        AAAAAAAAAAAAAAAAAAAAAA19 = { isa = PBXBuildFile; productRef = AAAAAAAAAAAAAAAAAAAAAA15; };
+        AAAAAAAAAAAAAAAAAAAAAA20 = { isa = PBXBuildFile; productRef = AAAAAAAAAAAAAAAAAAAAAA16; };
+        AAAAAAAAAAAAAAAAAAAAAA07 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                SDKROOT = macosx;
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                MACOSX_DEPLOYMENT_TARGET = 14.0;
+                SWIFT_VERSION = 6.0;
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+            };
+            name = Debug;
+        };
+        AAAAAAAAAAAAAAAAAAAAAA17 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                PRODUCT_BUNDLE_IDENTIFIER = local.development.SupportInbox;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_KEY_LSUIElement = YES;
+                INFOPLIST_FILE = Info.plist;
+                INFOPLIST_KEY_CFBundleDisplayName = "Support Inbox";
+                CURRENT_PROJECT_VERSION = 1;
+                MARKETING_VERSION = 0.1;
+                LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+            };
+            name = Debug;
+        };
+        AAAAAAAAAAAAAAAAAAAAAA08 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                SDKROOT = macosx;
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                MACOSX_DEPLOYMENT_TARGET = 14.0;
+                SWIFT_VERSION = 6.0;
+                SWIFT_OPTIMIZATION_LEVEL = "-O";
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+            };
+            name = Release;
+        };
+        AAAAAAAAAAAAAAAAAAAAAA18 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                PRODUCT_BUNDLE_IDENTIFIER = local.development.SupportInbox;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_KEY_LSUIElement = YES;
+                INFOPLIST_FILE = Info.plist;
+                INFOPLIST_KEY_CFBundleDisplayName = "Support Inbox";
+                CURRENT_PROJECT_VERSION = 1;
+                MARKETING_VERSION = 0.1;
+                LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+            };
+            name = Release;
+        };
+    };
+    rootObject = AAAAAAAAAAAAAAAAAAAAAA01;
+}

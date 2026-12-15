@@ -5,7 +5,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | Decision | Status | Dependent phase or milestone |
 |---|---|---|
 | [ADR-001 · Independent Support Inbox application](ADR-001.md) | Selected | 2 |
-| [ADR-002 · Native Swift macOS implementation](ADR-002.md) | Proposed | 2 |
+| [ADR-002 · Native Swift macOS implementation](ADR-002.md) | Selected for the Phase 2 shell | 2 |
 | [ADR-003 · Project-specific validation profiles](ADR-003.md) | Selected | 1 |
 | [ADR-004 · Local cryptographic verification](ADR-004.md) | Selected | 4 |
 | [ADR-005 · Dropbox as temporary transport storage](ADR-005.md) | Selected | 6 |
@@ -30,8 +30,8 @@ Section 23 recommendations remain subject to owner direction and evidence. Resol
 | Decision | Starting position | Record | Needed by |
 |---|---|---|---|
 | Software license | Owner selection | [ADR-017](ADR-017.md) | Distribution |
-| Minimum macOS version | Current supported maintainer environment | [ADR-002](ADR-002.md) | 2 |
-| Application bundle identifier | Dedicated reverse-DNS identifier | [ADR-002](ADR-002.md) | 2 |
+| Minimum macOS version | macOS 14 development target, oldest runtime untested | [ADR-002](ADR-002.md) | 2 |
+| Application bundle identifier | Local development identifier selected, distribution identifier open | [ADR-002](ADR-002.md) | 2 |
 | Dropbox storage account | Dedicated application boundary where practical | [ADR-013](ADR-013.md) | 6 |
 | Existing Dropbox content migration | Preserve in place until explicitly authorized | [ADR-013](ADR-013.md) | Before migration |
 | QRSSMac maximum upload size | Provisional 50 MiB pending evidence | [ADR-012](ADR-012.md) | 1 and 9 |

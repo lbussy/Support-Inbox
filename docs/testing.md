@@ -13,6 +13,10 @@ Use [Section 20 of the plan](implementation-plan.md) for the full size matrix, t
 | External qualification | Demonstrate actual provider limits, offset and deletion semantics, invocation telemetry, costs, and teardown. Separate sink and real-provider results. | Gates C through F and I as applicable. Never reuse historical approvals. |
 | Release | Fresh installation, upgrades, signature and dependency checks, Keychain continuity, security review, and recovery. | Activation and release require distinct Gates J and K. |
 
+## Native application foundation
+
+Follow the [local build and shell checks](development.md). The package suite checks selection, search, cancellation, background checks, failures, and bounded history. The Debug app exercises a competing lock, keyboard selection, actual status-menu actions, completion with the window closed, reopening, pause and resume, activity, simulated login approval and failure, and termination. Inspect rendered output separately. Live registration and a real login are outside this synthetic check.
+
 ## Adversarial acceptance
 
 Test zero and one byte, 4 MiB boundaries, exact project caps and adjacent sizes, truncated streams, excessive suffixes, and compressible and incompressible inputs. Exercise simultaneous capability reuse, dropped final responses, stale leases, cursor resets, replaced pairs, missing identities, expired credentials, and disk exhaustion. Assert no promotion on a failed mandatory check, no execution or path escape, no duplicate commit, and no unaccounted remote liability. Review the [historical test matrix](wsprrypi-qualification.md) before designing new cases.

@@ -1,0 +1,62 @@
+# Local macOS development
+
+The Phase 2 shell uses Swift 6, SwiftUI, AppKit, and ServiceManagement. Use an Apple silicon Mac with Xcode 16 or later and a macOS 14 or newer SDK. macOS 14 is the deployment target for Observation and the native empty state. Only the current development host has been exercised. The identifier `local.development.SupportInbox` is for local builds. Distribution identity, sandbox policy, signing, and notarization remain open.
+
+## Build and run
+
+Run from the repository root. Keep DerivedData, package output, and captures outside Git. The Xcode project uses the [local package](../Packages/IntakeCore/Package.swift) without remote dependencies. Use an interactive desktop session for the window checks. Quit any other copy first.
+
+```bash
+set -e
+work=$(mktemp -d /private/tmp/support-inbox.XXXXXXXX)
+swift test --package-path Packages/IntakeCore --scratch-path "$work/swift"
+xcodebuild -project "App/Support Inbox.xcodeproj" -scheme "Support Inbox" \
+    -configuration Debug -derivedDataPath "$work/DerivedData" \
+    -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO build
+app="$work/DerivedData/Build/Products/Debug/Support Inbox.app"
+"$app/Contents/MacOS/Support Inbox" --shell-check
+```
+
+The Debug check opens real windows, targets only its own windows for capture, and prints the private temporary capture directory. Expect “Shell checks passed” and a successful exit. It injects a fake login service and never changes login items. The check requires local window capture to be available. A busy lock, timeout, missing window, or failed check must return a nonzero exit status. Review the images privately. The Release configuration omits this harness. For interactive use, run `open "$app"` after the check exits.
+
+## Using the sample inbox
+
+Manual launch opens Needs Review. Select a project or status, sort by column headers, and search the current set by case, project, or status. Arrow between selected rows to compare explanations and check results. Hash mismatches stay in Quarantine. The ordinary ZIP sample retains its unverified label.
+
+Use the menu bar to open the inbox (⌘1), check samples (⌘R), pause or resume automatic checks, view activity (⌘L), open settings (⌘,), or quit (⌘Q). Shortcuts apply while the app has focus. Closing the window with ⌘W leaves monitoring active. A manual check remains available while automatic checks are paused.
+
+**Launch at login changes the Mac’s real login items.** Leave it off for routine testing. The control reflects ServiceManagement status and may require approval in System Settings. A login-item launch is intended to open only the menu bar. A stable installation and an actual login cycle need separate verification.
+
+## Adapt the sample inbox to another project
+
+First run the unchanged build and checks above. This example adds a fictional project named Demo to a development copy. It exercises presentation only. The shell uses compiled sample definitions, with no runtime project registration or upload endpoint. If you are adapting the architecture for a separate app, confirm permission to reuse code before copying it. The repository owner has not selected a general software license.
+
+1. Add `demo = "Demo"` beside `qr` in [Folder](../Packages/IntakeCore/Sources/IntakeCore/Inbox.swift). The project filter compares the display string to `Submission.project`. Use the same enum value everywhere and keep project names distinct from status filters.
+2. Add this entry to the array returned by [Samples.cases](../Packages/IntakeCore/Sources/InboxSamples/Samples.swift). Keep IDs unique across all sample projects because the table uses them for selection.
+
+```swift
+Submission("Demo 001", project: Folder.demo.rawValue, received: now.addingTimeInterval(-7200), outcome: .waiting),
+```
+
+3. In [InboxView](../App/Sources/Inbox.swift), add `case .demo: "folder"` to the symbol switch and include `.demo` in the Projects filter array. In [Application.menuNeedsUpdate](../App/Sources/Application.swift), include `.demo` in the project loop. In the Projects tab of [Preferences](../App/Sources/Settings.swift), add `LabeledContent("Demo", value: "Synthetic only")`.
+4. Add the following method to [InboxTests](../Packages/IntakeCore/Tests/IntakeCoreTests/InboxTests.swift). Rerun the package tests, rebuild, and run the Debug shell check. Open Demo and confirm that only Demo 001 appears. It should also appear in Pending. Needs Review should still contain three samples, and Demo should have zero cases for review in the menu.
+
+```swift
+@Test func demoFilter() {
+    inbox.folder = .demo
+    #expect(inbox.visible.map(\.id) == ["Demo 001"])
+    #expect(inbox.selected?.outcome == .waiting)
+}
+```
+
+To simulate delays or failures, supply a different `SampleSource` to the inbox initializer. Its asynchronous `check()` returns no submissions. The rows come from the separate `items` argument. For another application built independently, keep the app delegate alive, retain one window per screen, share one model across windows and menus, and isolate the login service behind a test double. Use an independent bundle identifier, lock path, and logging subsystem.
+
+### What a real producer still needs
+
+Start with the [producer comparison](existing-project-integration.md) and [contract index](../Contracts/README.md). Document the native export format, consent, manifest, and failure modes. Specify a versioned receipt, project-specific recipient, trusted declaration binding, byte ceilings, and safe archive rules. Generate synthetic valid, malformed, and cross-project examples and compare them with the producing implementation. Preserve local export throughout. The sample outcomes are display values and provide no verification. Public intake remains disabled pending [storage qualification](storage-abuse-prevention.md) and [Free-plan qualification](cloudflare-free-budget.md).
+
+## Boundaries and review
+
+[Application](../App/Sources/Application.swift) owns the status item, single-instance lock, windows, and fixed lifecycle log messages. [IntakeCore](../Packages/IntakeCore/Sources/IntakeCore/Inbox.swift) holds session-only presentation state. [InboxSamples](../Packages/IntakeCore/Sources/InboxSamples/Samples.swift) supplies six fictional cases and a cancellable two-second check. Automatic checks run every five minutes while running and unpaused. Activity retains the latest 50 events. Quitting clears the sample state. No provider, file import, credential, cryptographic operation, database, or destructive action is connected.
+
+Review the [product context](../PRODUCT.md) and [native design](../DESIGN.md) with Impeccable. Inspect Needs Review at 1050 × 660 points, Quarantine and an empty search at 820 × 570, and the settings tabs. Check keyboard selection, the divider, menu commands during a check, resizing, both appearances, and text alongside status symbols. Review the captures at native and logical scale. Distinguish this from physical testing on different displays or a VoiceOver walkthrough.

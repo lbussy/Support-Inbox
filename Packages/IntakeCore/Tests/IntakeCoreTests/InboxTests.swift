@@ -1,0 +1,80 @@
+import Testing
+import Foundation
+import IntakeCore
+import InboxSamples
+
+private struct Failure: SampleSource {
+    func check() async throws { throw CancellationError() }
+}
+
+@MainActor
+struct InboxTests {
+    let inbox = Inbox(items: Samples.cases(), source: Samples())
+
+    @Test func initialReview() {
+        #expect(inbox.folder == .review)
+        #expect(inbox.selected?.id == "Case 492")
+        #expect(inbox.visible.map(\.outcome) == [.ready, .partial, .legacy])
+        #expect(inbox.contents(.quarantine).map(\.outcome) == [.mismatch])
+        #expect(inbox.contents(.qr).count == 3)
+        #expect(inbox.contents(.pi).count == 3)
+        #expect(inbox.contents(.all).allSatisfy { $0.outcome.results.count == 5 })
+    }
+
+    @Test func searchAndSelection() {
+        inbox.query = "  PARTIAL "
+        #expect(inbox.selected?.id == "Case 491")
+        inbox.folder = .pi
+        #expect(inbox.visible.isEmpty && inbox.selected == nil)
+        inbox.query = ""
+        #expect(inbox.selected?.id == "Case 492")
+        inbox.folder = .pending
+        #expect(inbox.selected?.outcome.results.last == "Pending")
+        inbox.folder = .quarantine
+        #expect(inbox.selected?.outcome.results.last == "Blocked")
+    }
+
+    @Test func pauseAndCancellation() async {
+        inbox.check()
+        inbox.check()
+        #expect(inbox.busy)
+        inbox.query = "Legacy"
+        #expect(inbox.selected?.outcome == .legacy)
+        inbox.toggleMonitoring()
+        await Task.yield()
+        #expect(inbox.paused && !inbox.busy && inbox.lastCheck == nil)
+        inbox.toggleMonitoring()
+        #expect(!inbox.paused)
+        inbox.stop()
+    }
+
+    @Test func resumeDuringManualCheck() {
+        inbox.toggleMonitoring()
+        #expect(inbox.activity.first == "Monitoring paused")
+        inbox.check()
+        #expect(inbox.paused && inbox.busy)
+        inbox.toggleMonitoring()
+        #expect(!inbox.paused && inbox.busy)
+        #expect(inbox.activity.first == "Monitoring resumed")
+        inbox.stop()
+    }
+
+    @Test func backgroundCheck() async throws {
+        struct Quick: SampleSource { func check() async throws {} }
+        let model = Inbox(items: [], source: Quick())
+        model.monitor(every: .milliseconds(10))
+        defer { model.stop() }
+        for _ in 0..<100 where model.lastCheck == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.lastCheck != nil && model.selected == nil)
+    }
+
+    @Test func failureAndHistory() async throws {
+        let model = Inbox(items: [], source: Failure())
+        for _ in 0..<52 {
+            model.check()
+            for _ in 0..<100 where model.busy { try await Task.sleep(for: .milliseconds(1)) }
+            #expect(model.failed && !model.busy && model.lastCheck == nil)
+        }
+        #expect(model.activity.count == 50)
+    }
+}

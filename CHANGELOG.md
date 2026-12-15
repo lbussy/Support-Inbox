@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a native macOS menu bar shell with a searchable sample inbox, settings, optional login launch, session activity, and local lifecycle tests.
+
 - Defined diagnostic contracts, the proposed QRSSMac receipt, trust and recovery requirements, and an isolated synthetic comparison suite.
 
 - Preserved the offline WsprryPi qualification lab, its upstream notice, sanitized measurements, and reproducibility instructions.

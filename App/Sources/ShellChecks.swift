@@ -1,0 +1,131 @@
+#if DEBUG
+import SwiftUI
+import ServiceManagement
+import InboxSamples
+import IntakeCore
+
+@MainActor private final class TestLogin: LoginService {
+    var status = SMAppService.Status.notRegistered
+    var fail = false
+    func enable() throws {
+        if fail { throw CancellationError() }
+        status = .requiresApproval
+    }
+    func disable() async throws { status = .notRegistered }
+}
+
+extension Application {
+    static func runChecks(_ app: NSApplication) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
+            FileHandle.standardError.write(Data("Shell check timed out\n".utf8))
+            exit(1)
+        }
+        let output = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SupportInbox-" + UUID().uuidString, isDirectory: true)
+        try! FileManager.default.createDirectory(at: output, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        precondition(FileManager.default.changeCurrentDirectoryPath(output.path))
+        print("Captures: " + output.path)
+        let service = TestLogin()
+        let login = Login(service: service)
+        let inbox = Inbox(items: Samples.cases(), source: Samples())
+        let delegate = Application(inbox: inbox, login: login)
+        app.delegate = delegate
+        Task { @MainActor in
+            try! await Task.sleep(for: .milliseconds(400))
+            guard let window = delegate.mainWindow, let menu = delegate.item?.menu else {
+                fatalError("Missing window or status item")
+            }
+            @MainActor func invoke(_ action: Selector) {
+                delegate.menuNeedsUpdate(menu)
+                let index = menu.indexOfItem(withTarget: delegate, andAction: action)
+                precondition(index >= 0 && menu.items[index].isEnabled)
+                menu.performActionForItem(at: index)
+            }
+            precondition(window.isVisible && inbox.folder == .review)
+            let duplicate = Application(inbox: inbox, login: login)
+            precondition(!duplicate.acquireLock())
+            inbox.query = ""
+            try! await capture(window, "light", .aqua, size: NSSize(width: 1050, height: 660))
+            @MainActor func submissionTable(_ view: NSView) -> NSTableView? {
+                if let table = view as? NSTableView, table.tableColumns.count == 4 { return table }
+                for child in view.subviews {
+                    if let found = submissionTable(child) { return found }
+                }
+                return nil
+            }
+            guard let table = submissionTable(window.contentView!) else { fatalError("Missing submission table") }
+            precondition(table.numberOfRows == 3 && table.selectedRow == 0)
+            precondition(window.makeFirstResponder(table))
+            let arrow = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+            let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad],
+                                       timestamp: ProcessInfo.processInfo.systemUptime,
+                                       windowNumber: window.windowNumber, context: nil,
+                                       characters: arrow, charactersIgnoringModifiers: arrow,
+                                       isARepeat: false, keyCode: 125)!
+            window.sendEvent(key)
+            try! await Task.sleep(for: .milliseconds(100))
+            precondition(inbox.selected?.outcome == .partial)
+            inbox.folder = .quarantine
+            try! await capture(window, "dark", .darkAqua, size: NSSize(width: 820, height: 570))
+            inbox.query = "no results"
+            try! await capture(window, "empty", .aqua, size: NSSize(width: 820, height: 570))
+            inbox.query = ""
+            inbox.folder = .review
+            invoke(#selector(check))
+            precondition(inbox.busy)
+            window.close()
+            try! await Task.sleep(for: .milliseconds(80))
+            precondition(!window.isVisible && inbox.busy && !inbox.paused)
+            for _ in 0..<60 where inbox.busy { try! await Task.sleep(for: .milliseconds(100)) }
+            precondition(inbox.lastCheck != nil && !inbox.busy)
+            delegate.finishLaunch(atLogin: true)
+            precondition(!window.isVisible)
+            invoke(#selector(showInbox))
+            precondition(window.isVisible && delegate.mainWindow === window)
+            invoke(#selector(check))
+            invoke(#selector(toggle))
+            precondition(inbox.paused && !inbox.busy)
+            invoke(#selector(toggle))
+            precondition(!inbox.paused)
+            invoke(#selector(showActivity))
+            precondition(delegate.activity?.isVisible == true)
+            delegate.activity?.close()
+            invoke(#selector(settings))
+            guard let prefs = delegate.preferences, prefs.isVisible else { fatalError("Settings") }
+            try! await capture(prefs, "settings", .aqua, size: NSSize(width: 600, height: 390))
+            login.change(true)
+            while login.changing { await Task.yield() }
+            precondition(login.status == .requiresApproval)
+            login.change(false)
+            while login.changing { await Task.yield() }
+            precondition(login.status == .notRegistered)
+            service.fail = true
+            login.change(true)
+            while login.changing { await Task.yield() }
+            precondition(login.error != nil && login.status == .notRegistered)
+            prefs.close()
+            print("Shell checks passed")
+            invoke(#selector(quit))
+        }
+        withExtendedLifetime(delegate) { app.run() }
+    }
+
+    private static func capture(_ window: NSWindow, _ name: String, _ appearance: NSAppearance.Name,
+                                size: NSSize) async throws {
+        window.appearance = NSAppearance(named: appearance)
+        window.setContentSize(size)
+        try! await Task.sleep(for: .milliseconds(450))
+        guard let view = window.contentView else { fatalError("Missing content") }
+        view.layoutSubtreeIfNeeded()
+        let bounds = view.bounds
+        print(name, bounds.size, window.backingScaleFactor, window.windowNumber)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-x", "-o", "-l", String(window.windowNumber), name + ".png"]
+        try process.run()
+        process.waitUntilExit()
+        precondition(process.terminationStatus == 0)
+    }
+}
+#endif
