@@ -35,7 +35,7 @@ Native split panes and dividers separate the work areas. The inbox adds no custo
 
 **Inspection** — Open a separate window with Import in the header. Keep project, origin, and collection quality above the inventory. Use a green check for structural success and a simultaneous orange warning for unverified origin. Show plain text only on selection. Quarantine replaces the inventory with a reason and recovery action. Clear private content on close.
 
-**Settings** — Use grouped forms for General and Projects. Keep login instructions next to the toggle and explain the session limit on monitoring. Accounts and Security distinguish simulated checks from explicit local decryption. Storage shows the latest sample file and job totals with a note about database overhead.
+**Settings** — Use grouped forms for General and Projects. Keep login instructions next to the toggle and explain the session limit on monitoring. Accounts shows each project’s simulated Dropbox status, last check, and refresh control. Keep the local-only and verification notice visible. Security explains explicit local decryption. Storage shows the latest sample file and job totals with a note about database overhead.
 
 ## Do's and Don'ts
 

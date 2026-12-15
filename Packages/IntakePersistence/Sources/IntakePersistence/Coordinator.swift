@@ -48,7 +48,7 @@ public struct Usage: Sendable {
     public let unmatchedFiles: Int
 }
 
-enum Checkpoint { case writing, written, moved }
+enum Checkpoint { case writing, written, moved, cursor }
 
 public actor Coordinator {
     private let vault: Vault
@@ -105,6 +105,7 @@ public actor Coordinator {
             WHERE s.project=? AND identity=? AND revision=? AND artifact=? AND bytes=?
             AND p.enabled=1 AND s.transport='downloaded' AND s.disposition='open'
             AND j.state='done' AND a.phase='present'
+            AND NOT EXISTS (SELECT 1 FROM dropbox_pages WHERE project=s.project AND rebuilding=1)
             """, item.key + [item.artifact.uuidString, String(item.bytes)])
         guard rows.count == 1 else { throw StoreError.invalidTransition }
         return try vault.openIncoming(rows[0][0], size: item.bytes)
@@ -166,6 +167,41 @@ public actor Coordinator {
     /// Only for explicit offline imports. Discovery and authorization retain their smaller ceilings.
     public func admitManual(_ item: Declaration) throws -> Int64 {
         try db.transaction { try insert(item, manual: true) }
+    }
+
+    /// One dedicated intake store per account. The checkpoint holds only bounded provider metadata.
+    public func dropboxPage(_ project: Project) throws -> (generation: Int64, inventory: Data) {
+        guard let row = try db.run("SELECT generation,inventory FROM dropbox_pages WHERE project=?",
+                                   [project.rawValue]).first else { return (0, Data()) }
+        guard let generation = Int64(row[0]), let data = Data(base64Encoded: row[1]),
+              data.count <= 2 * 1024 * 1024 else { throw StoreError.schema }
+        return (generation, data)
+    }
+
+    public func recordDropboxPage(_ project: Project, after: Int64, inventory: Data,
+                                  rebuilding: Bool, stale: [Declaration]) throws {
+        guard after >= 0, after < Int64.max, !inventory.isEmpty, inventory.count <= 2 * 1024 * 1024,
+              stale.count <= 2048 else { throw StoreError.limit }
+        try db.transaction {
+            guard try dropboxPage(project).generation == after,
+                  try db.scalar("SELECT enabled FROM projects WHERE id=?", [project.rawValue]) == "1"
+            else { throw StoreError.conflict }
+            for item in stale {
+                guard item.project == project else { throw StoreError.conflict }
+                if let row = try db.run("""
+                    SELECT id FROM submissions WHERE project=? AND identity=? AND revision=? AND artifact=?
+                    AND bytes=? AND disposition='open'
+                    """, item.key + [item.artifact.uuidString, String(item.bytes)]).first {
+                    try Self.block(db, id: row[0], reason: "stale")
+                }
+            }
+            try db.run("""
+                INSERT INTO dropbox_pages VALUES(?,?,?,?)
+                ON CONFLICT(project) DO UPDATE SET generation=excluded.generation,
+                inventory=excluded.inventory,rebuilding=excluded.rebuilding
+                """, [project.rawValue, String(after + 1), rebuilding ? "1" : "0", inventory.base64EncodedString()])
+            try interrupt(.cursor)
+        }
     }
 
     /// Synthetic page sequence. This does not interpret or store an OAuth credential.
@@ -276,6 +312,22 @@ public actor Coordinator {
             try db.run("UPDATE submissions SET transport='downloaded' WHERE id=?", key)
             try db.run("UPDATE processing_jobs SET state='done',owner=NULL WHERE submission=?", key)
             try Self.event(db, key[0], "downloaded")
+        }
+    }
+
+    /// A paused provider has not supplied bytes. Preserve the reservation and the file retry allowance.
+    public func pause(_ lease: Lease) throws {
+        try db.transaction {
+            _ = try expected(lease)
+            let files = try vault.inventory()
+            let name = lease.token.uuidString
+            guard files["Staging/" + name] == nil, files["Incoming/" + name] == nil
+            else { throw StoreError.invalidTransition }
+            let key = [String(lease.submission)]
+            try db.run("DELETE FROM artifacts WHERE submission=?", key)
+            try db.run("UPDATE submissions SET transport='ready' WHERE id=?", key)
+            try db.run("UPDATE processing_jobs SET state='queued',owner=NULL WHERE submission=?", key)
+            try Self.event(db, key[0], "queued")
         }
     }
 

@@ -254,13 +254,15 @@ func interruption(_ point: Checkpoint) async throws {
     try await fixture { root in
         let vault = try Vault(root: root)
         let db = try vault.database()
-        try db.migrate()
+        try db.migrate(Array(Database.steps.prefix(1)))
         try db.run("UPDATE projects SET enabled=0 WHERE id='qrssmac'")
+        try db.migrate()
+        #expect(try db.scalar("SELECT count(*) FROM dropbox_pages") == "0")
         let simulated = Database.steps + [["CREATE TABLE test_only(value INTEGER) STRICT"]]
         try db.migrate(simulated)
         try db.migrate(simulated)
         #expect(try db.scalar("SELECT enabled FROM projects WHERE id='qrssmac'") == "0")
-        #expect(try db.scalar("SELECT count(*) FROM schema_migrations") == "2")
+        #expect(try db.scalar("SELECT count(*) FROM schema_migrations") == "3")
         #expect(throws: StoreError.database) {
             _ = try db.run("INSERT INTO processing_jobs(submission,state) VALUES (99,'queued')")
         }
@@ -327,7 +329,7 @@ func interruption(_ point: Checkpoint) async throws {
                 "CREATE TABLE projects(duplicate INTEGER)"
             ]]
             #expect(throws: StoreError.database) { try db.migrate(broken) }
-            #expect(try db.scalar("PRAGMA user_version") == "1")
+            #expect(try db.scalar("PRAGMA user_version") == "2")
             #expect(try db.scalar("SELECT count(*) FROM sqlite_schema WHERE name='test_only'") == "0")
         }
         try seed()

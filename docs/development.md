@@ -22,6 +22,10 @@ app="$work/DerivedData/Build/Products/Debug/Support Inbox.app"
 
 The Debug check opens real windows, targets only its own windows for capture, and prints the private temporary capture directory. Expect “Shell checks passed” and a successful exit. It injects a fake login service and never changes login items. The check requires local window capture to be available. A busy lock, timeout, missing window, or failed check must return a nonzero exit status. Review the images privately. The Release configuration omits this harness. For interactive use, run `open "$app"` after the check exits.
 
+## Check the Dropbox simulation
+
+Open **Settings → Accounts** and select **Check Samples Now**. Expect one downloaded WsprryPi pair and one unmatched QRSSMac receipt. Repeat to check idempotence. Review the [client and storage boundaries](dropbox-integration.md) and [network-denied package tests](testing.md#dropbox-simulation). No login, account, or synced folder is required.
+
 ## Inspect a local submission
 
 Open **Import Submission…** (⌘O) from the menu bar or use the inbox import button. **Show Inspection** (⌘2) brings the separate window forward. The six example cases, background checks, activity, and sample storage display stay independent of actual imports. Only select material you intend to keep locally.
@@ -79,6 +83,6 @@ Read the [verification API and trust boundary](cryptographic-validation.md). Exe
 
 ## Boundaries and review
 
-[Application](../App/Sources/Application.swift) owns the status item, single-instance lock, windows, and fixed lifecycle log messages. [IntakeCore](../Packages/IntakeCore/Sources/IntakeCore/Inbox.swift) holds session-only presentation state. [InboxSamples](../Packages/IntakeCore/Sources/InboxSamples/Samples.swift) supplies six fictional cases and a cancellable two-second check. Automatic checks run every five minutes while running and unpaused. Activity displays up to 50 entries. The [SQLite ledger](data-model.md) keeps up to 500 processing events and two unverified synthetic markers under `~/Library/Application Support/Support Inbox Samples/`. UI selections and pause state reset at launch. The Debug test uses a separate disposable store. The [inspection window](../App/Sources/Inspection.swift) uses a separate store and reviewer. No provider or deletion service is connected.
+[Application](../App/Sources/Application.swift) owns the status item, single-instance lock, windows, and fixed lifecycle log messages. [IntakeCore](../Packages/IntakeCore/Sources/IntakeCore/Inbox.swift) holds session-only presentation state. [InboxSamples](../Packages/IntakeCore/Sources/InboxSamples/Samples.swift) supplies six fictional cases and a cancellable two-second check. Automatic checks run every five minutes while running and unpaused. Activity displays up to 50 entries. The [SQLite ledger](data-model.md) keeps up to 500 processing events and two unverified synthetic markers under `~/Library/Application Support/Support Inbox Samples/`. UI selections and pause state reset at launch. The Debug test uses a separate disposable store. The [inspection window](../App/Sources/Inspection.swift) uses a separate store and reviewer. Only the local [sample provider](dropbox-integration.md) is connected. No deletion service is available.
 
 Review the [product context](../PRODUCT.md) and [native design](../DESIGN.md) with Impeccable. Inspect Needs Review at 1050 × 660 points, Quarantine and an empty search at 820 × 570, and the settings tabs. Check keyboard selection, the divider, menu commands during a check, resizing, both appearances, and text alongside status symbols. Review the captures at native and logical scale. Distinguish this from physical testing on different displays or a VoiceOver walkthrough.

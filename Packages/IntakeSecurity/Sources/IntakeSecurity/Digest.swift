@@ -16,7 +16,7 @@ public struct Fingerprint: Sendable, Equatable {
     public let sha256: String
     public let dropbox: String
 
-    static func calculate(_ bytes: Data) -> Self {
+    public static func calculate(_ bytes: Data) -> Self {
         var stream = StreamHash()
         stream.update(bytes)
         return stream.finish()

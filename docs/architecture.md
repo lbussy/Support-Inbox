@@ -13,7 +13,7 @@ Support Inbox is intended to run on the maintainer’s Apple silicon Mac. The [r
 | Support Inbox | Discover, reconcile, verify, decrypt with approval, inspect, and quarantine | Private local files and a per-check record for maintainer review |
 | Maintainer | Decide acceptance, support action, resolution, and retention | Explicit decisions. Remote cleanup needs separate authority. |
 
-The Mac needs no public listener. The first Dropbox client should have read-only metadata and content access. Persist each page with its cursor in a transaction. Bind downloads to provider identity and revision, enforce actual length, and invalidate stale results when metadata changes. Resume on restart, wake, or restored connectivity. Re-enumerate expired cursors without duplicate processing. A full backlog must stop new admissions safely.
+The Mac needs no public listener. The [Dropbox client](dropbox-integration.md) requests read-only metadata and content access. The development app runs the local simulation. Persist each page with its cursor in a transaction. Bind downloads to provider identity and revision, enforce actual length, and invalidate stale results when metadata changes. Resume on restart, wake, or restored connectivity. Re-enumerate expired cursors without duplicate processing. A full backlog must stop new admissions safely.
 
 ## Application boundaries
 

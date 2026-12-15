@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a read-only Dropbox client, PKCE and Keychain adapters, transactional discovery, bounded revision checks, interrupted download recovery, and simulated sync status in Accounts. Live accounts remain disconnected.
+
 - Added a separate manual inspection window, bounded in-memory TAR.GZ and ZIP readers, project manifest checks, duplicate detection, local quarantine, and protection against cloud storage for working files.
 
 - Added local cryptographic verification for WsprryPi v1 and the proposed QRSSMac receipt. Offline tests cover raw receipt binding, both file hashes, explicit age decryption, and failure containment.

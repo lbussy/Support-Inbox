@@ -165,6 +165,16 @@ final class Database {
                 DELETE FROM processing_events WHERE id <= NEW.id - 500;
             END
             """
+        ],
+        [
+            """
+            CREATE TABLE dropbox_pages(
+                project TEXT PRIMARY KEY REFERENCES projects(id),
+                generation INTEGER NOT NULL CHECK(generation>0),
+                rebuilding INTEGER NOT NULL CHECK(rebuilding IN (0,1)),
+                inventory TEXT NOT NULL
+            ) STRICT
+            """
         ]
     ]
 }

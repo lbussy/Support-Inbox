@@ -21,6 +21,20 @@ struct Interrupt {
         let store = try Coordinator(root: root, now: { 100 }, interrupt: { step in
             if String(describing: step) == action { _exit(86) }
         })
+        if action == "cursor" || action == "cursorCommitted" {
+            try await store.recordDropboxPage(.wsprrypi, after: 0, inventory: Data("checkpoint".utf8),
+                                              rebuilding: true, stale: [])
+            if action == "cursorCommitted" { _exit(86) }
+            fatalError("Page fault not injected")
+        }
+        if action == "verify-cursor" || action == "verify-cursorCommitted" {
+            let page = try await store.dropboxPage(.wsprrypi)
+            let committed = action == "verify-cursorCommitted"
+            precondition(page.generation == (committed ? 1 : 0))
+            precondition(page.inventory == (committed ? Data("checkpoint".utf8) : Data()))
+            print(action, "passed")
+            return
+        }
         let id = try await store.admit(item)
         if action.hasPrefix("verify-") {
             let state = try await store.snapshot(id)

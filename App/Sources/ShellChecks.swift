@@ -98,6 +98,17 @@ extension Application {
             invoke(#selector(settings))
             guard let prefs = delegate.preferences, prefs.isVisible else { fatalError("Settings") }
             try! await capture(prefs, "settings", .aqua, size: NSSize(width: 600, height: 390))
+            delegate.dropbox.refresh()
+            while delegate.dropbox.checking { await Task.yield() }
+            precondition(delegate.dropbox.pi == .current(downloaded: 1, unmatched: 0))
+            precondition(delegate.dropbox.qr == .current(downloaded: 0, unmatched: 1))
+            let accounts = NSWindow(contentViewController: NSHostingController(rootView: DropboxAccounts(status: delegate.dropbox)))
+            accounts.isReleasedWhenClosed = false
+            accounts.title = "Accounts"
+            accounts.makeKeyAndOrderFront(nil)
+            try! await capture(accounts, "accounts", .aqua, size: NSSize(width: 510, height: 260))
+            try! await capture(accounts, "accounts-dark", .darkAqua, size: NSSize(width: 550, height: 300))
+            accounts.close()
             let display = NSWindow(contentViewController: NSHostingController(rootView: StorageView(inbox: inbox)))
             display.isReleasedWhenClosed = false
             display.title = "Storage"

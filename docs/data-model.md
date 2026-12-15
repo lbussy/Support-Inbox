@@ -4,7 +4,7 @@
 
 [Coordinator](../Packages/IntakePersistence/Sources/IntakePersistence/Coordinator.swift) is a Swift actor for one private root. A nonblocking directory lock excludes another cooperative owner. Its synchronous transactions contain no suspension points. The [database adapter](../Packages/IntakePersistence/Sources/IntakePersistence/Database.swift) uses system SQLite, bound values, foreign keys, full synchronization, a rollback journal, and strict tables. Only this module opens the database. No external database server or package download is required.
 
-The app uses `~/Library/Application Support/Support Inbox Samples/` for isolated development. The Debug shell check supplies a fresh private temporary root. The ledger never records reporter text, file contents, filenames from a sender, keys, tokens, capabilities, or live account information. The two synthetic markers are four bytes each. [LocalSamples](../Packages/IntakeCore/Sources/InboxSamples/LocalSamples.swift) maps one immutable marker to each compiled project profile. Its keys are independent of the six fictional presentation rows and their illustrative checks.
+The app uses `~/Library/Application Support/Support Inbox Samples/` for isolated development. The Debug shell check supplies a fresh private temporary root. This sample ledger never records reporter text, file contents, filenames from a sender, keys, tokens, capabilities, or live account information. The two synthetic markers are four bytes each. [LocalSamples](../Packages/IntakeCore/Sources/InboxSamples/LocalSamples.swift) maps one immutable marker to each compiled project profile. Its keys are independent of the six fictional presentation rows and their illustrative checks.
 
 ## Manual imports
 
@@ -18,9 +18,9 @@ The [verifier](cryptographic-validation.md) opens a private regular file relativ
 
 Verification results are scoped to the in-memory input revisions. Restart requires fresh verification and fresh approval. The ledger stays unchecked and no schema change, acceptance, or promotion occurs.
 
-## Initial schema
+## Current schema
 
-The only application schema is **version 1**. Creation runs in a single immediate transaction. SQLite user_version and the ordered migration history must agree. A newer schema, unexpected nonempty unversioned database, broken integrity check, or failed step stops opening. Never reset a failed database automatically. Upgrade and rollback tests use a hypothetical test-only schema change. There is no prior release or user data to convert.
+Schema **version 2** adds a bounded page checkpoint to the existing development ledger. Creation runs in a single immediate transaction. SQLite user_version and the ordered migration history must agree. A newer schema, unexpected nonempty unversioned database, broken integrity check, or failed step stops opening. Never reset a failed database automatically. Tests open a version 1 development store, verify that adding the table preserves project settings, and simulate a failed later change. No released data format is assumed.
 
 | Table | Key and relationship | Contents |
 |---|---|---|
@@ -31,8 +31,11 @@ The only application schema is **version 1**. Creation runs in a single immediat
 | artifacts | submission references submissions.id, unique name | Zero or one generated storage UUID and write phase |
 | processing_events | id, submission references submissions.id | Fixed event vocabulary and UTC epoch time, capped at 500 globally |
 | provider_cursors | project references projects.id | Synthetic monotonic page sequence in one test namespace |
+| dropbox_pages | project references projects.id | Generation, read suspension, and a bounded Base64-encoded JSON inventory with namespace, root, cursor, file paths, provider IDs, revisions, lengths, hashes, and pair references |
 
-The [profiles](../Packages/IntakePersistence/Sources/IntakePersistence/Coordinator.swift) cap encrypted inputs at 25 MiB for WsprryPi TAR.GZ and provisionally 50 MiB for QRSSMac ZIP. The explicit offline import path alone permits historical WsprryPi ciphertext through 128 MiB. All paths share the same local storage budget. Production receipts, provider object IDs, opaque cursors, per-check results, retention, and cleanup require their own authorized phases. Neither the sequence nor the fixture UUIDs authenticate a declaration. See [trusted identity](../Contracts/Common/declaration.md) and [lifecycle](submission-lifecycle.md).
+The [Dropbox simulation](dropbox-integration.md) uses a separate private Application Support directory named `Support Inbox Dropbox Samples`. Its checkpoint contains sensitive metadata. Base64 supplies a storage representation without confidentiality. The ledger stores each receipt and ciphertext separately using the same job and private file controls. The checkpoint maps the pair to their local identities. Keep all tokens, private identities, file bodies, and diagnostics out of SQLite.
+
+The [profiles](../Packages/IntakePersistence/Sources/IntakePersistence/Coordinator.swift) cap encrypted inputs at 25 MiB for WsprryPi TAR.GZ and provisionally 50 MiB for QRSSMac ZIP. The explicit offline import path alone permits historical WsprryPi ciphertext through 128 MiB. All paths share the same local storage budget. Production integration, persistent per-check results, retention, and cleanup require their own authorized phases. Neither the sequence nor the fixture UUIDs authenticate a declaration. See [trusted identity](../Contracts/Common/declaration.md) and [lifecycle](submission-lifecycle.md).
 
 ## Processing a fixture
 

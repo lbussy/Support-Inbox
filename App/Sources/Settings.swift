@@ -47,6 +47,7 @@ final class Login {
 struct Preferences: View {
     let inbox: Inbox
     let login: Login
+    let dropbox: DropboxStatus
 
     var body: some View {
         TabView {
@@ -80,7 +81,7 @@ struct Preferences: View {
                 LabeledContent("WsprryPi", value: "Encrypted TAR.GZ")
                 LabeledContent("QRSSMac", value: "ZIP and proposed encrypted ZIP")
             }.formStyle(.grouped).tabItem { Label("Projects", systemImage: "folder") }
-            note("Accounts", "person.crop.circle", "No connected accounts", "Checks use local samples. Dropbox and Cloudflare are disconnected.")
+            DropboxAccounts(status: dropbox).tabItem { Label("Accounts", systemImage: "person.crop.circle") }
             note("Security", "lock.shield", "Manual inspection", "Inbox checks are simulated. Encrypted imports require your approval and a configured development identity. Legacy ZIPs remain unverified.")
             StorageView(inbox: inbox).tabItem { Label("Storage", systemImage: "internaldrive") }
         }
@@ -111,7 +112,7 @@ struct StorageView: View {
                     Text("Storage totals unavailable. Check folder permissions and free space, then check samples again.")
                 }
             } footer: {
-                Text("Totals cover sample jobs at startup or the last check. Manual imports and databases use separate local storage.")
+                Text("Totals cover inbox samples only. Dropbox samples, manual imports, and databases use separate local storage.")
                     .foregroundStyle(Color(nsColor: .labelColor))
             }
         }.formStyle(.grouped)

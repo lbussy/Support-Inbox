@@ -14,11 +14,14 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private(set) var activity: NSWindow?
     private var lockFD: Int32 = -1
     private(set) var inspection: NSWindow?
+    let dropbox: DropboxStatus
     let inspector: InspectionModel
     let inbox: Inbox
     let login: Login
 
     init(inbox: Inbox, login: Login, inspectionRoot: URL = URL.applicationSupportDirectory.appendingPathComponent("Support Inbox")) {
+        dropbox = DropboxStatus(root: inspectionRoot.deletingLastPathComponent()
+            .appendingPathComponent("Support Inbox Dropbox Samples"))
         inspector = InspectionModel(root: inspectionRoot)
         self.inbox = inbox
         self.login = login
@@ -69,6 +72,10 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         updateIcon()
         Task { await inbox.restoreHistory() }
         inbox.monitor()
+        dropbox.refresh()
+        observeChecks()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(wake),
+            name: NSWorkspace.didWakeNotification, object: nil)
         log.info("Sample monitoring started")
         let event = NSAppleEventManager.shared().currentAppleEvent
         let atLogin = event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
@@ -91,6 +98,21 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if let item { NSStatusBar.system.removeStatusItem(item) }
         if lockFD >= 0 { close(lockFD) }
         log.info("Sample monitoring stopped")
+    }
+
+    @objc private func wake() {
+        if !inbox.paused { dropbox.refresh() }
+    }
+
+    private func observeChecks() {
+        withObservationTracking {
+            _ = inbox.lastCheck
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.dropbox.refresh()
+                self?.observeChecks()
+            }
+        }
     }
 
     private func updateIcon() {
@@ -216,7 +238,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         login.refresh()
         if preferences == nil {
             preferences = window("Settings", size: .init(width: 600, height: 390),
-                                 view: Preferences(inbox: inbox, login: login))
+                                 view: Preferences(inbox: inbox, login: login, dropbox: dropbox))
         }
         present(preferences)
     }

@@ -19,9 +19,24 @@ Follow the [local build and shell checks](development.md). The package suite che
 
 ## Local persistence and recovery
 
-Run the package suites and the [process interruption probe](../Tests/Recovery/run.sh) using the [development commands](development.md). Repeat the persistence suite with `swift test -c release --package-path Packages/IntakePersistence --scratch-path "$work/persistence"`. The probe compiles [a local helper](../Tests/Recovery/Interrupt.swift) with the actual persistence sources. It exits abruptly during a transaction, after claiming, during writing, after file sync, after the exclusive move, and after final commit. Each child must return 86 at its designated checkpoint. Two subsequent processes must agree on recovery without another retry or duplicated artifact. An ordinary error or unexpected exit fails the probe.
+Run the package suites and the [process interruption probe](../Tests/Recovery/run.sh) using the [development commands](development.md). Repeat the persistence suite with `swift test -c release --package-path Packages/IntakePersistence --scratch-path "$work/persistence"`. The probe compiles [a local helper](../Tests/Recovery/Interrupt.swift) with the actual persistence sources. It exits abruptly during a transaction, before and after a Dropbox checkpoint commits, after claiming, during writing, after file sync, after the exclusive move, and after final commit. Each child must return 86 at its designated checkpoint. Two subsequent processes must agree on recovery without another retry or duplicated artifact. An ordinary error or unexpected exit fails the probe.
 
 The [persistence tests](../Packages/IntakePersistence/Tests/IntakePersistenceTests/CoordinatorTests.swift) exercise simulated upgrades, transaction rollback, concurrent admission, stale owners, capacity, SQLite page exhaustion, replaced directories, link rejection, and metadata backup. Do not fill the host drive or use real submissions. Process termination does not establish hardware power-loss behavior. The app smoke check uses a separate temporary ledger and confirms eight stored bytes after one completed check.
+
+## Dropbox simulation
+
+Run the [discovery tests](../Packages/DropboxIntegration/Tests/DropboxIntegrationTests/DiscoveryTests.swift) and [scripted HTTP checks](../Packages/DropboxIntegration/Tests/DropboxIntegrationTests/ClientTests.swift) from the repository root. Use local synthetic data only. Stop if the network restriction cannot be applied.
+
+```bash
+set -e
+work=$(mktemp -d /private/tmp/support-inbox-dropbox.XXXXXXXX)
+for config in debug release; do
+    sandbox-exec -p '(version 1)(allow default)(deny network*)' swift test --disable-sandbox \
+        -c "$config" --package-path Packages/DropboxIntegration --scratch-path "$work/dropbox"
+done
+```
+
+The outer process sandbox denies network access to SwiftPM and its children. Check PKCE, scope, account, refresh, revocation, paginated restart, missing roots, expired cursors, repeated events, split-page moves, renames, hash and revision mismatches, interrupted downloads, and a scripted QRSSMac transfer through independent local verification. Run the process interruption probe as well. Review Accounts captures in both appearances. No live OAuth flow, Keychain lookup, or provider qualification is implied.
 
 ## Cryptographic verification
 
