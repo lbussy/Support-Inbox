@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added local upload coordination and capacity trials with SQLite reservations, operation fencing, uncertain-write recovery, and signed synthetic completion records. Public intake stays disabled.
+
 - Added a read-only Dropbox client, PKCE and Keychain adapters, transactional discovery, bounded revision checks, interrupted download recovery, and simulated sync status in Accounts. Live accounts remain disconnected.
 
 - Added a separate manual inspection window, bounded in-memory TAR.GZ and ZIP readers, project manifest checks, duplicate detection, local quarantine, and protection against cloud storage for working files.

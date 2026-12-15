@@ -16,7 +16,7 @@ See the [documentation index](docs/README.md), [implementation plan](docs/implem
 
 ## Research handoff
 
-The single-request streaming experiment exceeded the Cloudflare Free CPU budget. Bounded upload sessions remain unqualified. This repository contains engineering notes and an offline development lab. No production intake service or application release is available.
+The single-request streaming experiment exceeded the Cloudflare Free CPU budget. The [bounded session simulation](docs/upload-qualification.md) passed local checks. Provider and Free-plan qualification remain open. This repository contains engineering notes and an offline development lab. No production intake service or application release is available.
 
 - [Producer contracts, security requirements, and recovery](docs/wsprrypi-qualification.md)
 - [Benchmark methodology, results, and qualification gates](docs/qualification-evidence.md)
@@ -28,4 +28,4 @@ The original experimental worktree is unnecessary for local qualification. No de
 
 ## Development planning
 
-Use the [implementation prompt](docs/development/implementation-prompt.md) with the complete plan for a separately authorized assignment. Live Dropbox validation and Phase 7 require separate authorization. See the [phase TODO list](TODO.md).
+Use the [implementation prompt](docs/development/implementation-prompt.md) with the complete plan for a separately authorized assignment. Phase 7 remains in progress. Live Dropbox validation, Cloudflare deployment, and external benchmarks require separate authorization. See the [phase TODO list](TODO.md).

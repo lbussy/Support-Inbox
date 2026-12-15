@@ -15,6 +15,11 @@ cd "$temp"
 mkdir reference runs lab
 cp "$root"/Tests/Contracts/{checks.py,mocks.py,crypto.py,CryptoProbe.swift,archives.py,ArchiveProbe.swift} .
 mkdir persistence security
+if [[ "${SUPPORT_TEST_COORDINATOR:-0}" == 1 ]]; then
+    mkdir src tests
+    cp "$root"/Services/Cloudflare/src/*.mjs src/
+    cp "$root"/Services/Cloudflare/tests/{model,compatibility}.mjs tests/
+fi
 cp "$root"/Packages/IntakePersistence/Sources/IntakePersistence/*.swift persistence/
 cp "$root"/Packages/IntakeSecurity/Sources/IntakeSecurity/*.swift security/
 cp "$root"/Tests/Fixtures/{generate.py,ManifestFixture.swift} .
@@ -59,6 +64,7 @@ swiftc -module-cache-path "$TMPDIR/cache" reference/SupportBundleManifest.swift 
 ./manifest-fixture
 python3 -sB checks.py
 python3 -sB crypto.py
+if [[ -f tests/compatibility.mjs ]]; then node tests/compatibility.mjs; fi
 python3 -sB archives.py
 swiftc -swift-version 6 -module-cache-path "$TMPDIR/cache" -emit-module -emit-library \
     -module-name IntakePersistence persistence/*.swift -o "$TMPDIR/libIntakePersistence.dylib"

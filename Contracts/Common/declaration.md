@@ -20,4 +20,6 @@ The immutable declaration is accompanied by a separately authenticated monotonic
 
 The Mac must retrieve the binding independently of the untrusted pair or verify a signed assertion using a configured trust root. Validate issuer, audience, project, declaration binding, freshness, and replay order before relying on it. If any required evidence is unavailable, retain the pair without a trusted transport result. A later revision invalidates the affected result. Concurrent or stale completion events cannot duplicate promotion. Bind both exact receipt bytes and ciphertext even when a substituted pair is internally consistent.
 
+The [Phase 7 local experiment](../../docs/upload-qualification.md) adds a separate signed completion model with disposable keys. Its JSON representation has no production authority.
+
 The [test doubles](../../Tests/Contracts/README.md) model an in-memory trust boundary. They provide no signature or production authentication. Open decisions include issuer discovery, authenticated representation, sequence and replay retention, key rotation, and the treatment of older pairs lacking declarations. See [lifecycle](../../docs/submission-lifecycle.md) and [cryptographic validation](../../docs/cryptographic-validation.md).

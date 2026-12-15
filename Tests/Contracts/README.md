@@ -1,5 +1,7 @@
 # Phase 1 offline contract checks
 
+For the optional [Phase 7 coordinator comparison](../../Services/Cloudflare/README.md), prefix the command below with `SUPPORT_TEST_COORDINATOR=1` and provide Node 26.15.0. This checks both WsprryPi receipt serializations and the QRSSMac draft using encrypted synthetic inputs in the same network-denied tree. Ordinary runs omit this step.
+
 From the Support-Inbox root on Apple silicon macOS, supply ordinary trusted local clones containing the two [pinned commits](../../docs/existing-project-integration.md). Use Bash, sandbox-exec, Git with --no-lazy-fetch, Python 3.11 or later, Swift and C++20 command line tools, OpenSSL 3, age and age-keygen with classic and hybrid support (tested with 1.4.0), and ditto. Set OPENSSL_ROOT if the OpenSSL prefix differs from the Apple silicon Homebrew default.
 
 ```bash

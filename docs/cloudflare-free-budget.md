@@ -18,6 +18,21 @@ The local 175-attempt comparison measured wall time and mock behavior. Supplemen
 
 Eight examples require a mix respecting the proposed six-per-project cap. Six provisional 50 MiB and two 25 MiB submissions would require 1,400 units and 350 MiB before receipts. Measure indexes, retries, status checks, throttling, expiration, maintenance, malformed traffic, and other account workloads. A small daily request share says nothing about the CPU cost of an individual unit.
 
+## Phase 7 local capacity comparison
+
+Use the [offline report](upload-qualification.md) and [screen observations](upload-screen.csv) alongside the published [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/). The following arithmetic assumes six 50 MiB and two 25 MiB submissions, one authorization and one completion per submission, and no renewal or rejected traffic. Transfer writes use the earlier hypothetical ten rows per attempt. Actual rows and index costs remain unknown.
+
+| Unit | 25 MiB units | 50 MiB units | Base Worker requests | Transfer writes once | Transfer writes at four attempts | Unit at 0.5 Mbit/s |
+|---|---:|---:|---:|---:|---:|---:|
+| 128 KiB | 200 | 400 | 2,816 | 28,000 | 112,000 | 2.10 s |
+| 256 KiB | 100 | 200 | 1,416 | 14,000 | 56,000 | 4.19 s |
+| 512 KiB | 50 | 100 | 716 | 7,000 | 28,000 | 8.39 s |
+| 1 MiB | 25 | 50 | 366 | 3,500 | 14,000 | 16.78 s |
+
+At 128 KiB the stressed write estimate alone exceeds the reference daily allowance. At 256 KiB the stressed transfer count is 5,600, or 22,400 modeled Durable Object calls at four per attempt. The 1 MiB unit exceeds the local 12-second deadline at 0.5 Mbit/s before provider latency. A simulated clock exercised all four sizes at 0.5 and 8 Mbit/s. These are ideal payload times. Budget network overhead and provider response time separately.
+
+A full mixed day reserves up to 350 MiB plus 128 KiB of receipts. With maximum receipts and a 1 MiB test reserve, 148.875 MiB of the 500 MiB allocation remains before other liabilities or provider constraints. That cannot cover a second full day at this load. Reject new grants before exhaustion even while the Mac is offline. Recheck effective free capacity independently. These estimates establish neither Free-plan compliance nor an entitlement to spend.
+
 ## Acceptance
 
 Measure authorization, maximum and final units, completion, reconciliation, and maintenance separately. Require maximum CPU strictly below 10 ms, p95 at most 7 ms, and p99 at most 8 ms. For floor-rounded observations use conservative integer bounds of 9, 6, and 7 ms respectively. Preserve failures and incomplete attribution. Require zero valid-input integrity mismatches, accepted malformed or oversized objects, duplicate commits, unbounded reservations, and unexpected charges. Require actual provider evidence and [storage enforcement](storage-abuse-prevention.md) before activation. Keep the public path disabled if either fails.

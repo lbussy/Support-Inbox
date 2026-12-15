@@ -14,7 +14,8 @@ Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation
 - [Threat model](threat-model.md) maps each compromise to prevention and recovery.
 - [Storage abuse prevention](storage-abuse-prevention.md) defines the admission and recovery requirements.
 - [Cloudflare Free budget](cloudflare-free-budget.md) identifies the failed CPU gate and capacity assumptions.
-- [Cloudflare service boundary](../Services/Cloudflare/README.md) records the deployment prohibition.
+- [Phase 7 evidence](upload-qualification.md) covers the bounded session model, local measurements, and unresolved gates.
+- [Cloudflare service boundary](../Services/Cloudflare/README.md) describes the offline launcher and deployment prohibition.
 
 ## Compatibility and evidence
 

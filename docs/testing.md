@@ -23,6 +23,10 @@ Run the package suites and the [process interruption probe](../Tests/Recovery/ru
 
 The [persistence tests](../Packages/IntakePersistence/Tests/IntakePersistenceTests/CoordinatorTests.swift) exercise simulated upgrades, transaction rollback, concurrent admission, stale owners, capacity, SQLite page exhaustion, replaced directories, link rejection, and metadata backup. Do not fill the host drive or use real submissions. Process termination does not establish hardware power-loss behavior. The app smoke check uses a separate temporary ledger and confirms eight stored bytes after one completed check.
 
+## Bounded upload simulation
+
+Run both [coordinator commands](../Services/Cloudflare/README.md) in the private, network-denied launchers. Compare the [recorded results](upload-qualification.md) against the new run by project, unit size, exact byte counts, committed charges, and integrity. Timing varies. The screen must complete 24 cases with 2,258 units. Never compare host process CPU directly to an invocation budget. Test lease loss and expiry, unknown provider outcomes, throttling, cancellation, wrong receipt bytes, quota exhaustion, and replaced revisions. Recheck the historical source manifest and both producer pins. Account inspection, deployment, and external benchmarking are separate gates.
+
 ## Dropbox simulation
 
 Run the [discovery tests](../Packages/DropboxIntegration/Tests/DropboxIntegrationTests/DiscoveryTests.swift) and [scripted HTTP checks](../Packages/DropboxIntegration/Tests/DropboxIntegrationTests/ClientTests.swift) from the repository root. Use local synthetic data only. Stop if the network restriction cannot be applied.
