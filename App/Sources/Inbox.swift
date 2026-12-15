@@ -108,6 +108,7 @@ struct InboxView: View {
                     Text("\(item.project)  /  \(item.id)").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     Label(item.status, systemImage: item.outcome.folder.symbol)
                         .font(.headline)
+                        .foregroundStyle(statusColor(item.outcome))
                     Text(item.outcome.explanation).fixedSize(horizontal: false, vertical: true)
                     Divider()
                     Grid(alignment: .leading, horizontalSpacing: 32, verticalSpacing: 8) {
@@ -115,7 +116,11 @@ struct InboxView: View {
                                            "Decryption", "Archive inspection"], item.outcome.results)), id: \.0) { name, result in
                             GridRow {
                                 Text(name)
-                                Label(result, systemImage: symbol(result))
+                                Label {
+                                    Text(result)
+                                } icon: {
+                                    resultIcon(result)
+                                }
                             }.accessibilityElement(children: .combine)
                         }
                     }
@@ -126,12 +131,24 @@ struct InboxView: View {
         }
     }
 
-    private func symbol(_ result: String) -> String {
-        switch result {
-        case "Mismatch", "Blocked": "exclamationmark.triangle"
-        case "Pending": "clock"
-        case "Unavailable", "Unverified", "Unencrypted": "minus.circle"
-        default: "checkmark.circle"
+    private func statusColor(_ outcome: Outcome) -> Color {
+        switch outcome {
+        case .ready: .blue
+        case .partial, .legacy, .waiting: .primary
+        case .mismatch: .red
+        case .resolved: .primary
         }
+    }
+
+    private func resultIcon(_ result: String) -> some View {
+        let mark: (symbol: String, color: Color) = switch result {
+        case "Valid", "Matched", "Authenticated", "Passed": ("checkmark.circle.fill", .green)
+        case "Mismatch": ("xmark.circle.fill", .red)
+        case "Blocked": ("exclamationmark.triangle.fill", .orange)
+        case "Pending": ("clock.fill", .blue)
+        case "Unavailable", "Unverified", "Unencrypted": ("minus.circle", .secondary)
+        default: ("questionmark.circle", .secondary)
+        }
+        return Image(systemName: mark.symbol).foregroundStyle(mark.color)
     }
 }

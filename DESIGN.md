@@ -11,7 +11,7 @@ description: Native macOS interface for reviewing simulated diagnostic submissio
 
 ## Colors
 
-Use native macOS selection highlighting and system label colors. Pair each status and result with a symbol and readable text so the meaning survives a change of appearance.
+Use native macOS selection highlighting and system label colors. The detail pane uses green checkmarks for passed checks, red crosses for mismatches, orange triangles for blocked steps, blue clocks for pending steps, and neutral marks for unavailable evidence. Unknown results never receive a checkmark. Pair each status and result with a symbol and readable text so the meaning survives a change of appearance.
 
 ## Typography
 
