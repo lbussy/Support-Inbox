@@ -256,8 +256,10 @@ The initial project will not:
 
 | Cloudflare account | Planned responsibilities | Dropbox intake path |
 |---|---|---|
-| WsprryPi | `wsprrypi.net`, planned APT distribution, and WsprryPi support | `/Support Bundle Intake/WsprryPi/Incoming/` |
-| QRSSMac | QRSSMac domain, distribution, and QRSSMac support | `/Support Bundle Intake/QRSSMac/Incoming/` |
+| WsprryPi | `wsprrypi.net`, proposed `apt.wsprrypi.net` redirects, and proposed `support.wsprrypi.net` intake | `/Support Bundle Intake/WsprryPi/Incoming/` |
+| QRSSMac | Future domain, distribution, and support. Account creation deferred | `/Support Bundle Intake/QRSSMac/Incoming/` |
+
+The [Gate C snapshot](phase-7-authorization.md#wsprrypi-gate-c-snapshot) confirms the active WsprryPi zone and Free account. At inspection, the personal account hosted the beta issuer and neither proposed hostname appeared in the zone. Under [ADR-021](decisions/ADR-021.md), Cloudflare handles APT DNS, TLS, and redirects to GitHub-hosted releases. WsprryPi owns repository signing and must verify metadata and package paths separately. No APT Worker is assumed.
 
 Deploy one project per configuration. Bind its project identity, endpoint, signing authority, ledger, provider grant, and allowed destination together. Reject another project's declarations, paths, and capabilities. Keep APT signing keys and publication permissions separate from diagnostic intake. Preserve the existing WsprryPi issuer until a separately authorized cutover. Domain moves, APT setup, and producer changes are outside this decision.
 
@@ -2075,7 +2077,7 @@ Live Dropbox validation requires separate authorization.
 ### Tasks
 
 - Review existing WsprryPi experimental implementation.
-- Preserve production issuer behavior.
+- Preserve the existing beta issuer during qualification. Include outstanding and possible concurrent beta writes in shared storage checks. Stop if either cannot be bounded.
 - Evaluate bounded upload-session variants.
 - Implement local authorization and quota simulations.
 - Implement durable offset accounting.
@@ -2101,7 +2103,9 @@ Live Dropbox validation requires separate authorization.
 - No paid capacity is required.
 - Failed tests do not trigger automatic fallback to unrestricted direct upload.
 
-This phase remains an architectural qualification gate.
+Apply [ADR-020](decisions/ADR-020.md) and the [authorization plan](phase-7-authorization.md) per project. Qualify WsprryPi first through cleanup and the 7.9 evidence review. Require its own provider and CPU results, local multi-project isolation tests, and conservative peer headroom. Only a documented WsprryPi pass permits consideration of Phase 8 under Gate G. A pilot or incomplete sample set leaves that milestone open.
+
+Defer QRSSMac external work until its account exists. Repeat the gates independently and demonstrate combined operation before closing Phase 7 overall. Preserve both projects in the production definition of done.
 
 ---
 
@@ -2109,7 +2113,7 @@ This phase remains an architectural qualification gate.
 
 - **Objective:** Connect the existing WsprryPi reporting workflow to Support Inbox.
 
-Requires explicit authorization to modify the WsprryPi repository.
+Require the WsprryPi Phase 7 milestone and explicit Gate G authorization to modify the WsprryPi repository. The beta-only rollout permits a breaking transport change. Follow the [cutover checklist](decisions/ADR-020.md#beta-transition) for signed browser configuration, regenerated SSH packages and pinned commands, tester communication, and recovery. Preserve received submissions. Gate J activation and retirement of the personal issuer require distinct approvals.
 
 ### Tasks
 
@@ -2139,7 +2143,7 @@ Requires explicit authorization to modify the WsprryPi repository.
 
 - **Objective:** Add secure submission support while preserving ordinary diagnostic ZIP export.
 
-Requires explicit authorization to modify QRSSMac.
+Require QRSSMac qualification, combined operating evidence, and explicit Gate H authorization to modify QRSSMac.
 
 ### Tasks
 
@@ -2416,6 +2420,8 @@ Initial proposed records:
 | ADR-017 | Repository software license | Owner decision |
 | ADR-018 | GitHub integration | Deferred |
 | ADR-019 | Project-owned Cloudflare deployments, static storage partitions, and shared Dropbox root | [Selected, implemented locally](decisions/ADR-019.md) |
+| ADR-020 | WsprryPi-first qualification and beta cutover | [Selected, execution pending](decisions/ADR-020.md) |
+| ADR-021 | Cloudflare front end for GitHub-hosted APT releases | [Hosting split selected, routing proposed](decisions/ADR-021.md) |
 
 ---
 

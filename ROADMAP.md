@@ -11,9 +11,9 @@
 | 4 | Cryptographic verification | Complete | Known answers, exact receipts, approved identities, and failure containment |
 | 5 | Archive inspection and project profiles | Complete | Safe offline inspection, partial bundles, quarantine, and persistent legacy labels |
 | 6 | Dropbox discovery and read-only intake | Complete | Read-only mocks, revision consistency, and cursor recovery. Separate approval for live tests |
-| 7 | Cloudflare upload coordination and storage qualification | In progress | Proven storage enforcement and Free thresholds with actual provider evidence |
-| 8 | WsprryPi producer integration | Not started | Gate G, both WsprryPi paths, v1 compatibility, and local export |
-| 9 | QRSSMac producer integration | Not started | Gate H, ordinary ZIP fallback, encrypted submission, consent, and partial evidence |
+| 7 | Cloudflare upload coordination and storage qualification | In progress | [WsprryPi first](docs/decisions/ADR-020.md), then independent QRSSMac and combined evidence. Require storage and Free-plan proof for each project. |
+| 8 | WsprryPi producer integration | Not started | WsprryPi 7.9 pass, Gate G, both WsprryPi paths, v1 compatibility, and local export |
+| 9 | QRSSMac producer integration | Not started | QRSSMac and combined qualification, Gate H, ordinary ZIP fallback, encrypted submission, consent, and partial evidence |
 | 10 | Retention, cleanup, and maintenance | Not started | Cleanup preview, durable accounting, explicit approval, and Gate I for remote deletion tests |
 | 11 | Release qualification | Not started | Security, installation, migration, recovery, and reproducibility. Gates J and K remain separate |
 

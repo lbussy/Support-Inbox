@@ -17,20 +17,21 @@
 | 10 | ▧ | Retention, cleanup, and maintenance |
 | 11 | ▧ | Release qualification |
 
-### Phase 7 progress
+### Phase 7 progress — WsprryPi first
 
 - ✅ 7.1 Local coordinator simulation
 - ✅ 7.2 Read-only account discovery (Gate C)
 - ✅ 7.3 [Offline experimental Worker and verification harness](docs/phase-7-worker.md) (Gate B)
+- ✅ Option A [WsprryPi Gate C review](docs/phase-7-authorization.md#wsprrypi-gate-c-snapshot). Active zone in the project account, beta issuer in the personal account.
 - ⏳ 7.4 Isolated Dropbox configuration (Gate D)
   - ✅ 7.4.1 Inspect existing registrations
   - ⏳ 7.4.2 Retain WsprryPi Shared Support Intake. Enabling `files.content.read` and registering a verified callback remain pending.
-  - ▧ 7.4.3–7.4.5 Approve the isolated test tree, verify separate grants, and assess remaining mixed-account access risks.
-- ▧ 7.5 Isolated Cloudflare deployment (Gate E)
-- ▧ 7.6 Feasibility pilot (Gate F1)
-- ▧ 7.7 Extended qualification (Gate F2)
-- ▧ 7.8 Authorized cleanup and verification (Gate I)
-- ▧ 7.9 Final evidence review
+  - ▧ 7.4.3–7.4.5 Approve only the WsprryPi qualification folder, verify separate grants, and assess remaining mixed-account access risks.
+- ▧ 7.5 Prepare the single-project adapter locally under Gate B. Verify private ingress, beta liabilities, and current headroom before isolated WsprryPi deployment (Gate E).
+- ▧ 7.6 WsprryPi canary and 25 MiB pilot (Gate F1)
+- ▧ 7.7 WsprryPi extended screening (Gate F2). Plan additional samples under separate approval. The 60-grant cap cannot supply 100 successful completions.
+- ▧ 7.8 Authorized test cleanup and verification (Gate I). Preserve the beta issuer.
+- ▧ 7.9 WsprryPi evidence decision. A pass allows consideration of Phase 8 under separate Gate G approval.
 
 ### Option A — local Gate B complete
 
@@ -38,8 +39,14 @@
 - ✅ Run one coordinator codebase with separate local Workers, credentials, and SQLite ledgers. Test concurrent grants, receipt-inclusive ceilings, stale headroom, reallocation, and rollback.
 - ✅ Align the Worker, Mac discovery, and fixtures on `/Support Bundle Intake/<project>/Incoming/`. Isolate `_Qualification/` and preserve existing files.
 - ✅ Validate aggregate reporting and run [offline regressions](docs/option-a.md). Verify the unsigned Debug build in Xcode.
-- ▧ Confirm the 200 MiB and 250 MiB allocations, 50 MiB reserve, provider floor, and traffic limits. Recheck both project accounts under Gate C, including WsprryPi APT usage and signing isolation.
+- ▧ Confirm the 200 MiB and 250 MiB allocations, 50 MiB reserve, provider floor, and traffic limits. Keep the deferred QRSSMac share unavailable.
 - ▧ Resume Gate D only with authorization. Verify actual credential isolation and obtain separate deployment and benchmark approvals under Gates E and F. Resolve any sample shortfall before claiming qualification.
+
+### Deferred and separately authorized work
+
+- ▧ [Beta cutover](docs/decisions/ADR-020.md) after qualification. Update browser configuration and pinned SSH commands, preserve receipt v1 and local export, and obtain activation and retirement approvals separately.
+- ▧ Qualify QRSSMac after its account exists. Repeat Gate C and the independent provider campaign, then verify combined limits before closing Phase 7.
+- ▧ WsprryPi distribution work outside support qualification. Validate [Cloudflare HTTPS redirects to GitHub-hosted APT releases](docs/decisions/ADR-021.md) and keep signing separate.
 
 See [the selected architecture](docs/implementation-plan.md#5-system-architecture) and [reservation rules](docs/implementation-plan.md#66-storage-reservation-accounting). [Provider and Free-plan qualification](docs/upload-qualification.md) remain open. Public intake is disabled.
 

@@ -22,7 +22,9 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-016 · macOS signing and distribution](ADR-016.md) | Open | 11 |
 | [ADR-017 · Repository software license](ADR-017.md) | Owner decision | Before licensing or distribution |
 | [ADR-018 · GitHub integration](ADR-018.md) | Deferred | 8 or separate future scope |
-| [ADR-019 · Project accounts and partitioned intake](ADR-019.md) | Selected, local only | 7 |
+| [ADR-019 · Project accounts and partitioned intake](ADR-019.md) | Selected, implemented locally | 7 |
+| [ADR-020 · WsprryPi-first qualification and beta cutover](ADR-020.md) | Selected, execution pending | 7 and 8 |
+| [ADR-021 · Cloudflare front end for GitHub-hosted APT releases](ADR-021.md) | Hosting split selected, routing proposed | Separate WsprryPi distribution work |
 
 ## Owner decisions and working assumptions
 
