@@ -1,6 +1,6 @@
 # Proposed architecture
 
-Support Inbox is intended to run on the maintainer’s Apple silicon Mac. The [research lab](../Development/Qualification/README.md) demonstrates isolated experiments. The [sample app](development.md) uses a [local SQLite coordinator](data-model.md) with synthetic inputs. The [separate inspector](archive-inspection.md) uses its own local ledger for manual imports. The [upload coordinator](upload-qualification.md) runs only in a separate local simulation. Its ledger and signing keys remain independent of the Mac. Production intake remains future work.
+Support Inbox is intended to run on the maintainer’s Apple silicon Mac. The [research lab](../Development/Qualification/README.md) demonstrates isolated experiments. The [sample app](development.md) uses a [local SQLite coordinator](data-model.md) with synthetic inputs. The [separate inspector](archive-inspection.md) uses its own local ledger for manual imports. The [upload coordinator](upload-qualification.md) runs offline in Node and as a [local Worker with a SQLite Durable Object](phase-7-worker.md). Its ledger and signing keys remain independent of the Mac. Production intake remains future work.
 
 ## From reporter to maintainer
 

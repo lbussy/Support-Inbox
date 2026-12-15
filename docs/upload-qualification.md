@@ -1,6 +1,6 @@
 # Phase 7 upload qualification
 
-**Decision on 15 December 2026 · Keep unattended public uploads disabled.** The local model passed its synthetic checks. Actual provider behavior, invocation CPU, effective account headroom, and cost remain unqualified. The next work belongs to Phase 7. Neither producer should switch transport.
+**Decision on 15 December 2026 · Keep unattended public uploads disabled.** The local model passed its synthetic checks. Actual provider behavior, invocation CPU, effective account headroom, and cost remain unqualified. The [subsequent Gate B rehearsal](phase-7-worker.md) remains offline. Neither producer should switch transport.
 
 ## Reproduction and comparison
 

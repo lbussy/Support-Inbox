@@ -1,4 +1,3 @@
-import { DatabaseSync } from 'node:sqlite';
 import { digest, equal, mac, MiB, positive, profiles, random, requireThat, sha, units, declaration } from './contract.mjs';
 
 const hour = 3600000;
@@ -22,30 +21,23 @@ export class Ledger {
   #policy;
   #clock;
 
-  constructor(file, keys, policy, clock) {
+  constructor(database, keys, policy, clock) {
     requireThat([keys.proof, keys.source].every(digest) && keys.proof !== keys.source);
     this.#keys = keys;
     this.#policy = policy;
     this.#clock = clock;
-    this.#db = new DatabaseSync(file);
-    this.#db.exec('PRAGMA busy_timeout=2000; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;');
-    this.#db.exec('PRAGMA max_page_count=4096; CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, data TEXT NOT NULL);' +
-      'CREATE TABLE IF NOT EXISTS attempts(at INTEGER, source TEXT);');
+    this.#db = database;
+    this.#db.exec('CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, data TEXT NOT NULL)');
+    this.#db.exec('CREATE TABLE IF NOT EXISTS attempts(at INTEGER, source TEXT)');
   }
   close() { this.#db.close(); }
 
   #transaction(fn) {
-    this.#db.exec('BEGIN IMMEDIATE');
-    try {
+    return this.#db.transaction(() => {
       const now = this.#clock();
       requireThat(positive(now) && now < Number.MAX_SAFE_INTEGER - day, 'clock');
-      const result = fn(now);
-      this.#db.exec('COMMIT');
-      return result;
-    } catch (error) {
-      this.#db.exec('ROLLBACK');
-      throw error;
-    }
+      return fn(now);
+    });
   }
 
   #save(job) {

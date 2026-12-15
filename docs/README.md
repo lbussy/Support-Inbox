@@ -14,6 +14,8 @@ Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation
 - [Threat model](threat-model.md) maps each compromise to prevention and recovery.
 - [Storage abuse prevention](storage-abuse-prevention.md) defines the admission and recovery requirements.
 - [Cloudflare Free budget](cloudflare-free-budget.md) identifies the failed CPU gate and capacity assumptions.
+- [Phase 7 authorization plan](phase-7-authorization.md) lists the proposed execution limits, owner decisions, and stop conditions for each remaining gate.
+- [Phase 7.3 Worker](phase-7-worker.md) records the sanitized Gate C snapshot, offline test manifest, and remaining decisions.
 - [Phase 7 evidence](upload-qualification.md) covers the bounded session model, local measurements, and unresolved gates.
 - [Cloudflare service boundary](../Services/Cloudflare/README.md) describes the offline launcher and deployment prohibition.
 

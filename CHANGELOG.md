@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an offline experimental Worker, SQLite Durable Object adapter, synthetic pilot driver, and read-only verification harness.
+
 - Added local upload coordination and capacity trials with SQLite reservations, operation fencing, uncertain-write recovery, and signed synthetic completion records. Public intake stays disabled.
 
 - Added a read-only Dropbox client, PKCE and Keychain adapters, transactional discovery, bounded revision checks, interrupted download recovery, and simulated sync status in Accounts. Live accounts remain disconnected.

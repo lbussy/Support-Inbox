@@ -1,8 +1,7 @@
 import { agePrefix, contentHash, random, requireThat, seal, sha } from './contract.mjs';
-
 import { stopUnsent } from './ledger.mjs';
 
-async function bounded(source, length, signal) {
+export async function bounded(source, length, signal) {
   const reader = source.getReader();
   const cancel = () => { void reader.cancel().catch(() => {}); };
   signal.addEventListener('abort', cancel, { once: true });
@@ -99,7 +98,7 @@ export class Coordinator {
   }
 
   #observe(path) {
-    return [this.#provider.metadata(path), this.#provider.metadata(path + '.receipt.json')];
+    return Promise.all([this.#provider.metadata(path), this.#provider.metadata(path + '.receipt.json')]);
   }
 
   #settle(j, op, result, now, observed) {
@@ -142,6 +141,7 @@ export class Coordinator {
       throw error;
     }
     try {
+      let observed;
       const result = await timed(lease.timeout, signal, async abort => {
         let bytes;
         if (kind === 'unit') {
@@ -163,13 +163,13 @@ export class Coordinator {
             j.path + '.receipt.json' : j.path };
         });
         const response = await this.#provider.write(call, bytes, abort);
+        if (kind === 'receipt') observed = await this.#observe(lease.path);
         if (kind !== 'unit') return response;
         // A successful sequential append is void. The accepted per-call
         // hash and exact offset in the request identify the confirmed unit.
         requireThat(call.session ? response === undefined : typeof response?.session_id === 'string');
         return { session: call.session ?? response.session_id, offset: offset + bytes.length, hash };
       });
-      const observed = kind === 'receipt' ? this.#observe(lease.path) : null;
       this.#ledger.edit(id, (j, now) => {
         requireThat(j.state === 'active' && j.op?.owner === lease.owner &&
           now < j.op.deadline && this.#ledger.allowed(j, now), 'fenced');
@@ -202,13 +202,13 @@ export class Coordinator {
     });
     if (stage === 'finish') await this.#write(id, project, token, 'finish', null, Buffer.alloc(0), signal);
     if (stage !== 'done') await this.#write(id, project, token, 'receipt', null, receipt, signal);
-    if (stage === 'done') this.record(id);
+    if (stage === 'done') await this.record(id);
     return { id, status: 'stored' };
   }
 
   // Private operator simulation. A trusted audit is stronger than an offset
   // hint or a missing path. Production availability of this proof is open.
-  reconcile(id) {
+  async reconcile(id) {
     const op = this.#ledger.edit(id, (j, now) => {
       requireThat(j.state === 'uncertain' && j.op?.sent && this.#ledger.allowed(j, now), 'blocked');
       requireThat(j.op.checks < 3 && now >= (j.retryAt ?? 0), 'backoff');
@@ -217,8 +217,8 @@ export class Coordinator {
     });
     let proof, observed;
     try {
-      proof = this.#provider.audit(op.owner);
-      if (op.kind === 'receipt') observed = this.#observe(op.path);
+      proof = await this.#provider.audit(op.owner);
+      if (op.kind === 'receipt') observed = await this.#observe(op.path);
     } catch { proof = null; }
     return this.#ledger.edit(id, (j, now) => {
       requireThat(j.state === 'uncertain' && j.op?.owner === op.owner, 'fenced');
@@ -247,7 +247,7 @@ export class Coordinator {
   }
 
   // Maintainer-only read. Recheck both current objects even on replay.
-  record(id) {
+  async record(id) {
     const signed = this.#ledger.edit(id, j => {
       requireThat(j.state === 'committed', 'pending');
       return j.record;
@@ -255,7 +255,7 @@ export class Coordinator {
     const data = JSON.parse(signed.payload);
     for (const role of ['ciphertext', 'receipt']) {
       const expected = data[role];
-      const current = this.#provider.metadata(expected.path);
+      const current = await this.#provider.metadata(expected.path);
       requireThat(Object.keys(expected).every(k => expected[k] === current?.[k]), 'changed');
     }
     return signed;

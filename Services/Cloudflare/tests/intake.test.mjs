@@ -134,21 +134,21 @@ test('lost append and commits survive restart and settle only with matching oper
   ledger.close();
   const next = open(), resumed = service(next);
   await assert.rejects(transfer(resumed, f, g, unit), /busy/);
-  assert.equal(resumed.reconcile(g.id), 'active');
+  assert.equal(await resumed.reconcile(g.id), 'active');
   sink.fault = 'lost';
   await assert.rejects(complete(resumed, f, g));
-  assert.equal(resumed.reconcile(g.id), 'active');
+  assert.equal(await resumed.reconcile(g.id), 'active');
   assert.equal(sink.objects.size, 1);
   sink.fault = 'lost';
   await assert.rejects(complete(resumed, f, g));
-  assert.equal(resumed.reconcile(g.id), 'committed');
+  assert.equal(await resumed.reconcile(g.id), 'committed');
   const done = await complete(resumed, f, g);
   assert.deepEqual(done, { id: g.id, status: 'stored' });
   assert.equal(sink.calls, 4);
   assert.equal(sink.objects.size, 2);
   assert.equal(next.accounting().committed, charge(f));
   await assert.rejects(complete(resumed, { ...f, receipt: f.receipt.subarray(0, -1) }, g), /changed/);
-  const envelope = resumed.record(g.id);
+  const envelope = await resumed.record(g.id);
   const [ciphertext, receipt] = [...sink.objects.values()].map(v => v.result);
   const d = declaration(f.project, f.receipt, f.providerHash, 'wsprrypi-bundle-2026-01');
   const expected = { id: g.id, project: f.project, declarationHash: sha(JSON.stringify(d)), sequence: 1,
@@ -163,7 +163,7 @@ test('lost append and commits survive restart and settle only with matching oper
     assert.throws(() => authenticate(publicKey, envelope, { ...expected, ...change }), /binding/);
   ciphertext.rev = 'b';
   receipt.rev = 'c';
-  assert.throws(() => resumed.record(g.id), /changed/);
+  await assert.rejects(resumed.record(g.id), /changed/);
   await assert.rejects(complete(resumed, f, g), /changed/);
   next.close();
 });
@@ -173,7 +173,7 @@ test('throttling preserves immutable unit and enforces provider retry delay', as
   const f = fixture(), g = admit(f);
   sink.fault = 'throttle';
   await assert.rejects(transfer(api, f, g));
-  assert.equal(api.reconcile(g.id), 'active');
+  assert.equal(await api.reconcile(g.id), 'active');
   await assert.rejects(transfer(api, f, g), /backoff/);
   clock.now += 1000;
   const altered = Buffer.from(f.data);
@@ -189,7 +189,7 @@ test('an offset hint cannot settle an uncertain append or release liability', as
   sink.fault = 'lost';
   await assert.rejects(transfer(api, f, g));
   sink.audit = () => ({ status: 'applied', offset: f.data.length });
-  for (let i = 0; i < 3; i++) api.reconcile(g.id);
+  for (let i = 0; i < 3; i++) await api.reconcile(g.id);
   assert.equal(ledger.accounting().abandoned, charge(f));
   assert.throws(() => ledger.release(g.id, { zeroLiability: () => false }), /liability/);
   assert.equal(withheld(ledger), charge(f));

@@ -4,6 +4,21 @@ import { fixture, lab, stream, transfer, complete } from './model.mjs';
 import { spawnSync } from 'node:child_process';
 import { MiB, random, sha } from '../src/contract.mjs';
 
+test('stalled receipt metadata cannot outlive the operation deadline or certify storage', async () => {
+  const { api, ledger, admit, sink } = lab(100);
+  const f = fixture(), g = admit(f);
+  await transfer(api, f, g);
+  const metadata = sink.metadata.bind(sink);
+  sink.metadata = () => new Promise(() => {});
+  await assert.rejects(complete(api, f, g), /transfer stopped/);
+  assert.equal(sink.objects.size, 2);
+  assert.equal(ledger.accounting().uncertain, f.data.length + f.receipt.length);
+  await assert.rejects(api.record(g.id), /pending/);
+  sink.metadata = metadata;
+  assert.equal(await api.reconcile(g.id), 'committed');
+  assert.equal(sink.calls, 3);
+});
+
 test('expired last unsent attempt stops consuming an active slot without releasing bytes', async () => {
   const { api, ledger, admit, clock, sink } = lab();
   const f = fixture(), g = admit(f);
@@ -25,7 +40,7 @@ test('exhausted receipt attempts quarantine an already named ciphertext', async 
   await transfer(api, f, g);
   sink.fault = 'lost';
   await assert.rejects(complete(api, f, g));
-  assert.equal(api.reconcile(g.id), 'active');
+  assert.equal(await api.reconcile(g.id), 'active');
   for (let i = 0; i < 4; i++)
     await assert.rejects(api.complete(g.id, f.project, g.grants.complete, f.receipt, AbortSignal.abort()));
   assert.equal(sink.objects.size, 1);
@@ -33,7 +48,7 @@ test('exhausted receipt attempts quarantine an already named ciphertext', async 
   assert.throws(() => ledger.release(g.id, { zeroLiability: () => true }), /liability/);
 });
 
-test('process exit after durable dispatch preserves uncertainty without a session ID', () => {
+test('process exit after durable dispatch preserves uncertainty without a session ID', async () => {
   const file = random(16) + '.sqlite';
   const child = spawnSync(process.execPath, ['tests/interruption.mjs', file], { encoding: 'utf8', timeout: 10000 });
   assert.equal(child.status, 86);
@@ -41,7 +56,7 @@ test('process exit after durable dispatch preserves uncertainty without a sessio
   const { ledger, api, clock, sink } = lab(12000, file);
   clock.now += 12001;
   assert.equal(ledger.accounting().uncertain, charge);
-  for (let i = 0; i < 3; i++) api.reconcile(id);
+  for (let i = 0; i < 3; i++) await api.reconcile(id);
   assert.equal(ledger.accounting().abandoned, charge);
   assert.equal(sink.calls, 0);
 });
@@ -112,7 +127,7 @@ test('no overwrite on conflicting finish, no retry on absence alone', async () =
   await assert.rejects(complete(api, f, g));
   assert.strictEqual(sink.objects.get(path), original);
   sink.objects.clear(); // External change in the synthetic double.
-  for (let i = 0; i < 3; i++) api.reconcile(g.id);
+  for (let i = 0; i < 3; i++) await api.reconcile(g.id);
   await assert.rejects(complete(api, f, g));
   assert.equal(sink.calls, 2);
   assert.equal(ledger.accounting().quarantine, f.data.length + f.receipt.length);
@@ -126,8 +141,8 @@ test('lost finish followed by replacement cannot certify a different revision', 
   await assert.rejects(complete(api, f, g));
   const [file] = sink.objects.values();
   file.result.rev = 'changed';
-  assert.equal(api.reconcile(g.id), 'uncertain');
-  assert.throws(() => api.record(g.id));
+  assert.equal(await api.reconcile(g.id), 'uncertain');
+  await assert.rejects(api.record(g.id));
   assert.equal(sink.calls, 2);
 });
 
@@ -139,16 +154,16 @@ test('whole-object hash mismatch after naming retains liability, ordinary SHA-25
   await transfer(api, f, g);
   await assert.rejects(complete(api, f, g));
   assert.equal(sink.objects.size, 1);
-  assert.equal(api.reconcile(g.id), 'quarantine');
+  assert.equal(await api.reconcile(g.id), 'quarantine');
   assert.equal(ledger.accounting().quarantine, f.data.length + f.receipt.length);
-  assert.throws(() => api.record(g.id));
+  await assert.rejects(api.record(g.id));
   const second = fixture('qrssmac');
   second.receipt = Buffer.from(second.receipt.toString().replace(sha(second.data), sha('fabricated')));
   const b = admit(second, 'another');
   await transfer(api, second, b);
   const result = await complete(api, second, b);
   assert.equal(result.status, 'stored');
-  const record = JSON.parse(api.record(b.id).payload);
+  const record = JSON.parse((await api.record(b.id)).payload);
   assert.notEqual(record.declaration.ciphertextSHA256, sha(second.data));
   assert.equal(record.accepted, undefined);
 });
@@ -163,11 +178,11 @@ test('server crash boundary after dispatch, expired owner and stale response', a
   await new Promise(resolve => setImmediate(resolve));
   clock.now += 12001;
   assert.equal(other.accounting().uncertain, f.data.length + f.receipt.length);
-  assert.equal(recovery.reconcile(g.id), 'uncertain');
+  assert.equal(await recovery.reconcile(g.id), 'uncertain');
   await assert.rejects(transfer(recovery, f, g), /busy/);
   resume();
   await assert.rejects(first);
-  assert.equal(recovery.reconcile(g.id), 'active');
+  assert.equal(await recovery.reconcile(g.id), 'active');
   assert.equal(sink.calls, 1);
   other.close();
 });

@@ -29,7 +29,7 @@ for (const size of units) {
       const start = process.cpuUsage();
       await complete(api, f, grant);
       const finish = measure(start);
-      const record = JSON.parse(api.record(grant.id).payload);
+      const record = JSON.parse((await api.record(grant.id)).payload);
       const liability = ledger.accounting().committed;
       assert.equal(liability, length + f.receipt.length);
       assert.equal(sink.objects.size, 2);

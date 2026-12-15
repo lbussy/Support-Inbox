@@ -25,7 +25,7 @@ The [persistence tests](../Packages/IntakePersistence/Tests/IntakePersistenceTes
 
 ## Bounded upload simulation
 
-Run both [coordinator commands](../Services/Cloudflare/README.md) in the private, network-denied launchers. Compare the [recorded results](upload-qualification.md) against the new run by project, unit size, exact byte counts, committed charges, and integrity. Timing varies. The screen must complete 24 cases with 2,258 units. Never compare host process CPU directly to an invocation budget. Test lease loss and expiry, unknown provider outcomes, throttling, cancellation, wrong receipt bytes, quota exhaustion, and replaced revisions. Recheck the historical source manifest and both producer pins. Account inspection, deployment, and external benchmarking are separate gates.
+Run all three [coordinator commands](../Services/Cloudflare/README.md) in the private, network-denied launchers. Compare the [recorded results](upload-qualification.md) against the new run by project, unit size, exact byte counts, committed charges, and integrity. Timing varies. The [Worker rehearsal](phase-7-worker.md) must complete both controls and the three synthetic pilot sizes with read-only verification. The Node screen must complete 24 cases with 2,258 units. Never compare host process CPU directly to an invocation budget. Test lease loss and expiry, unknown provider outcomes, throttling, cancellation, wrong receipt bytes, quota exhaustion, and replaced revisions. Recheck the historical source manifest and both producer pins. Account inspection, deployment, and external benchmarking are separate gates.
 
 ## Dropbox simulation
 

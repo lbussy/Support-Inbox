@@ -1,6 +1,6 @@
-# Cloudflare coordinator simulation
+# Cloudflare coordinator and offline Worker
 
-**Offline only.** This is an independent Node and SQLite model of the proposed upload protocol. It has no Worker entry point, routing, service bindings, outbound client, deploy configuration, or production credentials. It cannot issue a Dropbox link. Public submission stays disabled. The [Phase 7 report](../../docs/upload-qualification.md) records the evidence and remaining gates.
+**Offline only.** The Node model and the [experimental Worker](src/worker.mjs) share a coordinator and SQLite ledger. The Worker runs under local workerd with private service bindings and a synthetic provider. There is no network listener, public route, live provider connection, or deployment configuration. It cannot issue a Dropbox link. Public submission stays disabled. The [Phase 7 report](../../docs/upload-qualification.md) records the evidence and remaining gates.
 
 ## Run from the repository root
 
@@ -8,10 +8,11 @@ Use macOS with Bash, sandbox-exec, Python 3, and Node 26.15.0 with built-in SQLi
 
 ```bash
 bash Services/Cloudflare/run.sh
+bash Services/Cloudflare/test-worker.sh "$WORKERD"
 SUPPORT_TEST_COORDINATOR=1 bash Tests/Contracts/run.sh ../WsprryPi ../QRSSMac
 ```
 
-The [local launcher](run.sh) copies only the model and synthetic tests into a new mode-restricted directory under /private/tmp. It clears the inherited application environment, denies network access including loopback, probes the denial, and removes its own temporary tree on exit. A failed probe or missing tool stops the run. Keep any retained output private and outside synchronized folders. The second command uses pinned producer references without modifying their checkouts. Neither command runs the historical benchmark.
+The [local launcher](run.sh) copies only the model and synthetic tests into a new mode-restricted directory under /private/tmp. It clears the inherited application environment, denies network access including loopback, probes the denial, and removes its own temporary tree on exit. A failed probe or missing tool stops the run. Keep any retained output private and outside synchronized folders. The [Worker launcher](test-worker.sh) requires WORKERD to point to the already installed workerd-darwin-arm64 1.20261203.1 executable. It checks the pinned SHA-256, tests network denial, generates disposable bindings, runs two independent SQLite-backed trials, and removes the temporary tree. Do not run the generator directly. The [Gate B report](../../docs/phase-7-worker.md) describes the manifest, build digest, and limitations. The third command uses pinned producer references without modifying their checkouts. Neither command runs the historical benchmark.
 
 ## Test boundaries
 

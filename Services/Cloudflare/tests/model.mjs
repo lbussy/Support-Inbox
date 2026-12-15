@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { agePrefix, sha, contentHash, mac, random, profiles, MiB, requireThat, declaration } from '../src/contract.mjs';
 import { Ledger } from '../src/ledger.mjs';
@@ -103,7 +104,22 @@ export function lab(timeout = 12000, file = random(16) + '.sqlite') {
     free: 600 * MiB, measured: clock.now, issues: new Map([['https://github.com/WsprryPi/WsprryPi/issues/123', rule]]),
     projects: new Map([...profiles.keys()].map(p => [p, p + '-bundle-2026-01'])) };
   const sink = new Sink();
-  const open = () => new Ledger(file, keys, policy, () => clock.now);
+  const open = () => {
+    const db = new DatabaseSync(file);
+    db.exec('PRAGMA busy_timeout=2000; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY; PRAGMA max_page_count=4096;');
+    db.transaction = fn => {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const result = fn();
+        db.exec('COMMIT');
+        return result;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    };
+    return new Ledger(db, keys, policy, () => clock.now);
+  };
   const service = ledger => new Coordinator(ledger, sink, privateKey, timeout);
   const ledger = open();
   const api = service(ledger);

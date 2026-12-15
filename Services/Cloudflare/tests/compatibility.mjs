@@ -20,7 +20,7 @@ for (const [folder, project, format] of [['pi', 'wsprrypi', 'browser'],
   const g = admit(f, 'offline', 128 * 1024);
   for (let offset = 0; offset < data.length; offset += g.unit) await transfer(api, f, g, offset);
   await complete(api, f, g);
-  const record = JSON.parse(api.record(g.id).payload);
+  const record = JSON.parse((await api.record(g.id)).payload);
   assert.equal(record.declaration.ciphertextSHA256, expected[2]);
   assert.equal(record.declaration.receiptSHA256, sha(receipt));
   assert.ok(sink.objects.get(record.ciphertext.path).bytes.equals(data));
