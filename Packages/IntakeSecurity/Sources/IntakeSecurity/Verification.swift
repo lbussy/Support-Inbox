@@ -82,7 +82,9 @@ public struct ArchiveCheck: Sendable {
     public let transport: TransportCheck
     public let size: Int
     public let sha256: String
-    fileprivate init(_ check: TransportCheck, _ receipt: Receipt) {
+    public let inspection: InspectionReport?
+    fileprivate init(_ check: TransportCheck, _ receipt: Receipt, _ report: InspectionReport?) {
+        inspection = report
         transport = check
         size = receipt.archiveSize
         sha256 = receipt.archiveHash
@@ -153,9 +155,9 @@ public actor Verifier {
         return TransportCheck(commitment: binding, evidence: evidence, owner: owner)
     }
 
-    /// Fresh explicit consent for this exact transport result. No plaintext leaves this phase.
+    /// Fresh consent for this transport result. Only inspected previews may leave the reader.
     public func decrypt(_ check: TransportCheck, using age: Age, identities: any Identities,
-                        approve: @Sendable (Commitment) async -> Bool) async throws -> ArchiveCheck {
+                        inspect: Bool = false, approve: @Sendable (Commitment) async -> Bool) async throws -> ArchiveCheck {
         guard check.owner == owner, !busy else { throw VerificationError.denied }
         busy = true
         defer { busy = false }
@@ -163,22 +165,40 @@ public actor Verifier {
         try await recheck(evidence, binding)
         guard await approve(binding) else { throw VerificationError.denied }
         try await recheck(evidence, binding)
-        return try await coordinator.withCiphertextSnapshot(for: evidence.item) { handle in
-            try await self.authenticate(check, snapshot: SnapshotFile(handle), age: age, identities: identities)
+        do {
+            return try await coordinator.withCiphertextSnapshot(for: evidence.item) { handle in
+                try await self.authenticate(check, snapshot: SnapshotFile(handle), age: age,
+                                            identities: identities, inspect: inspect)
+            }
+        } catch let failure as VerificationError where inspect && [
+            .authentication, .archiveMismatch, .limit, .ciphertextHash
+        ].contains(failure) {
+            try await coordinator.quarantine(evidence.item)
+            throw failure
         }
     }
 
     private func authenticate(_ check: TransportCheck, snapshot: SnapshotFile, age: Age,
-                              identities: any Identities) async throws -> ArchiveCheck {
+                              identities: any Identities, inspect: Bool) async throws -> ArchiveCheck {
         let binding = check.commitment, evidence = check.evidence
         let receipt = try await validate(evidence, binding) { try snapshot.append($0) }
         try snapshot.finish()
         try await recheck(evidence, binding)
-        try await age.authenticate(snapshot.handle, receipt: receipt, project: binding.project, identities: identities) {
+        let archive = try await age.authenticate(snapshot.handle, receipt: receipt, project: binding.project,
+                                                 identities: identities, collect: inspect) {
             try await self.recheck(evidence, binding)
         }
         try await recheck(evidence, binding)
-        return ArchiveCheck(check, receipt)
+        guard inspect else { return ArchiveCheck(check, receipt, nil) }
+        do {
+            let report = try await Inspector.shared.inspect(archive, project: binding.project, receipt: receipt,
+                                                            origin: .declared, duplicate: false)
+            try await recheck(evidence, binding)
+            return ArchiveCheck(check, receipt, report)
+        } catch let failure as InspectionFailure {
+            try await coordinator.quarantine(evidence.item)
+            throw failure
+        }
     }
 }
 

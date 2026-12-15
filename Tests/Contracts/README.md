@@ -21,6 +21,10 @@ The in-memory coordinator models an immutable first admission, replay conflicts,
 
 The [fixture generator](../Fixtures/generate.py) streams both repetitive and seeded pseudorandom bytes at all 18 Section 20.2 sizes including the provisional 50 MiB ceiling. These streams are size inputs, not claims of valid encryption at every length. Tiny hostile TAR and ZIP samples are examined without extraction. The [archive corpus requirements](../../docs/archive-inspection.md) specify additional future cases.
 
+## Archive inspection probe
+
+The [archive generator](archives.py) runs only under this launcher. It uses the native ZIPs and the disposable age pair, adds macOS metadata and optional evidence, and builds hostile variants in the private test tree. The [Swift inspection probe](ArchiveProbe.swift) checks all modes, partial crash collection, expiry, duplicate detection across reopening, blocked reimports, and empty staging and verified locations. The [encrypted probe](CryptoProbe.swift) checks manual and independently declared origins, both WsprryPi naming conventions, the historical 27 MiB case, and the draft QRSSMac format. Use system zlib, xattr, and ditto on a local filesystem supporting extended attributes. The launcher does not request a Keychain identity.
+
 ## Swift verification probe
 
 The launcher runs the [corpus generator](crypto.py) after the baseline. It labels inputs with the pinned Python inspector and proposed QRSSMac oracle. It also produces two fresh encrypted pairs and independent hashlib answers. A classic WsprryPi key and a hybrid QRSSMac key stay under the disposable private test root. The [Swift probe](CryptoProbe.swift) compiles with the actual security and persistence sources. It compares receipt classifications, verifies both projects, and isolates each failure case in a new store. Corrupt-tag and truncation tests deliberately replace all transport commitments so they must reach decryption. Changed revisions retain their outstanding replacement download reservation. Both verified directories and staging must remain empty.

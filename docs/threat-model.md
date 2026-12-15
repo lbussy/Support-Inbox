@@ -1,11 +1,11 @@
 # Threat model
 
-Assume an anonymous reporter controls the client, headers, hashes, archive, timing, and retry behavior. Consent belongs to the producer. Hash agreement establishes consistency only. The following controls are requirements for future implementation. The offline lab covers a subset under mocks.
+Assume an anonymous reporter controls the client, headers, hashes, archive, timing, and retry behavior. Consent belongs to the producer. Hash agreement establishes consistency only. The following controls span the implemented local workflow and future provider integration. The offline lab covers a subset under mocks.
 
 | Compromised boundary | Potential impact | Prevention and recovery |
 |---|---|---|
 | Reporter device | Unauthorized disclosure, fabricated context, or flooding | Require review and explicit consent, preserve local fallback, limit authorizations, and suspend abusive grants. Treat case IDs as public. |
-| Archive | Traversal, overwrite, parser failure, or exhaustion | Reject absolute paths, traversal, links, devices, aliases, duplicates, nested surprises, and malformed metadata. Enforce limits on actual output using isolated descriptor-relative staging. Stop, quarantine, and reconcile partial output. Never launch members or automatic previews. |
+| Archive | Traversal, overwrite, parser failure, or exhaustion | Reject absolute paths, traversal, links, devices, aliases, duplicates, nested surprises, and malformed metadata. Enforce limits on actual output using memory-only member processing and descriptor-relative storage for originals. Stop, quarantine, and reconcile partial output. Never launch members or automatic previews. |
 | Receipt | Altered fields, duplicate keys, project confusion, or replacement of both files | Bound input before parsing. Authenticate the independent declaration, hash raw bytes, and check schema, key, artifact, and project. Quarantine mismatches and invalidate stale decisions. |
 | Coordinator | Unauthorized grants, storage exhaustion, or false declarations | Scope capabilities, serialize reservations, restrict destinations, and separate signing from decryption. Suspend intake, rotate exposed authority, and review affected records against independent evidence. A compromised declaration authority defeats that trust claim. |
 | Dropbox | Missing, revised, or substituted objects and ambiguous writes | Encrypt before upload. Bind file IDs, revisions, and both hash algorithms. Pause affected work, reconcile exact destinations, retain liability, and preserve local evidence. |
@@ -26,7 +26,7 @@ Exercise replay, concurrent leases, dropped responses, compromised pair replacem
 | Substitute both files while retaining a plausible case | Compare exact receipt and ciphertext commitments to an independently authenticated declaration. Stop on any changed role, ID, or revision. | [In-memory comparison](../Tests/Contracts/README.md) exercises mismatches. Authentication, key revocation, and replay sequences remain open. |
 | Submit valid hashes with a different project or recipient | Bind the project before parsing. Refuse cross-project key lookup or fallback. | Synthetic binding checks cover declarations. Production key isolation remains pending. |
 | Misrepresent a partial collection as a complete success | Reconcile mode with attempted and succeeded flags. Preserve valid partial evidence with a warning. | Native mode fixtures and contradictory test records cover the contract. |
-| Deliver plaintext from a failing decryptor or forge member sizes | Never release unauthenticated output. Bound actual processing and enforce destination safety. | [Cryptographic](cryptographic-validation.md) and [archive](archive-inspection.md) requirements await implementation. |
+| Deliver plaintext from a failing decryptor or forge member sizes | Never release unauthenticated output. Bound actual processing and enforce destination safety. | [Cryptographic](cryptographic-validation.md) and [archive](archive-inspection.md) checks run locally against synthetic inputs. Process sandboxing remains open. |
 | Interrupt a transfer, delete, or revision-bound download | Preserve liabilities and stale evidence until the exact operation is reconciled. | Mock accounting and revision checks cover the decision. Durable crash recovery and provider behavior remain pending. |
 
 For every failure, distinguish the affected [verification result and disposition](submission-lifecycle.md). Treat synthetic test success as evidence only of the exercised boundary.

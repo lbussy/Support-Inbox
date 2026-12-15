@@ -10,6 +10,22 @@ private func fixture(_ body: (URL) async throws -> Void) async throws {
     try await body(root)
 }
 
+@Test func rejectsCloudAndRedirectedStorageBeforeCreation() async throws {
+    try await fixture { parent in
+        let fm = FileManager.default
+        for name in ["Dropbox", "OneDrive - Personal", "CloudStorage", "Mobile Documents", "iCloud Drive"] {
+            let root = parent.appendingPathComponent(name)
+            await expectFailure(.unsafePath) { _ = try Coordinator(root: root) }
+            #expect(!fm.fileExists(atPath: root.path))
+        }
+        let link = parent.appendingPathComponent("Redirect")
+        try fm.createSymbolicLink(at: link, withDestinationURL: parent)
+        let child = link.appendingPathComponent("Private")
+        await expectFailure(.unsafePath) { _ = try Coordinator(root: child) }
+        #expect(!fm.fileExists(atPath: child.path))
+    }
+}
+
 private func sample(_ bytes: Int64 = 4, project: Project = .wsprrypi, id: UUID = UUID(),
                     revision: Int64 = 1) -> Declaration {
     Declaration(project: project, identity: id, revision: revision, artifact: UUID(), bytes: bytes)

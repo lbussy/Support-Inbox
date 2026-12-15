@@ -3,6 +3,8 @@ import Foundation
 public enum Project: String, Sendable, CaseIterable {
     case wsprrypi, qrssmac
     public var encryptedLimit: Int64 { (self == .wsprrypi ? 25 : 50) * 1024 * 1024 }
+    /// Historical local pairs can predate the online admission policy.
+    public var manualLimit: Int64 { self == .wsprrypi ? 128 * 1024 * 1024 : encryptedLimit }
     public var archive: String { self == .wsprrypi ? "tar.gz" : "zip" }
 }
 
@@ -112,7 +114,7 @@ public actor Coordinator {
     public func withCiphertextSnapshot<T: Sendable>(
         for item: Declaration, perform: @Sendable (FileHandle) async throws -> T
     ) async throws -> T {
-        guard scratchBytes == 0, (1...item.project.encryptedLimit).contains(item.bytes) else { throw StoreError.limit }
+        guard scratchBytes == 0, (1...item.project.manualLimit).contains(item.bytes) else { throw StoreError.limit }
         try openDownloaded(item).close()
         try checkCapacity(additional: item.bytes)
         let handle = try vault.scratch()
@@ -161,6 +163,11 @@ public actor Coordinator {
         try db.transaction { try insert(item) }
     }
 
+    /// Only for explicit offline imports. Discovery and authorization retain their smaller ceilings.
+    public func admitManual(_ item: Declaration) throws -> Int64 {
+        try db.transaction { try insert(item, manual: true) }
+    }
+
     /// Synthetic page sequence. This does not interpret or store an OAuth credential.
     public func ingest(_ items: [Declaration], project: Project, after sequence: Int64) throws -> [Int64] {
         guard items.count <= 256, sequence >= 0, sequence < Int64.max,
@@ -183,8 +190,9 @@ public actor Coordinator {
         return sequence
     }
 
-    private func insert(_ item: Declaration) throws -> Int64 {
-        guard item.revision > 0, (1...item.project.encryptedLimit).contains(item.bytes),
+    private func insert(_ item: Declaration, manual: Bool = false) throws -> Int64 {
+        let maximum = manual ? item.project.manualLimit : item.project.encryptedLimit
+        guard item.revision > 0, (1...maximum).contains(item.bytes),
               try db.scalar("SELECT enabled FROM projects WHERE id=?", [item.project.rawValue]) == "1"
         else { throw StoreError.limit }
         let key = item.key
@@ -276,6 +284,18 @@ public actor Coordinator {
             _ = try expected(lease)
             try Self.interrupted(db, id: String(lease.submission), name: lease.token.uuidString,
                                  files: vault.inventory(), time: now())
+        }
+    }
+
+    /// Block only this exact downloaded revision. Keep its original bytes for explicit review.
+    public func quarantine(_ item: Declaration) throws {
+        try db.transaction {
+            let rows = try db.run("""
+                SELECT id FROM submissions WHERE project=? AND identity=? AND revision=? AND artifact=?
+                AND bytes=? AND disposition='open' AND transport='downloaded'
+                """, item.key + [item.artifact.uuidString, String(item.bytes)])
+            guard rows.count == 1 else { throw StoreError.invalidTransition }
+            try Self.block(db, id: rows[0][0], reason: "quarantine")
         }
     }
 

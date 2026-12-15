@@ -4,7 +4,7 @@ Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation
 
 ## Design and risk
 
-- [Local macOS development](development.md) covers the build, UI checks, and a worked example of adding a sample project.
+- [Local macOS development](development.md) covers the build, manual imports, UI checks, and a worked example of adding a sample project.
 - [Architecture](architecture.md) describes the proposed data flow, trust checks, and operator decisions.
 - [Local data model and recovery](data-model.md) covers the SQLite schema, job ownership, budgets, interruption decisions, and backup limits.
 - [Submission lifecycle](submission-lifecycle.md) separates possession, verification, and maintainer decisions.

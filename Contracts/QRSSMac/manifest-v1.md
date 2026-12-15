@@ -27,6 +27,6 @@ Status values are included, empty, partial, unavailable, skipped, failed, and ti
 | app_only | false | false | Runtime omitted, explain skipped evidence |
 | partial | true | false | Retain available evidence with a collection warning |
 
-Unknown versions and modes are unsupported. Quarantine malformed manifests, duplicate keys, contradictory outcomes, or missing critical files. Validate optional metadata and exact native entry allowlists with broader synthetic exports before Phase 5. The existing encoder is not a hostile-input validator.
+Unknown versions and modes are unsupported. Quarantine malformed manifests, duplicate keys, contradictory outcomes, or missing critical files. The [inspection profile](../../docs/archive-inspection.md) checks native paths, optional crash and screenshot records, and bounded AppleDouble metadata. The existing encoder is not a hostile-input validator.
 
 Manual imports retain **Legacy submission — sender integrity unverified.** Local fingerprints enable duplicate checks only. Never watch public folders for ordinary ZIPs. The [external receipt proposal](receipt-v1.md) leaves this manifest unchanged.

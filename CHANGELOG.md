@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a separate manual inspection window, bounded in-memory TAR.GZ and ZIP readers, project manifest checks, duplicate detection, local quarantine, and protection against cloud storage for working files.
+
 - Added local cryptographic verification for WsprryPi v1 and the proposed QRSSMac receipt. Offline tests cover raw receipt binding, both file hashes, explicit age decryption, and failure containment.
 
 - Added a private SQLite ledger for synthetic jobs, bounded retry and activity history, local storage accounting, and process interruption checks.

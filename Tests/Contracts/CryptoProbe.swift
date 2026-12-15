@@ -58,6 +58,19 @@ struct Probe {
             _ = try Receipt(load(name), project: name.hasPrefix("pi-") ? .wsprrypi : .qrssmac)
             count += 1
         }
+        try await ArchiveProbe.run(root: root)
+        let historical = try Receipt(load("historical/receipt"), project: .wsprrypi)
+        let binary = root.appendingPathComponent(historical.filename)
+        let receipt = root.appendingPathComponent(historical.filename + ".receipt.json")
+        try FileManager.default.copyItem(at: root.appendingPathComponent("historical/bundle"), to: binary)
+        try load("historical/receipt").write(to: receipt, options: .withoutOverwriting)
+        let reviewer = ManualInspection(root: root.appendingPathComponent("historical-store"))
+        let identity = Source(project: .wsprrypi, id: historical.key, value: try load("pi/key"), revoke: {})
+        let tool = try Age(executable: URL(fileURLWithPath: string("tool")), sha256: string("pin"))
+        let imported = try await reviewer.encrypted(binary, receipt: receipt, wsprrypi: true,
+                                                     approvedKeys: [historical.key], age: tool, identities: identity) { _, _ in true }
+        try require(imported.origin == .localPair && imported.entries.count == 2)
+        print("Historical 27 MiB WsprryPi import passed")
         print("Swift differential receipt checks passed (\(count))")
         for project in Project.allCases {
             for variant in Variant.allCases {
@@ -72,7 +85,7 @@ struct Probe {
     }
 
     enum Variant: CaseIterable {
-        case caseAlias, filenameAlias
+        case caseAlias, filenameAlias, hostile
         case revokedDuringApproval, revokedDuringLookup, noSpace, crossProject, keyMismatch, invalidHeader, rotated, cancelled
         case valid, unknownKey, noTrust, wrongNamespace, staleRevision, wrongRole, denied, wrongIdentity
         case altered, replacedPair, receiptWhitespace, badProvider, badReceiptProvider, missing, wrongPin
@@ -81,8 +94,8 @@ struct Probe {
 
     static func exercise(_ project: Project, _ variant: Variant) async throws {
         let folder = project == .wsprrypi ? "pi/" : "qr/"
-        var cipher = try load(folder + "bundle")
-        var raw = try load(folder + "receipt")
+        var cipher = try load(folder + (variant == .hostile ? "hostile" : "bundle"))
+        var raw = try load(folder + (variant == .hostile ? "hostile-receipt" : "receipt"))
         let expected = try string(folder + "expected").components(separatedBy: "\n")
         if variant == .caseAlias || variant == .filenameAlias {
             // Use a deterministic case containing K even for the randomized WsprryPi fixture.
@@ -173,6 +186,22 @@ struct Probe {
         let age = try Age(executable: URL(fileURLWithPath: string("tool")),
                           sha256: variant == .wrongPin ? expected[0] : string("pin"),
                           timeout: variant == .timeout ? .nanoseconds(1) : .seconds(30))
+        if variant == .valid {
+            let manual = ManualInspection(root: root.appendingPathComponent(UUID().uuidString))
+            let url = root.appendingPathComponent(original.filename)
+            try cipher.write(to: url, options: .withoutOverwriting)
+            var names = [original.filename + ".receipt.json"]
+            if project == .wsprrypi { names.append(String(original.filename.dropLast(11)) + ".receipt.json") }
+            for (i, name) in names.enumerated() {
+                let path = root.appendingPathComponent(name)
+                try raw.write(to: path, options: .withoutOverwriting)
+                let result = try await manual.encrypted(url, receipt: path, wsprrypi: project == .wsprrypi,
+                                                        approvedKeys: [selected], age: age, identities: source) {
+                    $0 == original.caseID && $1 == selected
+                }
+                try require(result.origin == .localPair && result.duplicate == (i > 0))
+            }
+        }
         var verified = false
         do {
             let check = try await service.verify(pair)
@@ -199,11 +228,14 @@ struct Probe {
                 _ = try await task.value
                 throw Failure.expectation
             }
-            let result = try await service.decrypt(check, using: age, identities: source) {
+            let result = try await service.decrypt(check, using: age, identities: source, inspect: true) {
                 if variant == .revokedDuringApproval { trust.revoke() }
                 return $0 == record && variant != .denied
             }
+            try require(result.inspection?.origin == .declared && result.inspection?.quality == .full)
             try require((variant == .valid || variant == .rotated) && result.sha256 == original.archiveHash && result.size == original.archiveSize)
+        } catch InspectionFailure.unsafe where variant == .hostile {
+            try require(verified)
         } catch is CancellationError where variant == .cancelled {
             try require(verified)
         } catch StoreError.limit where variant == .noSpace {
@@ -242,6 +274,12 @@ struct Probe {
         try require(try await store.usage().reserved == (variant == .superseded ? item.bytes : 0))
         let state = try await store.snapshot(id)
         try require(state.verification == "unchecked")
+        if [.hostile, .corruptTag, .truncated, .archiveHash, .short, .overrun, .invalidHeader, .substitutedFile].contains(variant) {
+            try require(state.disposition == "quarantine" && state.job == "blocked")
+        }
+        if [.denied, .cancelled, .missing, .wrongPin, .timeout].contains(variant) {
+            try require(state.disposition == "open")
+        }
         for path in ["Verified/WsprryPi", "Verified/QRSSMac", "Staging"] {
             try require(FileManager.default.contentsOfDirectory(atPath: base.appendingPathComponent(path).path).isEmpty)
         }

@@ -114,7 +114,7 @@ public struct Age: Sendable {
     }
 
     func authenticate(_ snapshot: FileHandle, receipt: Receipt, project: Project, identities: any Identities,
-                      beforeLaunch: @Sendable () async throws -> Void) async throws {
+                      collect: Bool, beforeLaunch: @Sendable () async throws -> Void) async throws -> Data {
         try validateExecutable()
         var secret: Data
         do { secret = try identities.lookup(project: project, key: receipt.key) }
@@ -149,6 +149,7 @@ public struct Age: Sendable {
             }
         }
         try output.fileHandleForWriting.close()
+        var plaintext = Data()
         var hash = SHA256(), total = 0
         var buffer = [UInt8](repeating: 0, count: 65536)
         defer { buffer.withUnsafeMutableBytes { _ = $0.initializeMemory(as: UInt8.self, repeating: 0) } }
@@ -159,6 +160,7 @@ public struct Age: Sendable {
             if n > 0 {
                 total += n
                 guard total <= receipt.archiveSize else { throw VerificationError.limit }
+                if collect { plaintext.append(contentsOf: buffer.prefix(n)) }
                 buffer.withUnsafeBytes { hash.update(bufferPointer: UnsafeRawBufferPointer(rebasing: $0.prefix(n))) }
             } else {
                 if n == 0 {
@@ -180,5 +182,6 @@ public struct Age: Sendable {
         }
         guard total == receipt.archiveSize, hash.finalize().hex == receipt.archiveHash
         else { throw VerificationError.archiveMismatch }
+        return plaintext
     }
 }

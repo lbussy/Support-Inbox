@@ -27,6 +27,12 @@ The [persistence tests](../Packages/IntakePersistence/Tests/IntakePersistenceTes
 
 Run [known answers](../Packages/IntakeSecurity/Tests/IntakeSecurityTests/Hashes.swift) in Debug and Release with an external scratch path. Compare ordinary SHA-256 and Dropbox hashes against Python hashlib for a nonuniform repeating pattern, empty input, one byte, 4 MiB boundaries, two blocks, a tail, and the project limits. Run the [sandboxed compatibility suite](../Tests/Contracts/README.md) for both projects. Confirm that corrupt-tag and truncation cases pass transport first, no plaintext reaches disk, scratch reservations are released without affecting pending downloads, and errors and test logs contain no identities. No credential retrieval, signing, or provider access is needed.
 
+## Archive and manual review checks
+
+Run the [offline launcher](../Tests/Contracts/README.md) and the [security package tests](../Packages/IntakeSecurity/Tests/IntakeSecurityTests/InspectionTests.swift). Check noncanonical aliases, path conflicts, counts, truncated headers, app-only and partial classification, optional metadata, malformed manifests, CRC and digest mismatches, duplicate and blocked imports, and cancellation. Check the [storage tests](../Packages/IntakePersistence/Tests/IntakePersistenceTests/CoordinatorTests.swift) for rejected cloud and redirected roots before creation. The synthetic folder names are under the private local test tree. Never target an actual cloud directory. No archive member is written by the inspection API.
+
+Review the Debug shell captures of the empty window, inventory, selected preview, and blocked state. The test creates a synthetic ZIP with ditto under the local temporary root. Confirm the legacy warning remains visible beside successful inspection, no preview is selected initially, and closing clears the report.
+
 ## Adversarial acceptance
 
 Test zero and one byte, 4 MiB boundaries, exact project caps and adjacent sizes, truncated streams, excessive suffixes, and compressible and incompressible inputs. Exercise simultaneous capability reuse, dropped final responses, stale leases, cursor resets, replaced pairs, missing identities, expired credentials, and disk exhaustion. Assert no promotion on a failed mandatory check, no execution or path escape, no duplicate commit, and no unaccounted remote liability. Review the [historical test matrix](wsprrypi-qualification.md) before designing new cases.

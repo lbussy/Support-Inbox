@@ -1,6 +1,6 @@
 # Submission lifecycle and outcomes
 
-This is a behavioral specification. The [Phase 3 implementation](data-model.md) covers synthetic acquisition, retries, storage, and recovery up to unverified possession. The [Phase 4 verifier](cryptographic-validation.md) returns transient transport and archive digest results. The sample inbox uses fictional cases. Each transition is conditional on the same [trusted identity](../Contracts/Common/declaration.md), job owner, and current object revisions. Repeated observations of an identical revision are idempotent.
+This is a behavioral specification. The [Phase 3 implementation](data-model.md) covers synthetic acquisition, retries, storage, and recovery up to unverified possession. The [Phase 4 verifier](cryptographic-validation.md) returns transient transport and archive digest results. Manual [inspection](archive-inspection.md) adds transient inventory and collection quality plus durable local duplicate and quarantine handling. The sample inbox uses fictional cases. Each transition is conditional on the same [trusted identity](../Contracts/Common/declaration.md), job owner, and current object revisions. Repeated observations of an identical revision are idempotent.
 
 ## Three independent dimensions
 

@@ -13,7 +13,7 @@ temp=$(mktemp -d /private/tmp/si-contracts.XXXXXXXX)
 trap 'rm -rf -- "$temp"' EXIT
 cd "$temp"
 mkdir reference runs lab
-cp "$root"/Tests/Contracts/{checks.py,mocks.py,crypto.py,CryptoProbe.swift} .
+cp "$root"/Tests/Contracts/{checks.py,mocks.py,crypto.py,CryptoProbe.swift,archives.py,ArchiveProbe.swift} .
 mkdir persistence security
 cp "$root"/Packages/IntakePersistence/Sources/IntakePersistence/*.swift persistence/
 cp "$root"/Packages/IntakeSecurity/Sources/IntakeSecurity/*.swift security/
@@ -50,7 +50,7 @@ done
 python3 --version
 swiftc --version
 age --version
-shasum -a 256 crypto.py CryptoProbe.swift security/*.swift persistence/*.swift checks.py mocks.py generate.py ManifestFixture.swift reference/* lab/fixtures.py lab/receipt-check/*
+shasum -a 256 crypto.py archives.py CryptoProbe.swift ArchiveProbe.swift security/*.swift persistence/*.swift checks.py mocks.py generate.py ManifestFixture.swift reference/* lab/fixtures.py lab/receipt-check/*
 (cd lab && python3 -I fixtures.py "$FIXTURES" && python3 -I receipt-check/check.py)
 swiftc -module-cache-path "$TMPDIR/cache" reference/*.swift -o manifest-tests
 ./manifest-tests
@@ -59,10 +59,11 @@ swiftc -module-cache-path "$TMPDIR/cache" reference/SupportBundleManifest.swift 
 ./manifest-fixture
 python3 -sB checks.py
 python3 -sB crypto.py
+python3 -sB archives.py
 swiftc -swift-version 6 -module-cache-path "$TMPDIR/cache" -emit-module -emit-library \
     -module-name IntakePersistence persistence/*.swift -o "$TMPDIR/libIntakePersistence.dylib"
 swiftc -swift-version 6 -module-cache-path "$TMPDIR/cache" -parse-as-library -I . -L . \
-    -lIntakePersistence security/*.swift CryptoProbe.swift -o crypto-probe
+    -lIntakePersistence security/*.swift CryptoProbe.swift ArchiveProbe.swift -o crypto-probe
 python3 -I - <<'PY'
 import subprocess
 subprocess.run(["./crypto-probe"], check=True, timeout=120)

@@ -83,6 +83,8 @@ extension String {
 struct Receipt {
     let caseID, artifact, key, filename, encryptedHash, archiveHash: String
     let encryptedSize, archiveSize: Int
+    private(set) var issue: String?
+    private(set) var appVersion: String?
 
     init(_ data: Data, project: Project) throws {
         var reader = try ObjectReader(data)
@@ -116,17 +118,19 @@ struct Receipt {
             guard name.count <= 255, name.hasSuffix(".tar.gz"), !name.contains("/"), !name.contains("\\"),
                   try text("upload_state") == "encrypted_artifact_downloaded" else { throw invalid }
             if case .null = fields["issue_url"] { break }
-            _ = try text("issue_url", "https://github\\.com/WsprryPi/WsprryPi/issues/[1-9][0-9]{0,9}")
+            issue = try text("issue_url", "https://github\\.com/WsprryPi/WsprryPi/issues/[1-9][0-9]{0,9}")
         case .qrssmac:
             encryptedSize = try number("encrypted_size", Int(project.encryptedLimit))
             archiveSize = try number("archive_size", encryptedSize - 1)
             key = try text("bundle_encryption_key_id", "qrssmac-bundle-[0-9]{4}-(0[1-9]|1[0-2])")
+            appVersion = try text("app_version")
             guard try text("schema") == "qrssmac.support.receipt", try text("archive_format") == "zip",
-                  try (1...128).contains(text("app_version").count), Self.validUTC(stamp) else { throw invalid }
+                  try (1...128).contains(text("app_version").count), Self.timestamp(stamp) else { throw invalid }
         }
     }
 
-    private static func validUTC(_ stamp: String) -> Bool {
+    static func timestamp(_ stamp: String) -> Bool {
+        guard stamp.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z") else { return false }
         let n = stamp.split { !$0.isNumber }.compactMap { Int($0) }
         guard n.count == 6, n[0] > 0, (1...12).contains(n[1]), n[3] < 24, n[4] < 60, n[5] < 60
         else { return false }

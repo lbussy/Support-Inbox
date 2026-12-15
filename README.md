@@ -1,10 +1,10 @@
 # Support Inbox
 
-Support Inbox is a native macOS menu bar utility for reviewing diagnostic submissions from WsprryPi and QRSSMac. The maintainer’s Mac would verify encrypted artifacts, decrypt them with explicit approval, and inspect their contents. The upload service must independently limit remote storage use while the Mac is offline.
+Support Inbox is a native macOS menu bar utility for reviewing diagnostic submissions from WsprryPi and QRSSMac. The maintainer’s Mac can inspect local exports and decrypt configured encrypted pairs with explicit approval. The upload service must independently limit remote storage use while the Mac is offline.
 
 ## Current status
 
-The [verification package](docs/cryptographic-validation.md) checks synthetic encrypted submissions from both projects through authenticated decryption and archive hashing. Archive inspection, live credentials, and automatic intake remain outside the sample app.
+Use **Import Submission…** (⌘O) for [offline inspection](docs/development.md#inspect-a-local-submission). The separate window shows collection quality, inventory, and selected plain text. Legacy QRSSMac ZIPs remain unverified. Encrypted WsprryPi and QRSSMac pairs require local configuration and separate approval. The [verification package](docs/cryptographic-validation.md) distinguishes manual pairs from independently declared submissions.
 
 The [local coordinator](docs/data-model.md) persists synthetic jobs, file markers, and processing history. The [macOS development build](docs/development.md) opens Needs Review with six synthetic cases across the inbox. The menu bar, search, settings, and simulated checks are available for local evaluation. The [contracts](Contracts/README.md) and [offline tests](Tests/Contracts/README.md) document and exercise synthetic submissions from both projects. The proposed architecture uses Cloudflare Workers Free for bounded upload coordination and Dropbox for temporary encrypted storage. The Mac can be offline during intake. The design preserves anonymous reporting, local export, and project-specific validation while targeting $0 additional recurring infrastructure expense.
 
@@ -26,4 +26,4 @@ The original experimental worktree is unnecessary for local qualification. No de
 
 ## Development planning
 
-Use the [implementation prompt](docs/development/implementation-prompt.md) with the complete plan for a separately authorized assignment. Phase 5, archive inspection and project profiles, requires separate authorization. See the [phase TODO list](TODO.md).
+Use the [implementation prompt](docs/development/implementation-prompt.md) with the complete plan for a separately authorized assignment. Phase 6, Dropbox discovery and read-only intake, requires separate authorization. See the [phase TODO list](TODO.md).

@@ -1,6 +1,6 @@
 ---
 name: Support Inbox
-description: Native macOS interface for reviewing simulated diagnostic submissions in the sample app.
+description: Native macOS interface for a sample inbox and separate manual inspection.
 ---
 
 # Support Inbox
@@ -33,7 +33,9 @@ Native split panes and dividers separate the work areas. The inbox adds no custo
 
 **Inspection record** — Follow the status with a wrapping explanation. Give receipt, ciphertext SHA-256, Dropbox content hash, decryption, and archive inspection separate rows. Expose each name and result together to assistive technology.
 
-**Settings** — Use grouped forms for General and Projects. Keep login instructions next to the toggle and explain the session limit on monitoring. Accounts and Security describe simulation limits. Storage shows the latest sample file and job totals with a note about database overhead.
+**Inspection** — Open a separate window with Import in the header. Keep project, origin, and collection quality above the inventory. Use a green check for structural success and a simultaneous orange warning for unverified origin. Show plain text only on selection. Quarantine replaces the inventory with a reason and recovery action. Clear private content on close.
+
+**Settings** — Use grouped forms for General and Projects. Keep login instructions next to the toggle and explain the session limit on monitoring. Accounts and Security distinguish simulated checks from explicit local decryption. Storage shows the latest sample file and job totals with a note about database overhead.
 
 ## Do's and Don'ts
 

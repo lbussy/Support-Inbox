@@ -29,11 +29,32 @@ final class Vault {
         }
         defer { free(parent) }
         let directory = URL(fileURLWithPath: String(cString: parent), isDirectory: true)
-        let root = directory.appendingPathComponent(root.lastPathComponent, isDirectory: true)
         if let source {
             var relationship = FileManager.URLRelationship.other
             try FileManager.default.getRelationship(&relationship, ofDirectoryAt: source, toItemAt: directory)
             guard relationship == .other else { throw StoreError.conflict }
+        }
+        // Never put working files beside an import or in a redirected sync folder.
+        let requested = root.deletingLastPathComponent().path
+        let local = requested.hasPrefix("/var/") || requested == "/tmp" || requested.hasPrefix("/tmp/")
+            ? "/private" + requested : requested
+        let path = directory.path
+        let support = URL.applicationSupportDirectory.path
+        let components = directory.pathComponents + [root.lastPathComponent]
+        let cloud = components.contains { part in
+            let name = part.lowercased()
+            return name.hasPrefix("dropbox") || name.hasPrefix("onedrive") || name == "cloudstorage" ||
+                name == "mobile documents" || name.hasPrefix("icloud drive")
+        }
+        var volume = statfs()
+        guard path.utf8.elementsEqual(local.utf8), !cloud,
+              path == support || path == "/private/tmp" || path.hasPrefix("/private/tmp/") ||
+              path.hasPrefix("/private/var/folders/"),
+              statfs(path, &volume) == 0, volume.f_flags & UInt32(MNT_LOCAL) != 0,
+              !["", ".", "..", "/"].contains(root.lastPathComponent)
+        else { throw StoreError.unsafePath }
+        let root = directory.appendingPathComponent(root.lastPathComponent, isDirectory: true)
+        if source != nil {
             // Reserve a fresh backup root before creating any of its children.
             guard mkdir(root.path, 0o700) == 0 else {
                 throw errno == EEXIST ? StoreError.conflict : StoreError.unsafePath

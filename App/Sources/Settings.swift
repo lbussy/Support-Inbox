@@ -81,7 +81,7 @@ struct Preferences: View {
                 LabeledContent("QRSSMac", value: "ZIP and proposed encrypted ZIP")
             }.formStyle(.grouped).tabItem { Label("Projects", systemImage: "folder") }
             note("Accounts", "person.crop.circle", "No connected accounts", "Checks use local samples. Dropbox and Cloudflare are disconnected.")
-            note("Security", "lock.shield", "Simulated checks", "No keys are loaded. Decryption and inspection results are illustrative.")
+            note("Security", "lock.shield", "Manual inspection", "Inbox checks are simulated. Encrypted imports require your approval and a configured development identity. Legacy ZIPs remain unverified.")
             StorageView(inbox: inbox).tabItem { Label("Storage", systemImage: "internaldrive") }
         }
         .padding().frame(minWidth: 550, minHeight: 350)
@@ -111,7 +111,7 @@ struct StorageView: View {
                     Text("Storage totals unavailable. Check folder permissions and free space, then check samples again.")
                 }
             } footer: {
-                Text("Totals reflect startup or the last completed check. Sample files and recent processing events stay on this Mac. Database space is separate.")
+                Text("Totals cover sample jobs at startup or the last check. Manual imports and databases use separate local storage.")
                     .foregroundStyle(Color(nsColor: .labelColor))
             }
         }.formStyle(.grouped)

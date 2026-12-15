@@ -17,6 +17,7 @@ private extension Folder {
 
 struct InboxView: View {
     @Bindable var inbox: Inbox
+    let importFile: () -> Void
     let settings: () -> Void
     @State private var order = [KeyPathComparator(\Submission.received, order: .reverse)]
     @FocusState private var searching: Bool
@@ -39,6 +40,9 @@ struct InboxView: View {
                 HStack(spacing: 10) {
                     Text(inbox.folder.rawValue).font(.headline).accessibilityAddTraits(.isHeader)
                     Spacer()
+                    Button(action: importFile) {
+                        Label("Import Submission…", systemImage: "square.and.arrow.down")
+                    }.labelStyle(.iconOnly).help("Import Submission… (⌘O)")
                     Button(action: inbox.check) {
                         Label("Check Samples Now", systemImage: "arrow.clockwise")
                     }.labelStyle(.iconOnly).disabled(inbox.busy).help("Check Samples Now (⌘R)")

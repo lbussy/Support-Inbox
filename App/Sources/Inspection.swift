@@ -1,0 +1,221 @@
+import AppKit
+import SwiftUI
+import IntakeSecurity
+import UniformTypeIdentifiers
+
+@MainActor @Observable
+final class InspectionModel {
+    private let reviewer: ManualInspection
+    private var work: Task<Void, Never>?
+    var report: InspectionReport?
+    var selected: String?
+    var message: String?
+    var blocked = false
+    var busy: Bool { work != nil }
+
+    init(root: URL) { reviewer = ManualInspection(root: root) }
+
+    func clear() {
+        work?.cancel()
+        report = nil
+        message = nil
+        blocked = false
+        selected = nil
+    }
+
+    func choose() {
+        guard !busy else { return }
+        let panel = NSOpenPanel()
+        panel.title = "Import Submission"
+        panel.message = "Choose a QRSSMac ZIP or an encrypted .age file and its receipt together. A private local copy of the archive will be retained."
+        panel.prompt = "Import"
+        panel.allowsMultipleSelection = true
+        panel.resolvesAliases = false
+        panel.allowedContentTypes = [.zip, .json, UTType(filenameExtension: "age") ?? .data]
+        guard panel.runModal() == .OK else { return }
+        load(panel.urls)
+    }
+
+    func load(_ urls: [URL]) {
+        guard !busy else { return }
+        clear()
+        work = Task {
+            defer { work = nil }
+            do {
+                let result: InspectionReport
+                if urls.count == 1, urls[0].pathExtension.lowercased() == "zip" {
+                    result = try await reviewer.legacyZIP(urls[0])
+                } else if urls.count == 2,
+                          let cipher = urls.first(where: { $0.pathExtension == "age" }),
+                          let receipt = urls.first(where: { $0.lastPathComponent.hasSuffix(".receipt.json") }) {
+                    result = try await encrypted(cipher, receipt)
+                } else {
+                    message = "Select one QRSSMac ZIP or select the .age and .receipt.json files together."
+                    return
+                }
+                try Task.checkCancellation()
+                report = result
+            } catch is CancellationError {
+                return
+            } catch ImportFailure.quarantined(let reason) {
+                blocked = true
+                message = reason.rawValue + ". The local copy is isolated. Request a fresh export."
+            } catch ImportFailure.alreadyBlocked {
+                blocked = true
+                message = "This submission is already blocked. Keep the original for review."
+            } catch VerificationError.denied {
+                return
+            } catch VerificationError.unapprovedKey {
+                message = "This recipient is not approved for the selected project. Check local inspection settings."
+            } catch VerificationError.missingIdentity {
+                message = "The development identity is unavailable. Check Keychain access."
+            } catch VerificationError.executable {
+                message = "Check the installed age executable and its approved SHA-256."
+            } catch VerificationError.limit {
+                message = "The file exceeds the project limit. Check the selected export."
+            } catch is VerificationError {
+                message = "Verification stopped. Check the matching receipt, file, and project before retrying."
+            } catch {
+                message = "Could not inspect this file. Check local storage space, permissions, and the source file."
+            }
+        }
+    }
+
+    private func encrypted(_ file: URL, _ receipt: URL) async throws -> InspectionReport {
+        let prompt = NSAlert()
+        prompt.messageText = "Which project produced this submission?"
+        prompt.informativeText = "Select the expected project independently of the filename."
+        prompt.addButton(withTitle: "WsprryPi")
+        prompt.addButton(withTitle: "QRSSMac")
+        prompt.addButton(withTitle: "Cancel")
+        let choice = prompt.runModal()
+        guard choice == .alertFirstButtonReturn || choice == .alertSecondButtonReturn else {
+            throw VerificationError.denied
+        }
+        let pi = choice == .alertFirstButtonReturn
+        let project = pi ? "WsprryPi" : "QRSSMac"
+        let settings = UserDefaults.standard
+        guard let path = settings.string(forKey: "InspectionAgePath"), path.hasPrefix("/"),
+              let pin = settings.string(forKey: "InspectionAgeSHA256") else { throw VerificationError.executable }
+        let age = try Age(executable: URL(fileURLWithPath: path), sha256: pin)
+        let keys = Set(settings.stringArray(forKey: project + "InspectionKeys") ?? [])
+        return try await reviewer.encrypted(file, receipt: receipt, wsprrypi: pi, approvedKeys: keys,
+                                            age: age, identities: KeychainIdentities(environment: .development)) { id, key in
+            await MainActor.run {
+                guard !Task.isCancelled else { return false }
+                let alert = NSAlert()
+                alert.messageText = "Decrypt \(project) case \(id)?"
+                alert.informativeText = "Use \(key) for this inspection only. There is no trusted submission declaration."
+                alert.addButton(withTitle: "Cancel")
+                alert.addButton(withTitle: "Decrypt")
+                return alert.runModal() == .alertSecondButtonReturn
+            }
+        }
+    }
+}
+
+struct InspectionView: View {
+    @Bindable var model: InspectionModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Manual inspection").font(.headline)
+                Spacer()
+                if model.busy {
+                    ProgressView().controlSize(.small)
+                    Button("Cancel") { model.clear() }
+                } else {
+                    Button("Import…", systemImage: "square.and.arrow.down") { model.choose() }
+                }
+            }.padding()
+            Divider()
+            if let report = model.report {
+                details(report)
+            } else if let message = model.message {
+                ContentUnavailableView {
+                    Label(model.blocked ? "Quarantined" : "Inspection stopped",
+                          systemImage: model.blocked ? "shield.slash" : "exclamationmark.triangle")
+                        .foregroundStyle(model.blocked ? Color.red : .orange)
+                } description: { Text(message).foregroundStyle(Color(nsColor: .labelColor)) }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if model.busy {
+                Spacer()
+                Text("Checking submission…")
+                Spacer()
+            } else {
+                ContentUnavailableView("Choose a diagnostic submission", systemImage: "doc.zipper",
+                    description: Text("Import a QRSSMac ZIP or an encrypted archive with its receipt.\nA private local copy is retained.").foregroundColor(Color(nsColor: .labelColor)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .frame(minWidth: 760, minHeight: 480)
+    }
+
+    @ViewBuilder private func details(_ report: InspectionReport) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text(report.project).font(.title2.bold())
+                if report.duplicate { Text("Previously imported").foregroundStyle(.secondary) }
+                Spacer()
+                Label("Archive inspected", systemImage: "checkmark.circle.fill")
+                    .labelStyle(InspectionLabel(color: .green))
+            }
+            Label(report.origin.rawValue, systemImage: "exclamationmark.triangle.fill")
+                .labelStyle(InspectionLabel(color: .orange))
+            HStack {
+                Text(report.quality.rawValue)
+                if report.warnings > 0 {
+                    Label(report.warnings == 1 ? "1 collection warning" : "\(report.warnings) collection warnings", systemImage: "exclamationmark.circle")
+                        .labelStyle(InspectionLabel(color: .orange))
+                }
+            }
+        }.padding(18)
+        Divider()
+        HSplitView {
+            Table(report.entries, selection: $model.selected) {
+                TableColumn("File") { entry in
+                    Text(verbatim: entry.path).lineLimit(1).truncationMode(.middle).help(entry.path)
+                }
+                TableColumn("Size") { entry in
+                    Text(Int64(entry.bytes), format: .byteCount(style: .file)).monospacedDigit()
+                }.width(78)
+            }
+            .frame(minWidth: 270, idealWidth: 345)
+            .accessibilityLabel("Diagnostic inventory")
+            Group {
+                if let entry = report.entries.first(where: { $0.path == model.selected }) {
+                    if let text = entry.preview {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(verbatim: entry.path).font(.headline).lineLimit(1).truncationMode(.middle)
+                            if entry.bytes > text.utf8.count { Text("Partial text preview").foregroundStyle(.secondary) }
+                            ScrollView {
+                                Text(verbatim: text).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }.padding()
+                    } else {
+                        ContentUnavailableView("No text preview", systemImage: "doc")
+                    }
+                } else {
+                    ContentUnavailableView("Select a file", systemImage: "doc.text",
+                                           description: Text("Only plain text is previewed.").foregroundColor(Color(nsColor: .labelColor)))
+                }
+            }.frame(minWidth: 310, maxWidth: .infinity, maxHeight: .infinity)
+        }
+        Divider()
+        HStack {
+            Text("\(report.entries.count) files")
+            Spacer()
+            Text("SHA-256").foregroundStyle(.secondary)
+            Text(verbatim: report.fingerprint).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+        }.padding(12)
+    }
+}
+
+private struct InspectionLabel: LabelStyle {
+    let color: Color
+    func makeBody(configuration: Configuration) -> some View {
+        HStack { configuration.icon.foregroundStyle(color); configuration.title }
+    }
+}

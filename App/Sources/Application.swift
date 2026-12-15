@@ -6,17 +6,20 @@ import InboxSamples
 
 @main
 @MainActor
-final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "SupportInbox", category: "Lifecycle")
     private(set) var item: NSStatusItem!
     private(set) var mainWindow: NSWindow?
     private(set) var preferences: NSWindow?
     private(set) var activity: NSWindow?
     private var lockFD: Int32 = -1
+    private(set) var inspection: NSWindow?
+    let inspector: InspectionModel
     let inbox: Inbox
     let login: Login
 
-    init(inbox: Inbox, login: Login) {
+    init(inbox: Inbox, login: Login, inspectionRoot: URL = URL.applicationSupportDirectory.appendingPathComponent("Support Inbox")) {
+        inspector = InspectionModel(root: inspectionRoot)
         self.inbox = inbox
         self.login = login
     }
@@ -112,6 +115,8 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let app = NSMenu()
         bar.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = app
         app.addItem(command("Open Support Inbox", #selector(showInbox), "1"))
+        app.addItem(command("Import Submission…", #selector(importFile), "o"))
+        app.addItem(command("Show Inspection", #selector(showInspection), "2"))
         app.addItem(command("Settings…", #selector(settings), ","))
         app.addItem(command("Check Samples Now", #selector(check), "r"))
         app.addItem(command("View Activity", #selector(showActivity), "l"))
@@ -150,6 +155,8 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate {
         info("\(inbox.contents(.quarantine).count) in quarantine")
         menu.addItem(.separator())
         menu.addItem(command("Open Support Inbox", #selector(showInbox), "1"))
+        menu.addItem(command("Import Submission…", #selector(importFile), "o"))
+        menu.addItem(command("Show Inspection", #selector(showInspection), "2"))
         let refresh = command("Check Samples Now", #selector(check), "r")
         refresh.isEnabled = !inbox.busy
         menu.addItem(refresh)
@@ -180,9 +187,29 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func showInbox() {
         if mainWindow == nil {
             mainWindow = window("Support Inbox", size: .init(width: 1050, height: 660),
-                                view: InboxView(inbox: inbox, settings: { [weak self] in self?.settings() }))
+                                view: InboxView(inbox: inbox, importFile: { [weak self] in self?.importFile() },
+                                                settings: { [weak self] in self?.settings() }))
         }
         present(mainWindow)
+    }
+
+    @objc func showInspection() {
+        if inspection == nil {
+            inspection = window("Support Inbox — Inspection", size: .init(width: 910, height: 560),
+                                view: InspectionView(model: inspector))
+            inspection?.delegate = self
+            inspection?.isRestorable = false
+        }
+        present(inspection)
+    }
+
+    @objc func importFile() {
+        showInspection()
+        inspector.choose()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if notification.object as? NSWindow === inspection { inspector.clear() }
     }
 
     @objc func settings() {

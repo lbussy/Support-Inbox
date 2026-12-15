@@ -30,7 +30,7 @@ extension Application {
         let login = Login(service: service)
         let source = LocalSamples(root: output.appendingPathComponent("Ledger"))
         let inbox = Inbox(items: Samples.cases(), source: source)
-        let delegate = Application(inbox: inbox, login: login)
+        let delegate = Application(inbox: inbox, login: login, inspectionRoot: output.appendingPathComponent("Private"))
         app.delegate = delegate
         Task { @MainActor in
             try! await Task.sleep(for: .milliseconds(400))
@@ -115,10 +115,54 @@ extension Application {
             while login.changing { await Task.yield() }
             precondition(login.error != nil && login.status == .notRegistered)
             prefs.close()
+            invoke(#selector(showInspection))
+            guard let inspection = delegate.inspection else { fatalError("Missing inspection window") }
+            try! await capture(inspection, "inspection-empty", .aqua, size: NSSize(width: 760, height: 480))
+            let sample = try! makeZIP(output)
+            delegate.inspector.load([sample])
+            while delegate.inspector.busy { try! await Task.sleep(for: .milliseconds(20)) }
+            precondition(delegate.inspector.report?.entries.count == 2)
+            precondition(delegate.inspector.selected == nil)
+            try! await capture(inspection, "inventory", .aqua, size: NSSize(width: 910, height: 560))
+            delegate.inspector.selected = "support-summary.txt"
+            try! await capture(inspection, "preview", .darkAqua, size: NSSize(width: 760, height: 480))
+            let invalid = output.appendingPathComponent("broken.zip")
+            try! Data("synthetic".utf8).write(to: invalid)
+            delegate.inspector.load([invalid])
+            while delegate.inspector.busy { try! await Task.sleep(for: .milliseconds(20)) }
+            precondition(delegate.inspector.blocked && delegate.inspector.report == nil)
+            try! await capture(inspection, "blocked", .aqua, size: NSSize(width: 760, height: 480))
+            inspection.close()
+            precondition(delegate.inspector.message == nil)
             print("Shell checks passed")
             invoke(#selector(quit))
         }
         withExtendedLifetime(delegate) { app.run() }
+    }
+
+    private static func makeZIP(_ output: URL) throws -> URL {
+        let folder = output.appendingPathComponent("Synthetic")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let text = "QRSSMac support summary\n\nApplication-only export\nRuntime diagnostics were skipped."
+        try Data(text.utf8).write(to: folder.appendingPathComponent("support-summary.txt"))
+        let manifest = """
+        {"schema_version":1,"generated_at":"2026-01-01T00:00:00Z","app_version":"test","bundle_mode":"app_only",
+         "runtime_export":{"attempted":false,"succeeded":false},"app_enrichment_succeeded":true,
+         "selected_configuration":{"selected":false,"source_exists":false,"included":false,"status":"skipped"},
+         "artifacts":[
+          {"owner":"app","requirement":"required","logical_name":"support_summary","status":"included","bundle_path":"support-summary.txt"},
+          {"owner":"app","requirement":"required","logical_name":"support_bundle_manifest","status":"included","bundle_path":"support-bundle-manifest.json"},
+          {"owner":"app","requirement":"conditional","logical_name":"selected_configuration","status":"skipped"}]}
+        """
+        try Data(manifest.utf8).write(to: folder.appendingPathComponent("support-bundle-manifest.json"))
+        let zip = output.appendingPathComponent("Synthetic.zip")
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        task.arguments = ["-c", "-k", "--keepParent", folder.path, zip.path]
+        try task.run()
+        task.waitUntilExit()
+        precondition(task.terminationStatus == 0)
+        return zip
     }
 
     private static func capture(_ window: NSWindow, _ name: String, _ appearance: NSAppearance.Name,

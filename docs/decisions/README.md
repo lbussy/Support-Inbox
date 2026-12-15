@@ -17,7 +17,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-011 · Authenticated submission declaration](ADR-011.md) | Required, mechanism open | 1 and 7 |
 | [ADR-012 · QRSSMac receipt schema](ADR-012.md) | Open | 1 and 9 |
 | [ADR-013 · Dropbox application and permission boundaries](ADR-013.md) | Open | 6 and 7 |
-| [ADR-014 · Archive inspection isolation](ADR-014.md) | Open | 5 |
+| [ADR-014 · Archive inspection isolation](ADR-014.md) | In-memory isolation selected, process sandbox open | 5 |
 | [ADR-015 · Maintenance and remote deletion authority](ADR-015.md) | Open | 10 |
 | [ADR-016 · macOS signing and distribution](ADR-016.md) | Open | 11 |
 | [ADR-017 · Repository software license](ADR-017.md) | Owner decision | Before licensing or distribution |
