@@ -23,7 +23,7 @@
 - ✅ 7.2 Read-only account discovery (Gate C)
 - ✅ 7.3 [Offline experimental Worker and verification harness](docs/phase-7-worker.md) (Gate B)
 - ✅ Option A [WsprryPi Gate C review](docs/phase-7-authorization.md#wsprrypi-gate-c-snapshot). Active zone in the project account, beta issuer in the personal account.
-- ⏳ 7.4 Isolated Dropbox configuration (Gate D)
+- ✅ 7.4 WsprryPi Dropbox configuration and assessment (Gate D). Live writes remain blocked.
   - ✅ 7.4.1 Inspect existing registrations
   - ✅ 7.4.2 Verified `files.content.read` and `files.metadata.read` on WsprryPi Support Intake. Tested the [localhost callback](docs/dropbox-integration.md#local-oauth-callback) locally and verified its registration after reload. These checks apply only to the prior Full Dropbox registration.
   - ✅ 7.4.3 Created and [verified locally](docs/phase-7-authorization.md#phase-743-folder-verification) the empty Dropbox directory `/Project Support/_Qualification/WsprryPi/Incoming/` under Gate D.
@@ -33,7 +33,7 @@
     - ✅ Verified the new WsprryPi App Folder registration, callback, branding, and relocation.
     - ✅ Verified exact writer and reader scopes and concurrent metadata access. No tokens retained.
     - ✅ Created `_Qualification/Incoming/` locally. Fresh reader and writer grants returned the same Dropbox folder ID.
-  - ▧ 7.4.5 Assess effective access isolation and remaining mixed-account risks.
+  - ✅ 7.4.5 [Assessed access isolation and mixed-account risks](docs/phase-7-authorization.md#phase-745-isolation-assessment). Require fresh capacity evidence, bounded beta and unrelated usage, and owner review of writer access before live testing.
 - ▧ 7.5 Prepare the single-project adapter locally under Gate B. Verify private ingress, beta liabilities, and current headroom before isolated WsprryPi deployment (Gate E).
 - ▧ 7.6 WsprryPi canary and 25 MiB pilot (Gate F1)
 - ▧ 7.7 WsprryPi extended screening (Gate F2). Plan additional samples under separate approval. The 60-grant cap cannot supply 100 successful completions.

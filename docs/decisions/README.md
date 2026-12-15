@@ -25,7 +25,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-019 · Project accounts and partitioned intake](ADR-019.md) | Local partitions, layout superseded by ADR-022 | 7 |
 | [ADR-020 · WsprryPi-first qualification and beta cutover](ADR-020.md) | Selected, execution pending | 7 and 8 |
 | [ADR-021 · Cloudflare front end for GitHub-hosted APT releases](ADR-021.md) | Hosting split selected, routing proposed | Separate WsprryPi distribution work |
-| [ADR-022 · One Dropbox App Folder per project](ADR-022.md) | Temporary grants verified, isolation review pending | 7 |
+| [ADR-022 · One Dropbox App Folder per project](ADR-022.md) | Isolation reviewed, live writes blocked | 7 |
 
 ## Owner decisions and working assumptions
 
