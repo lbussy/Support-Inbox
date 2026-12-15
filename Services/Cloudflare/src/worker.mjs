@@ -7,15 +7,28 @@ import { Provider } from './provider.mjs';
 const fail = () => new Response(null, { status: 403 });
 const reply = data => Response.json(data, { headers: { 'cache-control': 'no-store' } });
 const routes = ['admit', 'unit', 'complete', 'renew', 'cancel', 'record', 'reconcile', 'accounting'];
+// Synthetic offline inputs only. Never refresh an old observation by issuing a request.
+export function capacity(snapshot, project, now) {
+  const { measured, free, beta, growth, extra } = snapshot;
+  requireThat(snapshot.project === project && Number.isSafeInteger(measured) &&
+    measured > 0 && measured <= now && now - measured <= 60000);
+  requireThat([free, beta, growth, extra].every(n => Number.isSafeInteger(n) && n >= 0 && n <= 2048));
+  const available = free - beta - growth - extra;
+  requireThat(available > 0);
+  return { measured, free: available * MiB };
+}
+
 function authorize(request, env) {
+  const secrets = [env.DRIVER, env.OPERATOR, env.PROOF, env.SOURCE, env.WRITER];
+  requireThat(secrets.every(digest) && new Set(secrets).size === secrets.length);
+  requireThat(env.TARGET === 'regression' || (env.TARGET === 'wsprrypi' && env.PROJECT === 'wsprrypi'));
   const url = new URL(request.url);
   const route = url.pathname.slice(1);
   requireThat(['wsprrypi', 'qrssmac'].includes(env.PROJECT) &&
-    ['controls', 'pilot'].includes(env.TRIAL) && digest(env.WRITER) &&
-    url.hostname === env.PROJECT + '.invalid' && env.MODE === 'offline-v1' && Date.now() < Number(env.EXPIRES) &&
-    env.STORE && env.LEDGER && digest(env.DRIVER) && digest(env.OPERATOR) &&
-    env.DRIVER !== env.OPERATOR && request.method === 'POST' &&
-    routes.includes(route) && !url.search && !request.headers.has('content-encoding'));
+    ['controls', 'pilot'].includes(env.TRIAL) &&
+    url.origin === 'https://' + env.PROJECT + '.invalid' && env.MODE === 'offline-v1' && Date.now() < Number(env.EXPIRES) &&
+    env.STORE && env.LEDGER && request.method === 'POST' &&
+    routes.includes(route) && !url.search && !url.hash && !request.headers.has('content-encoding'));
   const fields = {
     admit: ['project', 'hash', 'source', 'nonce', 'expires', 'proof'],
     unit: ['project', 'id', 'grant', 'offset'], record: ['id'], reconcile: ['id'], accounting: [],
@@ -73,7 +86,13 @@ export class Intake {
     this.ledger = new Ledger(database(state.storage), { proof: env.PROOF, source: env.SOURCE },
       this.policy, () => Date.now());
     const signing = createPrivateKey({ key: Buffer.from(env.SIGNING, 'base64'), type: 'pkcs8', format: 'der' });
-    this.api = new Coordinator(this.ledger, new Provider(env.STORE, env.WRITER, this.ledger.namespace), signing);
+    const snapshot = JSON.parse(Buffer.from(env.RESERVES, 'base64'));
+    this.checkCapacity = () => capacity(snapshot, env.PROJECT, Date.now());
+    const provider = new Provider(env.STORE, env.WRITER, this.ledger.namespace, env.PROJECT, () => {
+      requireThat(this.policy.enabled);
+      this.checkCapacity();
+    });
+    this.api = new Coordinator(this.ledger, provider, signing);
   }
 
   async fetch(request) {
@@ -92,8 +111,7 @@ export class Intake {
         const origin = header('source'), nonce = header('nonce'), expires = Number(header('expires'));
         const tag = header('proof');
         requireThat(digest(origin));
-        this.policy.measured = Date.now();
-        this.policy.free = 1800 * MiB; // Synthetic account only.
+        Object.assign(this.policy, this.checkCapacity());
         return reply(this.ledger.admit({ project, receipt: raw, providerHash, proof: { nonce, expires, tag } }, origin));
       }
       if (route === 'unit') {

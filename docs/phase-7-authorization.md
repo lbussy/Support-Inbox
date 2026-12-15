@@ -90,7 +90,7 @@ These are proposed ceilings for a first campaign. Lower them to fit verified hea
 
 ## Benchmark limits and sequencing
 
-The following aggregate ceilings preserve the original two-project envelope. Use only the WsprryPi rows for the first campaign, including at most 32 MiB of control traffic in F1 and 256 MiB in F2. Leave the QRSSMac shares unused. Retain the peer allowance in headroom checks. The two-project offline harness must be adapted and reviewed for a single target before any live run.
+The following aggregate ceilings preserve the original two-project envelope. Use only the WsprryPi rows for the first campaign, including at most 32 MiB of control traffic in F1 and 256 MiB in F2. Leave the QRSSMac shares unused. Retain the peer allowance in headroom checks. The [Phase 7.5 single-target rehearsal](option-a.md#phase-75-wsprrypi-only-rehearsal) passed locally. The live write hold remains. Verify private ingress, deployment identity, telemetry, and current headroom before Gate E.
 
 | Limit including failures and retries | F1 pilot | F2 additional campaign |
 |---|---:|---:|

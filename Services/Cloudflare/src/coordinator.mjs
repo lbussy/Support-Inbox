@@ -219,10 +219,15 @@ export class Coordinator {
     let proof, observed;
     try {
       proof = await this.#provider.audit(op.owner);
+      // A destination lookup can reveal a conflict but cannot prove operation ownership.
+      if (op.kind === 'finish' && !proof) observed = await this.#provider.metadata(op.path);
       if (op.kind === 'receipt') observed = await this.#observe(op.path);
     } catch { proof = null; }
     return this.#ledger.edit(id, (j, now) => {
       requireThat(j.state === 'uncertain' && j.op?.owner === op.owner, 'fenced');
+      if (op.kind === 'finish' && !proof && observed) {
+        try { object(j, 'ciphertext', observed); } catch { j.state = 'quarantine'; }
+      }
       if (proof?.owner === op.owner && proof.id === id && proof.kind === op.kind &&
         proof.offset === op.offset && proof.session === j.session && proof.hash === op.hash &&
         now < j.until && this.#ledger.allowed(j, now)) {

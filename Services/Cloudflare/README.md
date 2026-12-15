@@ -8,11 +8,14 @@ Use macOS with Bash, sandbox-exec, Python 3, and Node 26.15.0 with built-in SQLi
 
 ```bash
 bash Services/Cloudflare/run.sh
+bash Services/Cloudflare/test-worker.sh "$WORKERD" wsprrypi
 bash Services/Cloudflare/test-worker.sh "$WORKERD"
 SUPPORT_TEST_COORDINATOR=1 bash Tests/Contracts/run.sh ../WsprryPi ../QRSSMac
 ```
 
-The [local launcher](run.sh) copies only the model and synthetic tests into a new mode-restricted directory under /private/tmp. It clears the inherited application environment, denies network access including loopback, probes the denial, and removes its own temporary tree on exit. A failed probe or missing tool stops the run. Keep any retained output private and outside synchronized folders. The [Worker launcher](test-worker.sh) requires WORKERD to point to the already installed workerd-darwin-arm64 1.20261203.1 executable. It checks the pinned SHA-256, tests network denial, generates disposable bindings, runs two independent SQLite-backed trials, and removes the temporary tree. Do not run the generator directly. The [Option A report](../../docs/option-a.md) describes the manifest, build digest, and limitations. The third command uses pinned producer references without modifying their checkouts. None of these commands runs the historical benchmark.
+The [local launcher](run.sh) copies only the model and synthetic tests into a new mode-restricted directory under /private/tmp. It clears the inherited application environment, denies network access including loopback, probes the denial, and removes its own temporary tree on exit. A failed probe or missing tool stops the run. Keep any retained output private and outside synchronized folders. The [Worker launcher](test-worker.sh) requires WORKERD to point to the already installed workerd-darwin-arm64 1.20261203.1 executable. It checks the pinned SHA-256, tests network denial, generates disposable bindings, runs independent SQLite-backed trials, and removes the temporary tree. Do not run the generator directly. The [Option A report](../../docs/option-a.md) describes the manifest, build digest, and limitations. The `wsprrypi` selector builds only the WsprryPi controls and pilot. Omitting it runs both again plus the two-project controls and pilot. The fourth command uses pinned producer references without modifying their checkouts. None of these commands runs the historical benchmark.
+
+See the [Phase 7.5 manifest](../../docs/option-a.md#phase-75-wsprrypi-only-rehearsal) for source identities, local counts, and the live write hold. The [adapter tests](tests/adapter.test.mjs) exercise the synthetic capacity, route, and metadata checks.
 
 ## Test boundaries
 

@@ -4,6 +4,40 @@
 
 The [ADR-022](decisions/ADR-022.md) rerun used Worker source SHA-256 `70a28b161fcbf966ee6b873288be71f5da83301edc99167aa490c6b9df28e162`. The historical digests below describe older layouts. The new pilot reproduced the same counts. No stored pairs, credentials, or cursors were migrated.
 
+## Phase 7.5 WsprryPi-only rehearsal
+
+**15 December 2026 · Gate B complete for local preparation only.** Run the [offline launchers](../Services/Cloudflare/README.md) with the pinned binary. The `wsprrypi` selector generates a single private Worker target and SQLite namespace, a synthetic storage service with separate writer and read-only entry points, and a driver with a signing public key. No QRSSMac service, database, or grant is provisioned. The negative tests still send foreign project inputs. The default launcher repeats these trials and retains both two-project regressions in separate scratch directories.
+
+| Identity | SHA-256 |
+|---|---|
+| Worker source | `f131d1c7ad49b2c5c11449ee940a0538b8dd72ef253a5cd9aaaec1407f58d339` |
+| pi-controls | `189b0bbbabb095cb1cf199ebfb27d5e56b2465fa44cafe24f353640eb1202ef4` |
+| pi-pilot | `a402a6495615d6ba51916c1d450993c52f0f36f7e2e58850c65c52e5ff549a27` |
+
+The [generator](../Services/Cloudflare/tests/build.mjs) uses the Worker source recipe below. Each trial digest also includes the run name and ordered build, driver, sink, and verifier module hashes. Generated credentials, clock values, shell launcher, and runtime binary are outside those digests. The launcher verifies the runtime separately. Standalone and default runs agreed. The larger run reported 150,796 KiB in private scratch before cleanup.
+
+### Local controls and resource counts
+
+The [adapter](../Services/Cloudflare/src/provider.mjs) sends bounded upload-session and receipt requests and JSON metadata lookups to private bindings on reserved invalid hosts. The [reader](../Services/Cloudflare/tests/verifier.mjs) checks signed references, revision-bound downloads, returned file metadata, and exact bytes. The local storage service models sequential offsets, per-call hashes, and strict add-only commits. These are synthetic assumptions. Worker payloads simulate ciphertext with an age prefix. Only the separate compatibility harness used encrypted fixtures.
+
+| Single-project pilot | Measured locally | Proposed F1 cap |
+|---|---:|---:|
+| Driver calls to Worker | 112 | 180 |
+| Metered provider operations | 117 | 250 |
+| Driver payload including two receipt passes | 26,282,598 bytes | 28 MiB |
+| Committed and independently read back, each | 26,281,267 bytes | 28 MiB |
+
+The 64 KiB canary and 25 MiB sample used 101 units of at most 256 KiB. The provider count includes 101 unit calls, four commits, eight metadata calls, and four downloads. A denied write-route probe at the reader entry point precedes metering. Budget denials, headers, control traffic, retries, and protocol overhead separately before external work. No inference about Cloudflare CPU, Durable Object cost, or Dropbox storage accounting follows from these counts.
+
+The fixed synthetic sample starts at 1,800 MiB free and deducts 64 MiB beta exposure, 32 MiB unrelated growth, and 16 MiB additional reserve. The ledger protects the 1 GiB floor and the full 250 MiB peer allowance. The 28 MiB campaign ceiling still binds. Admission preserves the original observation time and each write rechecks expiry. Stale observations stop the run. These example reserves do not establish actual liabilities.
+
+### Review and regression evidence
+
+- Corrected timestamp renewal on admission, restricted origins, separated credential roles, and added checks for foreign namespaces, production paths, offsets, and response metadata. The driver checks reporter response fields for accidental disclosure.
+- Controls verified a 320 KiB pair, concurrent ownership, and charged quarantine after a lost finish. Recovery now inspects the reserved destination when finish evidence is absent. Conflicting metadata triggers quarantine. A matching object alone cannot prove ownership or permit another commit.
+- All 47 Node tests passed, along with 24 size trials and both two-project Worker regressions. The offline contract run passed 11 tests, three encrypted coordinator pairs, 121 receipt comparisons, 57 unsafe archive rejections, and 34 verification scenarios per project.
+- The [7.4.5 hold](phase-7-authorization.md#phase-745-isolation-assessment) remains. Private local bindings do not prove private external ingress. Real grant provisioning, transport behavior, current headroom, beta liabilities, independent shutdown, and telemetry remain unverified. No live credentials, account changes, remote traffic, or deployment configuration were used. Gate E and F1 require separate authorization.
+
 ## App Folder review
 
 Both simulated registrations accept the same relative API directories. Each project has separate reader and writer credentials. The synthetic provider checks the grant against the expected namespace, isolates objects by namespace and path, and verifies session ownership. Control tests stored different bytes at an identical path in both projects, checked independent metadata, and rejected swapped grants and a foreign session. These direct provider controls run outside the pilot totals.

@@ -1,4 +1,4 @@
-import { agePrefix, contentHash, mac, MiB, declaration, random, requireThat, sha } from '../src/contract.mjs';
+import { digest, agePrefix, contentHash, mac, MiB, declaration, random, requireThat, sha } from '../src/contract.mjs';
 import { partition } from '../src/partition.mjs';
 import { verifyPair } from './verifier.mjs';
 
@@ -26,6 +26,14 @@ export default {
     const credentials = JSON.parse(Buffer.from(bindings.AUTH, 'base64'));
     const pilot = bindings.TRIAL === 'pilot';
     const totals = {};
+    if (bindings.TARGET === 'wsprrypi') {
+      requireThat(!bindings.qrssmac && Object.keys(credentials).join() === 'wsprrypi');
+      const bytes = await exercise(bindings, credentials, 'wsprrypi', pilot);
+      requireThat(bytes <= partition('wsprrypi', bindings.TRIAL).campaign);
+      console.log('Single WsprryPi committed bytes', bytes);
+      return;
+    }
+    requireThat(bindings.TARGET === 'regression');
     const run = async project => { totals[project] = await exercise(bindings, credentials, project, pilot); };
     if (pilot) {
       await run('wsprrypi');
@@ -64,7 +72,7 @@ async function exercise(bindings, credentials, project, pilot) {
   const admin = (route, fields) => send(route, fields, undefined, env.OPERATOR);
   await send('accounting', {}, undefined, env.DRIVER, 403);
   requireThat((await admin('accounting')).active === 0);
-  requireThat((await env.READ.fetch('https://store.invalid/upload', { method: 'POST' })).status === 403);
+  requireThat((await env.READ.fetch('https://content.invalid/2/files/upload', { method: 'POST' })).status === 403);
   const challenge = (project, hash, binding) => {
     const source = random(), nonce = random(), expires = Date.now() + 240000;
     const proof = mac(env.PROOF, 'admit', limits.namespace, mac(env.SOURCE, source), binding, expires, nonce);
@@ -74,7 +82,7 @@ async function exercise(bindings, credentials, project, pilot) {
   requireThat(snapshot.project === project && snapshot.environment === 'qualification' &&
     snapshot.generation === 1 && snapshot.ceiling === limits.initial);
   if (!pilot) {
-    await send('accounting', {}, undefined, credentials[peer].OPERATOR, 403);
+    await send('accounting', {}, undefined, credentials[peer]?.OPERATOR ?? random(), 403);
     const other = fixture(peer, 65536);
     await send('admit', challenge(peer, other.hash, other.binding), other.receipt, env.DRIVER, 403);
   }
@@ -92,8 +100,12 @@ async function exercise(bindings, credentials, project, pilot) {
       await send('admit', args, Buffer.alloc(16385), env.DRIVER, 403);
       requireThat((await admin('accounting')).active === 0);
     }
-    const { id, grants, unit } = await send('admit', args, receipt);
-    requireThat(unit === 262144);
+    const admission = await send('admit', args, receipt);
+    const { id, grants, unit } = admission;
+    requireThat(Object.keys(admission).sort().join() === 'grants,id,unit,until' &&
+      Object.keys(grants).sort().join() === 'cancel,complete,renew,transfer' &&
+      Object.values(grants).every(digest) && new Set(Object.values(grants)).size === 4 &&
+      /^[a-f0-9]{32}$/.test(id) && Number.isSafeInteger(admission.until) && unit === 262144);
     const fields = { project, id, grant: grants.transfer };
     const finish = { ...fields, grant: grants.complete };
     if (!pilot) {
@@ -111,7 +123,7 @@ async function exercise(bindings, credentials, project, pilot) {
       requireThat(result.offset === Math.min(offset + unit, data.length) && Object.keys(result).length === 1);
     }
     const result = await send('complete', finish, receipt);
-    requireThat(result.status === 'stored' && Object.keys(result).length === 2);
+    requireThat(result.status === 'stored' && result.id === id && Object.keys(result).length === 2);
     const signed = await admin('record', { id });
     const { ciphertext, receipt: meta } = JSON.parse(signed.payload);
     const pin = { issuer: 'local-' + project, audience: 'support-inbox', namespace: limits.namespace,
@@ -123,11 +135,11 @@ async function exercise(bindings, credentials, project, pilot) {
       requireThat((await send('complete', finish, receipt)).status === 'stored');
       await send('complete', finish, Buffer.from('changed'), env.DRIVER, 403);
       for (const [reader, namespace] of [
-        [credentials[peer].READER, limits.namespace],
+        [credentials[peer]?.READER ?? random(), limits.namespace],
         [credentials[project].READER, partition(peer, bindings.TRIAL).namespace],
         [credentials[project].READER, partition(project, 'intake').namespace],
       ]) {
-        const refused = await bindings.READ.fetch('https://store.invalid/read', { headers: {
+        const refused = await bindings.READ.fetch('https://content.invalid/2/files/download', { method: 'POST', headers: {
           'x-reader': reader, 'x-namespace': namespace,
           'Dropbox-API-Arg': JSON.stringify({ path, rev: ciphertext.rev }),
         } });
@@ -141,9 +153,9 @@ async function exercise(bindings, credentials, project, pilot) {
       requireThat(rejected && reads === 0, 'invalid signature triggered a read');
       const replaced = { async fetch(...args) {
         const response = await env.READ.fetch(...args);
-        const metadata = JSON.parse(response.headers.get('x-meta'));
+        const metadata = JSON.parse(response.headers.get('Dropbox-API-Result'));
         metadata.id = 'id:replacement';
-        return new Response(response.body, { headers: { 'x-meta': JSON.stringify(metadata) } });
+        return new Response(response.body, { headers: { 'Dropbox-API-Result': JSON.stringify(metadata) } });
       } };
       const mismatch = await verifyPair(replaced, env.PUBLIC, signed, pin, data, receipt)
         .then(() => false, error => error.message === 'provider identity');
@@ -154,10 +166,11 @@ async function exercise(bindings, credentials, project, pilot) {
     console.log('Verified synthetic pair', project, size, Math.ceil(size / unit));
   }
   if (pilot) {
+    if (bindings.TARGET === 'wsprrypi') requireThat(requests === 112 && sent === total + (total - 25 * MiB - 65536));
     console.log('Pilot driver requests and payload bytes', project, requests, sent);
     return total;
   }
-  if (project === 'wsprrypi') {
+  if (project === 'wsprrypi' && bindings.TARGET === 'regression') {
     const cancelled = fixture('wsprrypi', 65536);
     const grant = await send('admit', challenge('wsprrypi', cancelled.hash, cancelled.binding), cancelled.receipt);
     const operation = { project: 'wsprrypi', id: grant.id };

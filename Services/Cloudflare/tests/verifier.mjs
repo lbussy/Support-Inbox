@@ -1,3 +1,4 @@
+import { fileMetadata } from '../src/provider.mjs';
 import { createPublicKey } from 'node:crypto';
 import { authenticate, sha, contentHash, requireThat } from '../src/contract.mjs';
 
@@ -8,11 +9,13 @@ export async function verifyPair(reader, publicDER, envelope, expected, data, re
   requireThat(record.declaration.ciphertextSHA256 === sha(data) && record.declaration.receiptSHA256 === sha(receipt));
   for (const [role, bytes] of [['ciphertext', data], ['receipt', receipt]]) {
     const ref = record[role];
-    const response = await reader.fetch('https://store.invalid/read', {
+    const response = await reader.fetch('https://content.invalid/2/files/download', {
+      method: 'POST', signal: AbortSignal.timeout(5000),
       headers: { 'Dropbox-API-Arg': JSON.stringify({ path: ref.path, rev: ref.rev }) }, redirect: 'manual',
     });
-    requireThat(response.ok);
-    const meta = JSON.parse(response.headers.get('x-meta'));
+    const raw = response.headers.get('Dropbox-API-Result');
+    requireThat(response.status === 200 && raw && raw.length <= 16384);
+    const meta = fileMetadata(JSON.parse(raw), ref.path);
     requireThat(meta.size === bytes.length && ['path', 'id', 'rev', 'size', 'hash'].every(k => meta[k] === ref[k]),
       'provider identity');
     const stored = Buffer.alloc(bytes.length);
