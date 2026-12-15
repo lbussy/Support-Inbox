@@ -4,7 +4,7 @@ Support Inbox is a proposed native macOS menu bar utility for reviewing diagnost
 
 ## Current status
 
-Phase 0 establishes the repository and engineering documentation. The proposed architecture uses Cloudflare Workers Free for bounded upload coordination and Dropbox for temporary encrypted storage. The Mac can be offline during intake. The design preserves anonymous reporting, local export, and project-specific validation while targeting $0 additional recurring infrastructure expense.
+Phases 0 and 1 are complete. The [contracts](Contracts/README.md) and [offline tests](Tests/Contracts/README.md) document and exercise synthetic submissions from both projects. The proposed architecture uses Cloudflare Workers Free for bounded upload coordination and Dropbox for temporary encrypted storage. The Mac can be offline during intake. The design preserves anonymous reporting, local export, and project-specific validation while targeting $0 additional recurring infrastructure expense.
 
 See the [documentation index](docs/README.md), [implementation plan](docs/implementation-plan.md), [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [roadmap](ROADMAP.md), and [security guidance](SECURITY.md).
 
@@ -22,4 +22,4 @@ The original experimental worktree is unnecessary for local qualification. No de
 
 ## Development planning
 
-Use the [implementation prompt](docs/development/implementation-prompt.md) with the complete plan for a separately authorized assignment. Phase 1 is the next proposed step.
+Use the [implementation prompt](docs/development/implementation-prompt.md) with the complete plan for a separately authorized assignment. Phase 2, the native macOS application foundation, is the next proposed step. See the [phase TODO list](TODO.md).

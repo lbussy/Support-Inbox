@@ -23,3 +23,20 @@ Provisional limits are 500 MiB outstanding, eight admissions per UTC day, six pe
 5. Verify partial session charges, expiry, provider cleanup, and revision-safe deletion separately. A documented lifetime alone proves no space recovery. Require durable local disposition, explicit cleanup approval, and confirmed provider outcome before releasing the corresponding liability.
 
 Preserve manual export and import if qualification fails. No silent transition to paid capacity or unrestricted links. See the [budget](cloudflare-free-budget.md), [recovery cases](wsprrypi-qualification.md), and [decision register](decisions/README.md).
+
+## Liability transitions
+
+Use nonnegative integer bytes. For each physically distinct exposure, charge the maximum outstanding liability once. A new reservation includes both ciphertext and exact receipt bytes. Move its charge between active, uncertain, committed pending, quarantined, and abandoned buckets. A replacement session or destination with independent residual liability needs a separate debit. Never count a confirmation as an extra copy of the same object. Track request and attempt counters independently of byte releases.
+
+Admission requires both configured capacity and fresh provider evidence. Subtract all liabilities and reserve from the configured allocation. From provider-reported free space subtract the reserve and any exposures not already reflected in that figure. Admit only up to the smaller remainder. If attribution is uncertain, conservatively charge the exposure again against provider availability or stop admissions. Never infer free space from the local database alone.
+
+| Event | Required ledger outcome |
+|---|---|
+| Identical active authorization replay | Same identity and existing charge. No renewed grant or new destination. |
+| Conflict or simultaneous operation | Reject or fence before side effects. Only the recorded owner may settle. |
+| Response lost or lease expired during a write | Retain the full outstanding debit as uncertain. Prevent unrelated progress until reconciled. |
+| Confirmed commit or quarantine | Transfer the charge to the corresponding bucket. Retain a separate unresolved charge for any missing counterpart or prior session still exposed. |
+| Abandoned session or unconfirmed deletion | Preserve liability. Expiry of the application capability alone changes no byte balance. |
+| Confirmed absence with no residual liability | Release exactly the reconciled charge once. Preserve replay protection through the applicable window. |
+
+For example, 1,024 ciphertext bytes and a 512-byte receipt consume 1,536 bytes in an otherwise empty test allocation of the same size. A replay adds zero. After an ambiguous write, all 1,536 bytes remain unavailable even if the local copy is complete. The [offline doubles](../Tests/Contracts/README.md) model these bookkeeping rules in one process. Atomic provider behavior, true available space, reclamation timing, and cross-instance contention remain qualification questions.

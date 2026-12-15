@@ -5,6 +5,9 @@ Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation
 ## Design and risk
 
 - [Architecture](architecture.md) describes the proposed data flow, trust checks, and operator decisions.
+- [Submission lifecycle](submission-lifecycle.md) separates possession, verification, and maintainer decisions.
+- [Cryptographic validation](cryptographic-validation.md) and [archive inspection](archive-inspection.md) define checks before review.
+- [Offline contract checks](../Tests/Contracts/README.md) explain how to reproduce the synthetic comparisons.
 - [Threat model](threat-model.md) maps each compromise to prevention and recovery.
 - [Storage abuse prevention](storage-abuse-prevention.md) defines the admission and recovery requirements.
 - [Cloudflare Free budget](cloudflare-free-budget.md) identifies the failed CPU gate and capacity assumptions.

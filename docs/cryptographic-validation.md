@@ -1,0 +1,15 @@
+# Cryptographic validation boundaries
+
+These requirements define acceptance for future implementations. The [offline tests](../Tests/Contracts/README.md) use synthetic identities, reference implementations, and in-memory trust assertions. They do not qualify an application or provider.
+
+1. Resolve the trusted project independently of client metadata. Require a current [authenticated declaration and completion](../Contracts/Common/declaration.md). Read at most the allowed receipt size and reject overflow. Hash the exact original bytes before parsing or normalization. Compare the expected length and digest. Verify each provider object’s role, namespace, destination, ID, revision, and metadata.
+2. Apply the closed [receipt contract](../Contracts/README.md), reject duplicate names and wrong types, and bind the project, case, artifact, logical name, and approved key. Treat all claimed hashes as assertions. Missing declarations block verification even if both stored files agree.
+3. Respect the lower applicable online ceiling. During a bounded download, compare actual bytes with the receipt and declaration. Reject premature EOF or an excess suffix. Calculate ordinary SHA-256 and Dropbox content hash independently. For the latter hash each consecutive 4 MiB block including a short tail, concatenate binary digests in order, and hash that sequence. Empty input hashes the empty sequence. Never add an empty tail to an exact multiple. Confirm provider metadata on return. Revision changes invalidate checks.
+4. Only after explicit authorization, use a maintained age implementation with a project-approved identity. Keep keys out of argv, logs, SQLite, and public temporary locations. Separate test and production secrets, authorization keys, and project recipients. Restrict key lookup during rotation. A matching key label or age prefix cannot establish successful decryption. Require authenticated EOF and successful process completion under time and actual output bounds.
+5. Keep plaintext private until complete. Compare decrypted archive size and SHA-256 with the receipt before [inspection](archive-inspection.md). On failure isolate partial output and never promote it. Release only inspected results for human review. A valid hash cannot authenticate a reporter.
+
+## Checks to preserve
+
+Test empty input, one byte, 4 MiB boundaries, multiple blocks, and project ceilings independently of submission validity. Include escaped duplicate keys, valid reserialization with a changed raw digest, a replacement pair, inconsistent ordinary and provider hashes, wrong recipient, missing identity, truncated ciphertext, corrupt final tag, and valid encryption around hostile archives. A byte mismatch detected before decryption must not be counted as an authentication-tag test. For the latter, use synthetic declarations recomputed over the intentionally corrupted ciphertext.
+
+[ADR-009](decisions/ADR-009.md) leaves the application’s age integration open. [ADR-011](decisions/ADR-011.md) leaves the authenticated delivery method open. Resolve key revocation, rotation, offline freshness, and backup recovery before trusting live records.

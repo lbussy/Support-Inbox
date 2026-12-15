@@ -5,7 +5,7 @@
 | Phase | Status | Work |
 |---:|:---:|---|
 | 0 | ✅ | Repository initialization and source reconciliation |
-| 1 | ▧ | Contracts, threat model, and synthetic test infrastructure |
+| 1 | ✅ | Contracts, threat model, and synthetic test infrastructure |
 | 2 | ▧ | Native macOS application foundation |
 | 3 | ▧ | Local persistence and processing coordinator |
 | 4 | ▧ | Cryptographic verification |

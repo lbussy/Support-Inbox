@@ -22,3 +22,9 @@ For each assessment, compare all tasks and prohibitions with evidence. Record se
 ## Documentation checks
 
 Review tracked diffs and untracked files separately. Inspect every repository-relative link outside fenced examples, including fragments. Check path spelling on a case-sensitive basis. Distinguish external URLs and historical source paths from portable internal links. Check UTF-8, final newlines, whitespace, and table structure. Ensure ignore rules exclude private samples without hiding source files or dependency locks. Verify the research snapshot using `shasum -a 256 -c validated-source.sha256` inside Development/Qualification. A matching checksum establishes byte identity only.
+
+## Phase 1 contract baseline
+
+Run the [offline contract checks](../Tests/Contracts/README.md) against pinned local clones. The suite compares both WsprryPi receipt writers, invokes the inspector, runs native QRSSMac manifest tests, checks all collection modes and the draft receipt, and exercises storage and declaration doubles. Test a missing reference by substituting a local repository without the pinned object. Require network denial followed by a nonzero Git failure before generated inputs are consumed.
+
+The [submission lifecycle](submission-lifecycle.md) and [threat cases](threat-model.md) define expected outcomes for subsequent integration tests. No local mock run qualifies production transport, parser isolation, or application recovery.

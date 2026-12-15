@@ -1,11 +1,20 @@
-# Contract ownership
+# Contract ownership and versioning
 
-Each producer owns its diagnostic format. Support Inbox owns profile selection, validation, and local dispositions. The future coordinator owns admission, byte accounting, and the authenticated declaration. Each boundary needs a separate version decision.
+Select a project from trusted intake configuration before interpreting untrusted bytes. Require a known version for each boundary. Reject unknown or incompatible versions independently. Never infer a new format from a filename, bypass an existing validator, or silently fall back from encrypted to legacy handling.
 
-| Boundary | Existing evidence | Before implementation |
+| Authority | Contract | Status |
 |---|---|---|
-| WsprryPi | Receipt v1 and TAR.GZ manifest | Preserve exact producer bytes and compare strict outcomes with the Python inspector. |
-| QRSSMac | Internal ZIP manifest v1 | Preserve collection modes. Define the future external receipt independently. |
-| Shared transport | Proposed declaration | Establish authenticated access, immutable bindings, provider revisions, and recovery semantics. |
+| WsprryPi producers and inspector | [Receipt v1 and inner diagnostic inventory](WsprryPi/receipt-v1.md) | Existing compatibility reference |
+| QRSSMac GUI | [ZIP and internal manifest v1](QRSSMac/manifest-v1.md) | Existing compatibility reference |
+| Future QRSSMac producer | [External v1 receipt](QRSSMac/receipt-v1.md) | Draft for synthetic testing |
+| Future coordinator | [Trusted declaration and completion](Common/declaration.md) | Required bindings, authentication mechanism open |
+| Support Inbox | [Lifecycle and classifications](../docs/submission-lifecycle.md) | Behavioral requirements, no application implementation |
 
-Use the [source review](../docs/existing-project-integration.md) and [decision register](../docs/decisions/README.md). Phase 1 must specify fields, limits, supported serializations, rejection rules, and version compatibility before coding. Do not infer support for an unknown version or redefine an existing schema silently.
+Document any incompatible change with a new explicit version and compatibility decision before deployment. Review both writers and readers. Reconcile positive and negative examples through the [offline comparison](../Tests/Contracts/README.md). Keep the current WsprryPi bytes and QRSSMac internal manifest intact.
+
+## Open decisions
+
+- [ADR-011](../docs/decisions/ADR-011.md) requires a trusted declaration. Choose authenticated delivery, replay rules, key rotation, and offline freshness. Historical evidence without a trusted binding remains distinguishable.
+- [ADR-012](../docs/decisions/ADR-012.md) requires producer review of proposed receipt fields, version syntax, identifier and key policy, and the provisional size ceiling.
+- [ADR-009](../docs/decisions/ADR-009.md) and [ADR-014](../docs/decisions/ADR-014.md) cover maintained age integration, isolation, metadata allowlists, and measured resource budgets. See [cryptographic checks](../docs/cryptographic-validation.md) and [archive safeguards](../docs/archive-inspection.md).
+- [ADR-010](../docs/decisions/ADR-010.md) and [ADR-013](../docs/decisions/ADR-013.md) require separate evidence for shared storage visibility, prefix mapping, storage liability, and provider recovery. See [remote accounting](../docs/storage-abuse-prevention.md).

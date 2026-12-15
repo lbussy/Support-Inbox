@@ -18,3 +18,15 @@ Assume an anonymous reporter controls the client, headers, hashes, archive, timi
 Rate limits cannot prevent all rejected requests from consuming shared capacity. Source pseudonyms may remain linkable. Receipt names and issue context can disclose private information even with encrypted payloads. Disable automatic external telemetry and crash submission by default. No automatic public posting or deletion.
 
 Exercise replay, concurrent leases, dropped responses, compromised pair replacement, disk exhaustion, cancellation, malicious archives, and cleanup races before qualification. Review unresolved risks and fail closed when evidence is missing. See [security reporting](../SECURITY.md), [storage controls](storage-abuse-prevention.md), and the [test strategy](testing.md).
+
+## Contract review cases
+
+| Failure injected | Required decision | Evidence boundary |
+|---|---|---|
+| Substitute both files while retaining a plausible case | Compare exact receipt and ciphertext commitments to an independently authenticated declaration. Stop on any changed role, ID, or revision. | [In-memory comparison](../Tests/Contracts/README.md) exercises mismatches. Authentication, key revocation, and replay sequences remain open. |
+| Submit valid hashes with a different project or recipient | Bind the project before parsing. Refuse cross-project key lookup or fallback. | Synthetic binding checks cover declarations. Production key isolation remains pending. |
+| Misrepresent a partial collection as a complete success | Reconcile mode with attempted and succeeded flags. Preserve valid partial evidence with a warning. | Native mode fixtures and contradictory test records cover the contract. |
+| Deliver plaintext from a failing decryptor or forge member sizes | Never release unauthenticated output. Bound actual processing and enforce destination safety. | [Cryptographic](cryptographic-validation.md) and [archive](archive-inspection.md) requirements await implementation. |
+| Interrupt a transfer, delete, or revision-bound download | Preserve liabilities and stale evidence until the exact operation is reconciled. | Mock accounting and revision checks cover the decision. Durable crash recovery and provider behavior remain pending. |
+
+For every failure, distinguish the affected [verification result and disposition](submission-lifecycle.md). Treat synthetic test success as evidence only of the exercised boundary.
