@@ -51,7 +51,20 @@ test('project identity and ledger namespace survive reopening and reject peer pr
   assert.throws(() => a.ledger.admit(service(pi).request(f), 'origin'), /proof/);
   const g = a.admit(f);
   assert.throws(() => b.ledger.cancel(g.id, pi, g.grants.cancel), /unknown/);
-  assert.ok(a.ledger.edit(g.id, j => j.path).startsWith('/Support Bundle Intake/WsprryPi/Incoming/'));
+  assert.ok(a.ledger.edit(g.id, j => j.path).startsWith('/Project Support/WsprryPi/Incoming/'));
+});
+
+test('a previous root cannot resume or replay but its reservation stays charged', () => {
+  const a = service(pi), f = fixture(pi), request = a.request(f);
+  const grant = a.ledger.admit(request, 'origin');
+  // Simulate reopening a job persisted by the previous offline build.
+  a.ledger.edit(grant.id, job => {
+    job.path = job.path.replace('/Project Support/', '/Support Bundle Intake/');
+  });
+  const reopened = a.open();
+  assert.throws(() => reopened.admit(request, 'origin'), /conflict/);
+  assert.throws(() => reopened.cancel(grant.id, pi, grant.grants.cancel), /destination/);
+  assert.equal(reopened.accounting().active, charge(f));
 });
 
 test('full projects cannot borrow, including the last receipt byte', () => {

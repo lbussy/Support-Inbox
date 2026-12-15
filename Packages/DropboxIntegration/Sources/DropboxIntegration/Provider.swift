@@ -53,7 +53,7 @@ enum IntakeEnvironment: String, Sendable {
     func folder(_ project: Project) -> String {
         let prefix = self == .qualification ? "_Qualification/" : ""
         let name = project == .wsprrypi ? "WsprryPi" : "QRSSMac"
-        return "/Support Bundle Intake/" + prefix + name + "/Incoming"
+        return "/Project Support/" + prefix + name + "/Incoming"
     }
 }
 

@@ -121,7 +121,7 @@ test('no overwrite on conflicting finish, no retry on absence alone', async () =
   const f = fixture();
   const g = admit(f);
   await transfer(api, f, g);
-  const path = '/Support Bundle Intake/WsprryPi/Incoming/' + g.id + '/' + JSON.parse(f.receipt).encrypted_filename;
+  const path = '/Project Support/WsprryPi/Incoming/' + g.id + '/' + JSON.parse(f.receipt).encrypted_filename;
   const original = { result: { path, id: 'id:existing' } };
   sink.objects.set(path, original);
   await assert.rejects(complete(api, f, g));

@@ -83,6 +83,8 @@ export class Ledger {
       requireThat(row, 'unknown');
       const job = JSON.parse(row.data);
       requireThat(job.declaration.project === this.project, 'partition');
+      requireThat(job.id === id && job.path === this.#part.root + id + '/' + job.declaration.filename,
+        'destination');
       const result = fn(job, now);
       if (JSON.stringify(job) !== row.data) this.#save(job);
       return result;
@@ -92,7 +94,8 @@ export class Ledger {
   allowed(job, now) {
     const d = job.declaration;
     const rule = this.#policy.issues.get(d.issue);
-    return d.project === this.project && this.#policy.enabled === true && this.#policy.projects.get(d.project) === d.key &&
+    return job.path === this.#part.root + job.id + '/' + d.filename &&
+      d.project === this.project && this.#policy.enabled === true && this.#policy.projects.get(d.project) === d.key &&
       (d.issue === null ? this.#policy.anonymous === true :
         rule?.open === true && rule.locked === false && rule.pullRequest === false &&
         rule.denied === false && positive(rule.expires) && now < rule.expires) &&

@@ -16,7 +16,7 @@ export function partition(project, stage) {
   const environment = stage === 'intake' ? 'intake' : 'qualification';
   const full = environment === 'intake';
   const pilot = stage === 'pilot';
-  const root = '/Support Bundle Intake/' + (full ? '' : '_Qualification/') +
+  const root = '/Project Support/' + (full ? '' : '_Qualification/') +
     profiles.get(project).folder + '/Incoming/';
   return Object.freeze({ project, environment, root, daily: 4, concurrent: 1,
     initial: row.base * MiB, stage,

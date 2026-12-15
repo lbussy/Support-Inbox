@@ -188,15 +188,17 @@ private func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
 }
 
 @Test func projectAndQualificationIsolation() async throws {
-    #expect(project.folder == "/Support Bundle Intake/WsprryPi/Incoming")
-    #expect(Project.qrssmac.folder == "/Support Bundle Intake/QRSSMac/Incoming")
-    let testRoot = "/Support Bundle Intake/_Qualification/WsprryPi/Incoming"
+    #expect(project.folder == "/Project Support/WsprryPi/Incoming")
+    #expect(Project.qrssmac.folder == "/Project Support/QRSSMac/Incoming")
+    let testRoot = "/Project Support/_Qualification/WsprryPi/Incoming"
     #expect(IntakeEnvironment.qualification.folder(project) == testRoot)
+    #expect(IntakeEnvironment.qualification.folder(.qrssmac) == "/Project Support/_Qualification/QRSSMac/Incoming")
     let foreign = Entry(tag: "folder", path: testRoot + "/case")
     try await fixture { root, mock in
         let store = try Coordinator(root: root)
         let source = Discovery(provider: mock, store: store)
-        for path in [testRoot, Project.qrssmac.folder, "/Support/WsprryPi/Incoming"] {
+        for path in [testRoot, Project.qrssmac.folder, "/Support/WsprryPi/Incoming",
+                     "/Support Bundle Intake/WsprryPi/Incoming"] {
             await mock.add([Entry(tag: "folder", path: path + "/case")], "bad")
             #expect(await source.sync(project) == .review)
         }

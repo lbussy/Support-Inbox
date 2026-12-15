@@ -26,7 +26,7 @@ Dropbox will provide temporary encrypted storage and transport.
 
 The architecture must allow reporters to submit diagnostics while the maintainer's Mac is offline. Processing will resume automatically when the Mac becomes available.
 
-One Support Inbox application processes all projects. Each project deploys the same coordinator code in its own Cloudflare account and writes to its own directory under `/Support Bundle Intake/`. New projects supply a reviewed validation profile, deployment configuration, credentials, and an explicit share of the storage budget.
+One Support Inbox application processes all projects. Each project deploys the same coordinator code in its own Cloudflare account and writes to its own directory under `/Project Support/`. New projects supply a reviewed validation profile, deployment configuration, credentials, and an explicit share of the storage budget.
 
 ---
 
@@ -256,8 +256,8 @@ The initial project will not:
 
 | Cloudflare account | Planned responsibilities | Dropbox intake path |
 |---|---|---|
-| WsprryPi | `wsprrypi.net`, proposed `apt.wsprrypi.net` redirects, and proposed `support.wsprrypi.net` intake | `/Support Bundle Intake/WsprryPi/Incoming/` |
-| QRSSMac | Future domain, distribution, and support. Account creation deferred | `/Support Bundle Intake/QRSSMac/Incoming/` |
+| WsprryPi | `wsprrypi.net`, proposed `apt.wsprrypi.net` redirects, and proposed `support.wsprrypi.net` intake | `/Project Support/WsprryPi/Incoming/` |
+| QRSSMac | Future domain, distribution, and support. Account creation deferred | `/Project Support/QRSSMac/Incoming/` |
 
 The [Gate C snapshot](phase-7-authorization.md#wsprrypi-gate-c-snapshot) confirms the active WsprryPi zone and Free account. At inspection, the personal account hosted the beta issuer and neither proposed hostname appeared in the zone. Under [ADR-021](decisions/ADR-021.md), Cloudflare handles APT DNS, TLS, and redirects to GitHub-hosted releases. WsprryPi owns repository signing and must verify metadata and package paths separately. No APT Worker is assumed.
 
@@ -1240,22 +1240,22 @@ Do not grant deletion authority merely to simplify discovery or verification.
 ## 14.3 Shared Dropbox root and project directories
 
 ```text
-/Support Bundle Intake/
+/Project Support/
 ├── WsprryPi/
 │   └── Incoming/
 │       └── <submission-id>/
 │           ├── <artifact>.tar.gz.age
-│           └── <artifact>.receipt.json
+│           └── <artifact>.tar.gz.age.receipt.json
 └── QRSSMac/
     └── Incoming/
         └── <submission-id>/
             ├── <artifact>.zip.age
-            └── <artifact>.receipt.json
+            └── <artifact>.zip.age.receipt.json
 ```
 
-The shared root is `/Support Bundle Intake/`. Each supported application has its own directory directly beneath it. Preserve the existing WsprryPi incoming location and files. The submission-level layout and filenames remain subject to producer compatibility checks. Keep discovery cursors scoped to the project and environment. Never enumerate the common root as a single inbox.
+The shared root is `/Project Support/`. Each supported application has its own directory directly beneath it. The previous `/Support Bundle Intake/` root belongs to the beta workflow. Preserve its paths and contents in place. Never use it as an automatic fallback. A new root requires fresh discovery state and separately authorized configuration. The example shows the offline coordinator’s naming convention. It appends `.receipt.json` to the encrypted filename. Verify producer compatibility before live use and preserve existing receipt bytes. Keep discovery cursors scoped to the project and environment. Never enumerate the common root as a single inbox.
 
-For qualification only, propose `/Support Bundle Intake/_Qualification/<project>/Incoming/`. Exclude this tree from normal discovery. No folder creation or migration follows from this plan.
+For synthetic qualification only, use `/Project Support/_Qualification/<project>/Incoming/`. Exclude this tree from normal discovery. No folder creation or migration follows from this plan.
 
 The reporter must never select the remote path.
 
@@ -2083,7 +2083,7 @@ Live Dropbox validation requires separate authorization.
 - Implement durable offset accounting.
 - Implement replay and concurrency protection.
 - Implement static project reservations and enforce the aggregate limits in Section 6.6 across independent deployments.
-- Adapt the Phase 7.3 single-authority rehearsal to independent project ledgers. Replace the provisional `/Support/` paths in the Worker, Mac, and fixtures together. Rerun compatibility and offline recovery tests before live testing.
+- Adapt the Phase 7.3 single-authority rehearsal to independent project ledgers. Verify the [destination contract](../Contracts/Common/declaration.md#dropbox-destination-binding) in the Worker, Mac, and fixtures together. Rerun compatibility and offline recovery tests before live testing.
 - Reconcile the authorization plan with per-account deployments, credentials, isolation, and resource limits. Partition the proposed outstanding storage caps across deployments before testing. The shares must sum to at most 80 MiB during F1 and 208 MiB during F2, including residual F1 liabilities. Charge each test reservation against both its test share and its project ceiling. Divide the separate traffic and operation budgets across deployments as well. Measure CPU and Free-plan compliance independently for each target account. Recheck each target account under Gate C before Gate E.
 - Implement uncertain-provider-operation recovery.
 - Implement authenticated completion records.

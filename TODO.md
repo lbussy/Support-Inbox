@@ -37,7 +37,7 @@
 
 - ✅ Record [ADR-019](docs/decisions/ADR-019.md) and update the [authorization plan](docs/phase-7-authorization.md) with separate campaign limits and retained pilot liabilities.
 - ✅ Run one coordinator codebase with separate local Workers, credentials, and SQLite ledgers. Test concurrent grants, receipt-inclusive ceilings, stale headroom, reallocation, and rollback.
-- ✅ Align the Worker, Mac discovery, and fixtures on `/Support Bundle Intake/<project>/Incoming/`. Isolate `_Qualification/` and preserve existing files.
+- ✅ Align the Worker, Mac discovery, and fixtures on `/Project Support/<project>/Incoming/`. Isolate `_Qualification/` and preserve existing files.
 - ✅ Validate aggregate reporting and run [offline regressions](docs/option-a.md). Verify the unsigned Debug build in Xcode.
 - ▧ Confirm the 200 MiB and 250 MiB allocations, 50 MiB reserve, provider floor, and traffic limits. Keep the deferred QRSSMac share unavailable.
 - ▧ Resume Gate D only with authorization. Verify actual credential isolation and obtain separate deployment and benchmark approvals under Gates E and F. Resolve any sample shortfall before claiming qualification.

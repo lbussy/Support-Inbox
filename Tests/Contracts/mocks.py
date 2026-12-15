@@ -45,7 +45,8 @@ class Declaration:
 
     @property
     def destination(self):
-        return f"/{self.project}/Incoming/{self.submission}/"
+        folder = {"wsprrypi": "WsprryPi", "qrssmac": "QRSSMac"}[self.project]
+        return f"/Project Support/{folder}/Incoming/{self.submission}/"
 
 
 class Coordinator:

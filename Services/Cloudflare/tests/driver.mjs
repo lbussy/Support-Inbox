@@ -110,7 +110,7 @@ async function exercise(bindings, credentials, project, pilot) {
     const pin = { issuer: 'local-' + project, audience: 'support-inbox', namespace: 'qualification',
       sequence: 1, project, id, declarationHash: binding, ciphertext, receipt: meta };
     const folder = project === 'wsprrypi' ? 'WsprryPi' : 'QRSSMac';
-    const path = '/Support Bundle Intake/_Qualification/' + folder + '/Incoming/' + id + '/' + JSON.parse(receipt).encrypted_filename;
+    const path = '/Project Support/_Qualification/' + folder + '/Incoming/' + id + '/' + JSON.parse(receipt).encrypted_filename;
     requireThat(ciphertext.path === path && meta.path === path + '.receipt.json');
     await verifyPair(env.READ, env.PUBLIC, signed, pin, data, receipt);
     if (!pilot) {

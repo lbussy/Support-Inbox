@@ -2,6 +2,8 @@
 
 Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation plan](implementation-plan.md) for requirements, and the [implementation prompt](development/implementation-prompt.md) for execution boundaries. The [decision register](decisions/README.md) tracks unresolved questions.
 
+- [WsprryPi APT handoff](development/wsprrypi-apt-handoff.md) covers Cloudflare ownership, GitHub distribution, and Dropbox boundaries.
+
 ## Design and risk
 
 - [Local macOS development](development.md) covers the build, manual imports, UI checks, and a worked example of adding a sample project.

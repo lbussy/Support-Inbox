@@ -213,11 +213,20 @@ class Contracts(unittest.TestCase):
         d = declaration(raw, cipher)
         storage = Storage()
         path = d.destination + d.filename
+        self.assertEqual(d.destination, f"/Project Support/QRSSMac/Incoming/{d.submission}/")
+        pi = replace(d, project="wsprrypi")
+        self.assertEqual(pi.destination, f"/Project Support/WsprryPi/Incoming/{pi.submission}/")
         receipt_path = path + ".receipt.json"
         file = storage.put(path, cipher)
         meta = storage.put(receipt_path, raw)
         done = Completion(d, (path, file.file_id, 1), (receipt_path, meta.file_id, 1), "committed")
         self.assertEqual(retrieve(storage, done, d, proposed), "transport_verified")
+        for root in ("/Support Bundle Intake/", "/Project Support/_Qualification/"):
+            for role in ("ciphertext_ref", "receipt_ref"):
+                target, identity, revision = getattr(done, role)
+                wrong = (target.replace("/Project Support/", root), identity, revision)
+                with self.assertRaisesRegex(ValueError, "^destination_mismatch$"):
+                    retrieve(storage, replace(done, **{role: wrong}), d, proposed)
         for state in ("pending", "uncertain", "rejected", "expired", None):
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 retrieve(storage, replace(done, state=state), d, proposed)

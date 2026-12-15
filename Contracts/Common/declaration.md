@@ -14,6 +14,10 @@ This is a logical contract for new encrypted submissions. The final authenticate
 
 An exact idempotent authorization replay may recover its existing outcome without allocating a second destination. A conflicting replay must fail closed. Reusing an artifact within a project requires comparison with the prior declaration before any new acceptance. Different projects never share deduplication authority, secrets, or keys. Bind opaque operation capabilities separately, with at least 256 random bits. Retain digests instead of raw bearer values. Do not expose provider credentials, session IDs, or authorization material in the receipt.
 
+## Dropbox destination binding
+
+For new submissions, map `wsprrypi` to `WsprryPi` and `qrssmac` to `QRSSMac`. The trusted deployment selects either `/Project Support/<project>/Incoming/` for intake or `/Project Support/_Qualification/<project>/Incoming/` for synthetic qualification. Append the server-issued submission directory and the exact role filenames. Bind both paths to their original project, environment, and namespace. Reject a previous root or a mismatched destination before resuming work. Preserve unresolved charges. A root change never rewrites an authenticated record or changes producer receipt bytes.
+
 ## Authenticated completion
 
 The immutable declaration is accompanied by a separately authenticated monotonic completion record for the same identity and declaration digest. Define the digest over the exact authenticated declaration bytes once the encoding is selected. At minimum distinguish pending, uncertain, committed, rejected, and expired. A committed pair requires both roles with exact namespace, path, provider file ID, revision, actual size, and provider content hash. No pending or conflicting attempt may be presented as complete. Never infer successful rollback from expiry.

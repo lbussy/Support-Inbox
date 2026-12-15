@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Adopted `/Project Support/` for new offline intake and qualification paths. Existing Dropbox folders and beta submissions remain untouched.
+
 - Separated offline WsprryPi and QRSSMac coordinator deployments, partitioned capacity, and aligned Mac discovery with the shared Dropbox root.
 
 - Added an offline experimental Worker, SQLite Durable Object adapter, synthetic pilot driver, and read-only verification harness.
