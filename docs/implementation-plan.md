@@ -1,6 +1,6 @@
 # Support Inbox — Comprehensive Implementation Plan
 
-> This is the supplied proposal. Its authorization status, checkout assumptions, and Section 27 prompt describe the initial handoff. See the [roadmap](../ROADMAP.md), [current execution prompt](development/implementation-prompt.md), and [preservation inventory](qualification-inventory.md) for present status and replacements for the historical worktree. Source paths are relative to the named repository. No phase is authorized by this document.
+> This plan incorporates the owner's selection of Option A for application-specific Cloudflare accounts, fixed storage partitions, and a shared Dropbox root. Its authorization status, checkout assumptions, and Section 27 prompt describe the initial handoff. See the [roadmap](../ROADMAP.md), [current execution prompt](development/implementation-prompt.md), and [preservation inventory](qualification-inventory.md) for present status and replacements for the historical worktree. Source paths are relative to the named repository. No phase is authorized by this document.
 
 - **Repository:** [lbussy/Support-Inbox](https://github.com/lbussy/Support-Inbox)
 - **Application name:** Support Inbox
@@ -26,9 +26,7 @@ Dropbox will provide temporary encrypted storage and transport.
 
 The architecture must allow reporters to submit diagnostics while the maintainer's Mac is offline. Processing will resume automatically when the Mac becomes available.
 
-The initial implementation will support WsprryPi and QRSSMac through separate project-specific validation profiles, with common infrastructure shared between them.
-
-The design must accommodate additional projects without requiring another application or duplicating the underlying intake infrastructure.
+One Support Inbox application processes all projects. Each project deploys the same coordinator code in its own Cloudflare account and writes to its own directory under `/Support Bundle Intake/`. New projects supply a reviewed validation profile, deployment configuration, credentials, and an explicit share of the storage budget.
 
 ---
 
@@ -254,6 +252,15 @@ The initial project will not:
 
 # 5. System architecture
 
+**Option A — selected.** Each project owns its domain, public endpoints, Worker, and SQLite-backed Durable Object ledger. The Support Inbox repository maintains one reusable coordinator implementation. There is no central support Cloudflare account or cross-account reservation service. The Mac will report combined usage and can remain offline during intake. The Phase 7.3 rehearsal used a single ledger. The per-project deployment model still needs implementation and qualification.
+
+| Cloudflare account | Planned responsibilities | Dropbox intake path |
+|---|---|---|
+| WsprryPi | `wsprrypi.net`, planned APT distribution, and WsprryPi support | `/Support Bundle Intake/WsprryPi/Incoming/` |
+| QRSSMac | QRSSMac domain, distribution, and QRSSMac support | `/Support Bundle Intake/QRSSMac/Incoming/` |
+
+Deploy one project per configuration. Bind its project identity, endpoint, signing authority, ledger, provider grant, and allowed destination together. Reject another project's declarations, paths, and capabilities. Keep APT signing keys and publication permissions separate from diagnostic intake. Preserve the existing WsprryPi issuer until a separately authorized cutover. Domain moves, APT setup, and producer changes are outside this decision.
+
 ```text
  ┌──────────────────────┐       ┌──────────────────────┐
  │      WsprryPi        │       │       QRSSMac        │
@@ -264,20 +271,14 @@ The initial project will not:
  │ Generate receipt     │       │ Generate receipt     │
  └──────────┬───────────┘       └──────────┬───────────┘
             │                              │
+            ▼                              ▼
+ ┌──────────────────────┐       ┌──────────────────────┐
+ │ WsprryPi account     │       │ QRSSMac account      │
+ │ Worker + ledger      │       │ Worker + ledger      │
+ │ WsprryPi allocation  │       │ QRSSMac allocation   │
+ └──────────┬───────────┘       └──────────┬───────────┘
+            │     Bounded transfers        │
             └──────────────┬───────────────┘
-                           │
-                           ▼
-              ┌─────────────────────────┐
-              │   Cloudflare Workers    │
-              │                         │
-              │ Authorization           │
-              │ Abuse protection        │
-              │ Quota reservation       │
-              │ Upload coordination     │
-              │ Submission ledger       │
-              └────────────┬────────────┘
-                           │
-                   Bounded transfer
                            │
                            ▼
               ┌─────────────────────────┐
@@ -471,7 +472,7 @@ These are conservative proposed starting values. Confirm them against actual Dro
 | Per-project submissions per UTC day | 6 |
 | Active concurrent submissions | 2 |
 | Active transfer operations per submission | 1 |
-| Total reserved and pending remote storage | 500 MiB |
+| Combined intake budget including unallocated reserve | 500 MiB |
 | Submission authorization lifetime | 30 minutes |
 | Maximum active upload lifetime | 60 minutes |
 | Transfer retries | 3 per unit |
@@ -484,17 +485,26 @@ The proposed reservation lifetimes must be tested against slow upload connection
 
 ## 6.6 Storage reservation accounting
 
-Maintain a durable accounting model for:
+**Static partitions — selected.** The amounts below are proposed starting limits pending capacity verification and approval. Each deployment enforces only its own allocation. No Worker can borrow another project's unused bytes or draw from the reserve.
+
+| Allocation | Proposed ceiling |
+|---|---:|
+| WsprryPi | 200 MiB |
+| QRSSMac | 250 MiB |
+| Unallocated safety reserve | 50 MiB |
+| **Total** | **500 MiB** |
+
+The two ledgers may charge at most 450 MiB combined. Deduct the 50 MiB once when assigning project ceilings. Include ciphertext and exact receipt bytes in every reservation. Count each liability once as it moves between states. Use this calculation independently in each project ledger.
 
 ```text
-Available intake capacity
-    = Configured intake capacity
+Available project capacity
+    = Assigned project ceiling
     - Pending committed objects
     - Active upload reservations
     - Uncertain transfer reservations
     - Quarantined remote objects
     - Abandoned session allowance
-    - Safety reserve
+    - Any additional project-specific safety margin
 ```
 
 Authorization must fail closed when capacity cannot be established.
@@ -503,7 +513,11 @@ Releasing a reservation requires confirmed expiration without residual liability
 
 Downloading a submission to the Mac does not independently authorize releasing remote storage capacity.
 
-The system must also account for the Dropbox account's actual available capacity and unrelated storage use. Use a dedicated storage allocation where possible.
+The Dropbox account also holds unrelated data. Check fresh provider headroom before admission. Protect the account free-space floor independently of the unallocated intake reserve. Before granting a reservation, subtract the account floor, local liabilities that may be absent from the balance, and the maximum additional exposure of every other partition from the reported free bytes. Use the full ceiling for each other partition unless a lower bound on already reflected, still charged bytes can be proved. A snapshot of another ledger cannot rule out simultaneous grants. Include the proposed reservation in the capacity check and record it atomically with the local quota debit. Deny admission if either the project budget or account headroom is insufficient or uncertain. Folder names alone cannot enforce storage or permissions.
+
+Maintain one reviewed allocation schedule across deployments. For a transfer of capacity, stop new grants on the donor, reconcile outstanding liabilities, wait until they fit within the reduced allocation, enforce and verify its lower ceiling across all active versions, then raise the recipient ceiling. Prevent stale deployments or rollbacks from restoring old allowances. A new project starts with zero capacity. Preserve outstanding charges during account moves and cutovers.
+
+Apply the same discipline to the aggregate daily and concurrency limits in Section 6.5. Assign project limits whose sums stay within eight admissions per UTC day and two concurrent submissions, with at most six daily per project. The exact split remains open. Do not reset consumed allowances during a cutover. Verify emergency shutdown across every deployment. Support Inbox must flag missing or stale project totals instead of counting them as zero.
 
 ## 6.7 Additional abuse controls
 
@@ -565,7 +579,7 @@ References:
 
 ## 7.1 Illustrative workload
 
-Assume eight 25 MiB submissions per day using 256 KiB transfer units.
+Assume eight 25 MiB submissions across projects per day using 256 KiB transfer units. This is an aggregate traffic example. Evaluate admission separately against each partition, including receipts and prior backlog. A daily count allowance does not guarantee space.
 
 | Activity | Daily operations |
 |---|---:|
@@ -618,7 +632,7 @@ The architecture must remain functional without:
 - A paid database.
 - A third-party hosted processing service.
 
-Validate the account's actual effective plan before external qualification.
+Validate each target account's effective plan, available telemetry, and remaining quotas independently before external qualification. Include APT and other distribution traffic wherever it consumes the same limits. The earlier personal-account snapshot does not qualify a project account. Never pool Free allowances across accounts.
 
 ---
 
@@ -1200,7 +1214,7 @@ Use an OAuth authorization code flow with PKCE and background access through ref
 
 Reference: [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide)
 
-Prefer a dedicated application-scoped Dropbox storage boundary.
+Reuse the existing WsprryPi Shared Support Intake registration under its current name. The Dropbox account is mixed-use. Keep project writer grants separate and give Support Inbox only read access. Document residual account-wide exposure and verify effective permissions before live use.
 
 Confirm that the upload coordinator and Support Inbox can securely access the same intended storage namespace without unnecessary access to unrelated Dropbox data. Separate Dropbox applications with App Folder access may have different isolated folders.
 
@@ -1221,10 +1235,10 @@ The first Support Inbox Dropbox integration should be read-only.
 
 Do not grant deletion authority merely to simplify discovery or verification.
 
-## 14.3 Proposed remote organization
+## 14.3 Shared Dropbox root and project directories
 
 ```text
-Support/
+/Support Bundle Intake/
 ├── WsprryPi/
 │   └── Incoming/
 │       └── <submission-id>/
@@ -1237,7 +1251,9 @@ Support/
             └── <artifact>.receipt.json
 ```
 
-This layout is provisional and must be reconciled with existing WsprryPi filename and destination requirements.
+The shared root is `/Support Bundle Intake/`. Each supported application has its own directory directly beneath it. Preserve the existing WsprryPi incoming location and files. The submission-level layout and filenames remain subject to producer compatibility checks. Keep discovery cursors scoped to the project and environment. Never enumerate the common root as a single inbox.
+
+For qualification only, propose `/Support Bundle Intake/_Qualification/<project>/Incoming/`. Exclude this tree from normal discovery. No folder creation or migration follows from this plan.
 
 The reporter must never select the remote path.
 
@@ -2064,7 +2080,9 @@ Live Dropbox validation requires separate authorization.
 - Implement local authorization and quota simulations.
 - Implement durable offset accounting.
 - Implement replay and concurrency protection.
-- Implement storage reservations.
+- Implement static project reservations and enforce the aggregate limits in Section 6.6 across independent deployments.
+- Adapt the Phase 7.3 single-authority rehearsal to independent project ledgers. Replace the provisional `/Support/` paths in the Worker, Mac, and fixtures together. Rerun compatibility and offline recovery tests before live testing.
+- Reconcile the authorization plan with per-account deployments, credentials, isolation, and resource limits. Partition the proposed outstanding storage caps across deployments before testing. The shares must sum to at most 80 MiB during F1 and 208 MiB during F2, including residual F1 liabilities. Charge each test reservation against both its test share and its project ceiling. Divide the separate traffic and operation budgets across deployments as well. Measure CPU and Free-plan compliance independently for each target account. Recheck each target account under Gate C before Gate E.
 - Implement uncertain-provider-operation recovery.
 - Implement authenticated completion records.
 - Establish local capacity estimates.
@@ -2075,7 +2093,8 @@ Live Dropbox validation requires separate authorization.
 - Actual transfer limits are enforced.
 - Oversized objects cannot be committed.
 - Replays cannot duplicate storage.
-- Storage reservations remain bounded.
+- Storage reservations remain bounded when both projects admit work concurrently, the Mac is offline, one partition fills, unrelated Dropbox usage grows, or a deployment rolls back.
+- Tests demonstrate that receipt bytes count toward partition exhaustion, stale free-space readings block grants, cross-project requests fail, reallocation preserves liabilities, aggregate reports flag stale data, and normal discovery excludes qualification paths.
 - Anonymous eligibility and abuse controls remain operational.
 - CPU thresholds are satisfied.
 - Actual provider behavior is qualified.
@@ -2396,6 +2415,7 @@ Initial proposed records:
 | ADR-016 | macOS signing and distribution | Open |
 | ADR-017 | Repository software license | Owner decision |
 | ADR-018 | GitHub integration | Deferred |
+| ADR-019 | Project-owned Cloudflare deployments, static storage partitions, and shared Dropbox root | Selected in this plan, separate record pending |
 
 ---
 
@@ -2410,7 +2430,7 @@ They must be resolved before their dependent implementation or production activi
 | Software license | Owner selection |
 | Minimum macOS version | Current supported maintainer environment |
 | Application bundle identifier | Dedicated reverse-DNS identifier |
-| Dropbox storage account | Dedicated application boundary where practical |
+| Dropbox access isolation | Verify grants and residual exposure on the existing mixed-use account |
 | Existing Dropbox content migration | Preserve in place until explicitly authorized |
 | QRSSMac maximum upload size | Provisional 50 MiB pending evidence |
 | Initial automatic decryption | Disabled |
@@ -2421,7 +2441,7 @@ They must be resolved before their dependent implementation or production activi
 | Legacy ZIP intake | Explicit manual import |
 | Public upload mechanism | Bounded sessions pending qualification |
 | Branding and icon | Separate native macOS design exercise |
-| Remote storage budget | Provisional 500 MiB pending account review |
+| Remote storage budget | Confirm the proposed 200 MiB / 250 MiB split and 50 MiB reserve against actual headroom |
 
 ---
 
@@ -2440,7 +2460,7 @@ They must be resolved before their dependent implementation or production activi
 | Changed provider object after verification | High | File identity and revision checks |
 | Silent evidence loss | High | Durable state and conservative recovery |
 | Receipt contract incompatibility | High | Differential producer/validator testing |
-| Offline backlog growth | High | Global reservations and backpressure |
+| Offline backlog growth | High | Fixed project ceilings, shared headroom checks, and backpressure |
 | Excessive local disk consumption | High | Staging limits and free-space reserve |
 | Sensitive notification leakage | Medium | Minimal notification content |
 | Duplicate submissions | Medium | Durable idempotency |
