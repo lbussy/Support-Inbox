@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added local cryptographic verification for WsprryPi v1 and the proposed QRSSMac receipt. Offline tests cover raw receipt binding, both file hashes, explicit age decryption, and failure containment.
+
 - Added a private SQLite ledger for synthetic jobs, bounded retry and activity history, local storage accounting, and process interruption checks.
 
 - Added a native macOS menu bar shell with a searchable sample inbox, settings, optional login launch, session activity, and local lifecycle tests.

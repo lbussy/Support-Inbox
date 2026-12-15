@@ -13,7 +13,10 @@ temp=$(mktemp -d /private/tmp/si-contracts.XXXXXXXX)
 trap 'rm -rf -- "$temp"' EXIT
 cd "$temp"
 mkdir reference runs lab
-cp "$root"/Tests/Contracts/{checks.py,mocks.py} .
+cp "$root"/Tests/Contracts/{checks.py,mocks.py,crypto.py,CryptoProbe.swift} .
+mkdir persistence security
+cp "$root"/Packages/IntakePersistence/Sources/IntakePersistence/*.swift persistence/
+cp "$root"/Packages/IntakeSecurity/Sources/IntakeSecurity/*.swift security/
 cp "$root"/Tests/Fixtures/{generate.py,ManifestFixture.swift} .
 cp "$root"/Development/Qualification/lab/fixtures.py lab/
 mkdir lab/receipt-check
@@ -47,7 +50,7 @@ done
 python3 --version
 swiftc --version
 age --version
-shasum -a 256 checks.py mocks.py generate.py ManifestFixture.swift reference/* lab/fixtures.py lab/receipt-check/*
+shasum -a 256 crypto.py CryptoProbe.swift security/*.swift persistence/*.swift checks.py mocks.py generate.py ManifestFixture.swift reference/* lab/fixtures.py lab/receipt-check/*
 (cd lab && python3 -I fixtures.py "$FIXTURES" && python3 -I receipt-check/check.py)
 swiftc -module-cache-path "$TMPDIR/cache" reference/*.swift -o manifest-tests
 ./manifest-tests
@@ -55,4 +58,13 @@ echo "Pinned QRSSMac manifest suite passed"
 swiftc -module-cache-path "$TMPDIR/cache" reference/SupportBundleManifest.swift ManifestFixture.swift -o manifest-fixture
 ./manifest-fixture
 python3 -sB checks.py
+python3 -sB crypto.py
+swiftc -swift-version 6 -module-cache-path "$TMPDIR/cache" -emit-module -emit-library \
+    -module-name IntakePersistence persistence/*.swift -o "$TMPDIR/libIntakePersistence.dylib"
+swiftc -swift-version 6 -module-cache-path "$TMPDIR/cache" -parse-as-library -I . -L . \
+    -lIntakePersistence security/*.swift CryptoProbe.swift -o crypto-probe
+python3 -I - <<'PY'
+import subprocess
+subprocess.run(["./crypto-probe"], check=True, timeout=120)
+PY
 OFFLINE

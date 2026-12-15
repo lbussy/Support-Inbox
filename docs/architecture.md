@@ -19,7 +19,7 @@ The Mac needs no public listener. The first Dropbox client should have read-only
 
 A proposed SwiftUI and AppKit shell owns the menu bar, inbox, settings, and optional login launch. Closing the window leaves monitoring available. Keep status accessible without color and avoid sensitive notification text. Use explicit interfaces for the coordinator, provider, Keychain, cryptographic operations, archive inspection, project profiles, persistence, retention, and alerts. Replace external dependencies with deterministic mocks in routine tests.
 
-The local SQLite layer serializes schema setup, jobs, revision identities, and bounded activity history. Verification remains unchecked in the ledger. The independent UI examples illustrate future verification outcomes. Keep secrets in Keychain and diagnostic contents in restricted application storage outside synchronized folders. Reconcile interrupted downloads, temporary plaintext, and filesystem promotion against durable intent. Preserve ambiguous evidence. Bound jobs, disk, memory, and time independently.
+The local SQLite layer serializes schema setup, jobs, revision identities, and bounded activity history. The [verification package](cryptographic-validation.md) reports revision-specific cryptographic results in memory. Verification remains unchecked in the ledger. The independent UI examples illustrate future verification outcomes. Keep secrets in Keychain and diagnostic contents in restricted application storage outside synchronized folders. Reconcile interrupted downloads, temporary plaintext, and filesystem promotion against durable intent. Preserve ambiguous evidence. Bound jobs, disk, memory, and time independently.
 
 ## Trust and disposition
 

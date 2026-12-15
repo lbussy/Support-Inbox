@@ -8,7 +8,7 @@
 | 1 | ✅ | Contracts, threat model, and synthetic test infrastructure |
 | 2 | ✅ | Native macOS application foundation |
 | 3 | ✅ | Local persistence and processing coordinator |
-| 4 | ▧ | Cryptographic verification |
+| 4 | ✅ | Cryptographic verification |
 | 5 | ▧ | Archive inspection and project profiles |
 | 6 | ▧ | Dropbox discovery and read-only intake |
 | 7 | ▧ | Cloudflare upload coordination and storage qualification |

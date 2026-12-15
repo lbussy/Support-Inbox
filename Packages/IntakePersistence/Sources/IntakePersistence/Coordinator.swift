@@ -50,6 +50,7 @@ enum Checkpoint { case writing, written, moved }
 
 public actor Coordinator {
     private let vault: Vault
+    private var scratchBytes: Int64 = 0
     private let db: Database
     private let limits: Limits
     private let now: @Sendable () -> Int64
@@ -94,6 +95,35 @@ public actor Coordinator {
                         job: row[3], failures: failures, due: due)
     }
 
+    /// Bind a read to the original local admission and a still-current completed job.
+    public func openDownloaded(_ item: Declaration) throws -> FileHandle {
+        let rows = try db.run("""
+            SELECT a.name FROM submissions s JOIN artifacts a ON a.submission=s.id
+            JOIN processing_jobs j ON j.submission=s.id JOIN projects p ON p.id=s.project
+            WHERE s.project=? AND identity=? AND revision=? AND artifact=? AND bytes=?
+            AND p.enabled=1 AND s.transport='downloaded' AND s.disposition='open'
+            AND j.state='done' AND a.phase='present'
+            """, item.key + [item.artifact.uuidString, String(item.bytes)])
+        guard rows.count == 1 else { throw StoreError.invalidTransition }
+        return try vault.openIncoming(rows[0][0], size: item.bytes)
+    }
+
+    /// Reserve one anonymous working copy across all verifiers sharing this store.
+    public func withCiphertextSnapshot<T: Sendable>(
+        for item: Declaration, perform: @Sendable (FileHandle) async throws -> T
+    ) async throws -> T {
+        guard scratchBytes == 0, (1...item.project.encryptedLimit).contains(item.bytes) else { throw StoreError.limit }
+        try openDownloaded(item).close()
+        try checkCapacity(additional: item.bytes)
+        let handle = try vault.scratch()
+        scratchBytes = item.bytes
+        defer {
+            try? handle.close()
+            scratchBytes = 0
+        }
+        return try await perform(handle)
+    }
+
     public func usage() throws -> Usage {
         let files = try vault.inventory()
         var stored: Int64 = 0
@@ -112,7 +142,8 @@ public actor Coordinator {
             if row[1] != "present" { known.insert("Staging/" + row[0]) }
         }
         let unknown = files.keys.filter { !known.contains($0) }
-        return Usage(stored: stored, reserved: reserved, outstanding: count, unmatchedFiles: unknown.count)
+        guard reserved <= Int64.max - scratchBytes else { throw StoreError.limit }
+        return Usage(stored: stored, reserved: reserved + scratchBytes, outstanding: count, unmatchedFiles: unknown.count)
     }
 
     private func checkCapacity(additional: Int64) throws {

@@ -8,7 +8,7 @@
 | 1 | Contracts, threat model, and synthetic test infrastructure | Complete | Both producer contracts, hostile cases, synthetic inputs, and fail-closed local mocks |
 | 2 | Native macOS application foundation | Complete | Responsive native shell, menu bar lifecycle, accessibility, and Impeccable review |
 | 3 | Local persistence and processing coordinator | Complete | Migrations, job recovery, idempotence, and bounded private storage |
-| 4 | Cryptographic verification | Not started | Known answers, exact receipts, approved identities, and failure containment |
+| 4 | Cryptographic verification | Complete | Known answers, exact receipts, approved identities, and failure containment |
 | 5 | Archive inspection and project profiles | Not started | Safe offline inspection, partial bundles, quarantine, and persistent legacy labels |
 | 6 | Dropbox discovery and read-only intake | Not started | Read-only mocks, revision consistency, and cursor recovery. Separate approval for live tests |
 | 7 | Cloudflare upload coordination and storage qualification | Not started | Proven storage enforcement and Free thresholds with actual provider evidence |
@@ -17,6 +17,6 @@
 | 10 | Retention, cleanup, and maintenance | Not started | Cleanup preview, durable accounting, explicit approval, and Gate I for remote deletion tests |
 | 11 | Release qualification | Not started | Security, installation, migration, recovery, and reproducibility. Gates J and K remain separate |
 
-The [Phase 1 contracts](Contracts/README.md) and [offline checks](Tests/Contracts/README.md) establish a baseline for future implementation. The [Phase 2 app](docs/development.md) runs with synthetic data only. The [Phase 3 ledger](docs/data-model.md) keeps synthetic jobs and unverified files. The next proposed assignment is Phase 4, cryptographic verification. No subsequent work is authorized by this roadmap.
+The [Phase 1 contracts](Contracts/README.md) and [offline checks](Tests/Contracts/README.md) establish a baseline for future implementation. The [Phase 2 app](docs/development.md) runs with synthetic data only. The [Phase 3 ledger](docs/data-model.md) keeps synthetic jobs and unverified files. [Phase 4](docs/cryptographic-validation.md) verifies synthetic encrypted pairs with disposable identities through archive hashing. The next proposed assignment is Phase 5, archive inspection and project profiles. No subsequent work is authorized by this roadmap.
 
 Review [open decisions](docs/decisions/README.md) before dependent work. A failed public transport gate leaves manual intake available. Describe any limited offline release accurately and obtain separate release authorization.

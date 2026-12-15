@@ -6,6 +6,12 @@
 
 The app uses `~/Library/Application Support/Support Inbox Samples/` for isolated development. The Debug shell check supplies a fresh private temporary root. The ledger never records reporter text, file contents, filenames from a sender, keys, tokens, capabilities, or live account information. The two synthetic markers are four bytes each. [LocalSamples](../Packages/IntakeCore/Sources/InboxSamples/LocalSamples.swift) maps one immutable marker to each compiled project profile. Its keys are independent of the six fictional presentation rows and their illustrative checks.
 
+## Verification working space
+
+The [verifier](cryptographic-validation.md) opens a private regular file relative to the held Incoming directory only for a matching project, submission, revision, artifact, length, enabled profile, open disposition, and completed download. An approved decryption reserves one additional ciphertext length against the local budget and free-space floor. Staging creates an exclusive 0600 file and immediately unlinks it before writing. Its open descriptor survives only for the operation. The reservation counts toward usage until the descriptor closes, including failure and cancellation. Restart needs no durable scratch job. An interruption before unlink can leave an empty entry subject to existing reconciliation.
+
+Verification results are scoped to the in-memory input revisions. Restart requires fresh verification and fresh approval. The ledger stays unchecked and no schema change, acceptance, or promotion occurs.
+
 ## Initial schema
 
 The only application schema is **version 1**. Creation runs in a single immediate transaction. SQLite user_version and the ordered migration history must agree. A newer schema, unexpected nonempty unversioned database, broken integrity check, or failed step stops opening. Never reset a failed database automatically. Upgrade and rollback tests use a hypothetical test-only schema change. There is no prior release or user data to convert.

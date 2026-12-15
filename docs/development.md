@@ -11,6 +11,7 @@ set -e
 work=$(mktemp -d /private/tmp/support-inbox.XXXXXXXX)
 swift test --package-path Packages/IntakePersistence --scratch-path "$work/persistence"
 bash Tests/Recovery/run.sh
+swift test --package-path Packages/IntakeSecurity --scratch-path "$work/security"
 swift test --package-path Packages/IntakeCore --scratch-path "$work/swift"
 xcodebuild -project "App/Support Inbox.xcodeproj" -scheme "Support Inbox" \
     -configuration Debug -derivedDataPath "$work/DerivedData" \
@@ -56,6 +57,10 @@ To simulate delays or failures, supply a different `SampleSource` to the inbox i
 ### What a real producer still needs
 
 Start with the [producer comparison](existing-project-integration.md) and [contract index](../Contracts/README.md). Document the native export format, consent, manifest, and failure modes. Specify a versioned receipt, project-specific recipient, trusted declaration binding, byte ceilings, and safe archive rules. Generate synthetic valid, malformed, and cross-project examples and compare them with the producing implementation. Preserve local export throughout. The sample outcomes are display values and provide no verification. Public intake remains disabled pending [storage qualification](storage-abuse-prevention.md) and [Free-plan qualification](cloudflare-free-budget.md).
+
+## Testing an encrypted producer
+
+Read the [verification API and trust boundary](cryptographic-validation.md). Exercise the [offline launcher](../Tests/Contracts/README.md) with trusted local clones. The Swift package test alone covers hash vectors. The launcher also compares producer bytes with the Swift parser and runs decryption through the actual local coordinator. Its [probe](../Tests/Contracts/CryptoProbe.swift) shows how to supply metadata and disposable identities. It intentionally constructs test commitments locally. A live integration must obtain them independently from the coordinator.
 
 ## Boundaries and review
 

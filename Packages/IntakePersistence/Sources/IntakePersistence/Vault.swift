@@ -127,6 +127,32 @@ final class Vault {
         return result
     }
 
+    func scratch() throws -> FileHandle {
+        try validateHandles()
+        let name = UUID().uuidString
+        let fd = openat(staging, name, O_CREAT | O_RDWR | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else { throw StoreError.unavailable }
+        guard unlinkat(staging, name, 0) == 0 else {
+            close(fd)
+            throw StoreError.unavailable
+        }
+        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    }
+
+    func openIncoming(_ name: String, size: Int64) throws -> FileHandle {
+        try validateHandles()
+        guard UUID(uuidString: name)?.uuidString == name else { throw StoreError.unsafePath }
+        let fd = openat(incoming, name, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw StoreError.unavailable }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_uid == geteuid(), info.st_nlink == 1,
+              info.st_mode & S_IFMT == S_IFREG, info.st_mode & 0o077 == 0, info.st_size == size else {
+            close(fd)
+            throw StoreError.unsafePath
+        }
+        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    }
+
     func inventory() throws -> [String: Int64] {
         try validateHandles()
         var files: [String: Int64] = [:]

@@ -12,7 +12,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-006 · Cloudflare Workers Free constraint](ADR-006.md) | Required | 7 |
 | [ADR-007 · SQLite local persistence](ADR-007.md) | Selected for Phase 3 | 3 |
 | [ADR-008 · Keychain credential storage](ADR-008.md) | Selected | 4 and 6 |
-| [ADR-009 · Age implementation and identity handling](ADR-009.md) | Open | 4 |
+| [ADR-009 · Age implementation and identity handling](ADR-009.md) | Selected for local verification, distribution open | 4 |
 | [ADR-010 · Bounded multi-request upload transport](ADR-010.md) | Qualification required | 7 |
 | [ADR-011 · Authenticated submission declaration](ADR-011.md) | Required, mechanism open | 1 and 7 |
 | [ADR-012 · QRSSMac receipt schema](ADR-012.md) | Open | 1 and 9 |

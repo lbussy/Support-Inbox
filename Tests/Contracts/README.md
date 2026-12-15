@@ -1,6 +1,6 @@
 # Phase 1 offline contract checks
 
-From the Support-Inbox root on Apple silicon macOS, supply ordinary trusted local clones containing the two [pinned commits](../../docs/existing-project-integration.md). Use Bash, sandbox-exec, Git with --no-lazy-fetch, Python 3.11 or later, Swift and C++20 command line tools, OpenSSL 3, age, age-keygen, and ditto. Set OPENSSL_ROOT if the OpenSSL prefix differs from the Apple silicon Homebrew default.
+From the Support-Inbox root on Apple silicon macOS, supply ordinary trusted local clones containing the two [pinned commits](../../docs/existing-project-integration.md). Use Bash, sandbox-exec, Git with --no-lazy-fetch, Python 3.11 or later, Swift and C++20 command line tools, OpenSSL 3, age and age-keygen with classic and hybrid support (tested with 1.4.0), and ditto. Set OPENSSL_ROOT if the OpenSSL prefix differs from the Apple silicon Homebrew default.
 
 ```bash
 bash Tests/Contracts/run.sh ../WsprryPi ../QRSSMac
@@ -20,5 +20,11 @@ Use the launcher only. It creates a private temporary tree, copies an allowlist,
 The in-memory coordinator models an immutable first admission, replay conflicts, bounded outstanding bytes, blocked release, and confirmed absence. Storage simulates fixed paths, file identity, and mutable revisions. The test injects a separate completion record. Only committed pairs can reach transport verification. Unknown or invalid capacity blocks new reservations. The mock uses project and submission as its lookup key within a single trusted issuer and namespace. It does not authenticate signatures, persist state, model concurrency, handle real OAuth, or enforce remote quotas. Its synthetic paths are not a production layout.
 
 The [fixture generator](../Fixtures/generate.py) streams both repetitive and seeded pseudorandom bytes at all 18 Section 20.2 sizes including the provisional 50 MiB ceiling. These streams are size inputs, not claims of valid encryption at every length. Tiny hostile TAR and ZIP samples are examined without extraction. The [archive corpus requirements](../../docs/archive-inspection.md) specify additional future cases.
+
+## Swift verification probe
+
+The launcher runs the [corpus generator](crypto.py) after the baseline. It labels inputs with the pinned Python inspector and proposed QRSSMac oracle. It also produces two fresh encrypted pairs and independent hashlib answers. A classic WsprryPi key and a hybrid QRSSMac key stay under the disposable private test root. The [Swift probe](CryptoProbe.swift) compiles with the actual security and persistence sources. It compares receipt classifications, verifies both projects, and isolates each failure case in a new store. Corrupt-tag and truncation tests deliberately replace all transport commitments so they must reach decryption. Changed revisions retain their outstanding replacement download reservation. Both verified directories and staging must remain empty.
+
+The helper digest comes from the existing local executable for tests only. No production trust configuration or Keychain query is involved. The launcher requires the sandbox, stops on any failed comparison, and applies a separate 120-second watchdog to the Swift probe.
 
 Record the checkout revision and dirty state, generator and reference fingerprints from stdout, tool versions, outcomes, and sanitized sizes and hashes. Random identities and timestamps make byte-for-byte equality across runs inappropriate. Never publish generated inputs or private logs. A successful run validates these tests only. The [production qualification strategy](../../docs/testing.md) remains separate.
