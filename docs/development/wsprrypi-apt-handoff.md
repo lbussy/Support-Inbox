@@ -14,7 +14,7 @@ The WsprryPi release workflow owns signing, publishing, and rollback. Verify act
 
 ## Dropbox and support boundaries
 
-**The selected shared Dropbox root is `/Project Support/`.** Retain the existing registration name `WsprryPi Shared Support Intake`. The account also contains unrelated files. Use these exact targets for new intake once separately authorized.
+**The selected shared Dropbox root is `/Project Support/`.** Retain the existing registration name `WsprryPi Support Intake`. The account also contains unrelated files. Use these exact targets for new intake once separately authorized.
 
 | Purpose | Dropbox directory |
 |---|---|

@@ -4,7 +4,15 @@
 
 **Settings → Accounts** runs a local simulation. It starts at launch, after successful sample checks, and on wake while monitoring is active. **Check Samples Now** in Accounts refreshes just this simulation. WsprryPi has one synthetic pair. QRSSMac has a receipt waiting for its encrypted file. The [sample provider](../Packages/DropboxIntegration/Sources/DropboxIntegration/Provider.swift) supplies marker bytes, not valid diagnostics. The six sample inbox rows and the manual inspector have independent stores.
 
-The development build exposes no live login or upload control. No Dropbox application, redirect, credentials, shared folder, or production namespace is configured. [ADR-013](decisions/ADR-013.md) remains open. Live account inspection and test configuration require separate authorization under [Section 21](implementation-plan.md).
+The development build exposes no live login or upload control. The app includes a dormant callback adapter. The sample configuration has no live application identity, account credentials, shared folder, or production namespace. [ADR-013](decisions/ADR-013.md) remains open. Live account inspection and test configuration require separate authorization under [Section 21](implementation-plan.md).
+
+## Local OAuth callback
+
+The [development client](../Packages/DropboxIntegration/Sources/DropboxIntegration/Client.swift) pins `http://localhost:53682/dropbox/oauth/callback` for WsprryPi Support Intake. The [listener](../Packages/DropboxIntegration/Sources/DropboxIntegration/LoopbackCallback.swift) binds only 127.0.0.1 and ::1 before presenting the authorization request. If either bind fails, stop without opening the browser. Never switch ports or fall back to a public interface.
+
+During a separately authorized connection, the Mac opens Dropbox over HTTPS. After consent, the browser follows the redirect locally. A bounded HTTP GET must match the host, port, path, and pending state. The listener accepts at most 32 connections within five minutes, limits each request to two seconds and 16 KiB of headers, and closes on acceptance, denial, timeout, cancellation, or disconnect. Responses contain no returned parameters. Never log the query or browser address. The [Dropbox authorization specification](https://docs.dropboxapi.com/dropbox-api/docs/get-started/authorization) describes the localhost exception and exact URI match.
+
+Only after the listener closes can Support Inbox exchange a validated code directly with Dropbox over HTTPS using the original PKCE verifier. No Worker, DNS change, public server, port forwarding, or diagnostic payload is involved in this callback. The sample UI never starts authorization. A local synthetic pass does not prove live consent, grant isolation, or Keychain persistence.
 
 ## Permissions and transport
 
@@ -12,7 +20,7 @@ The [OAuth adapter](../Packages/DropboxIntegration/Sources/DropboxIntegration/OA
 
 The [HTTP client](../Packages/DropboxIntegration/Sources/DropboxIntegration/Client.swift) supports the token endpoint, list_folder, list_folder/continue, get_metadata, and download only. It refuses redirects and uses an ephemeral session without cookie, credential, or response caches. Retry one unauthorized call with refreshed access. After a rejected refresh or renewed access denial, the current client suspends polling until a fresh authorization succeeds. Rate limits and service outages during refresh or file access defer work to a later check without invalidating the grant. No provider write or delete request is available.
 
-The tests inject scripted HTTP and in-memory secrets. Actual redirect registration, OAuth grants, signed Keychain behavior, HTTPS responses, scope defaults, and shared namespace visibility remain unqualified. Before a separately authorized live test, confirm that the issuer and read-only client see the same app folder, bind the client and store to the same account and namespace, and review returned metadata and filenames against both producers. Use a new, private, account-specific store. Do not point the simulation or manual store at a live account.
+Phase 7.4.2 verified that the WsprryPi Support Intake registration retained the exact localhost URI after reload and both read permissions were enabled. The [local tests](testing.md#explicit-localhost-callback-check) use scripted HTTP and in-memory secrets. No live sign-in, token issuance, or folder creation occurred. Actual grants, signed Keychain behavior, HTTPS responses, scope defaults, and shared namespace visibility remain unqualified. Before a separately authorized live test, confirm that the issuer and read-only client see the same intended namespace, bind the client and store to the same account and namespace, and review returned metadata and filenames against both producers. Use a new, private, account-specific store. Do not point the simulation or manual store at a live account.
 
 ## Discovery and recovery
 

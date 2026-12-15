@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a temporary loopback callback for Dropbox PKCE authorization and verified the redirect registration. Live account connection remains disabled in the sample app.
+
 - Adopted `/Project Support/` for new offline intake and qualification paths. Existing Dropbox folders and beta submissions remain untouched.
 
 - Separated offline WsprryPi and QRSSMac coordinator deployments, partitioned capacity, and aligned Mac discovery with the shared Dropbox root.

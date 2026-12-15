@@ -56,11 +56,11 @@ struct Client: Provider {
     let oauth: OAuth
     let http: any HTTP
 
-    /// Composition for a separately authorized app-folder trial. Never selected by the sample app.
-    static func development(clientID: String, accountID: String, callback: URL) throws -> Client {
+    /// Composition for a separately authorized read-only trial. Never selected by the sample app.
+    static func development(clientID: String, accountID: String) throws -> Client {
         let http = HTTPS()
         let vault = Keychain(app: clientID, account: accountID)
-        let oauth = try OAuth(client: clientID, account: accountID, redirect: callback, secrets: vault, http: http)
+        let oauth = try OAuth(client: clientID, account: accountID, redirect: LoopbackCallback.redirect, secrets: vault, http: http)
         let namespace = String(clientID.utf8.count) + ":" + clientID + ":" + accountID
         guard namespace.wire(256) else { throw SyncError.invalid }
         return Client(namespace: namespace, oauth: oauth, http: http)

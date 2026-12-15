@@ -689,7 +689,7 @@ Support Inbox must:
 
 No public network listener is required.
 
-An OAuth loopback callback may be used if supported by the chosen authentication design. It must bind only to loopback, exist only during authorization, and validate the authorization state.
+The [Dropbox callback](dropbox-integration.md#local-oauth-callback) uses the registered URI `http://localhost:53682/dropbox/oauth/callback`. Bind only to loopback, listen only during explicit authorization, and validate the authorization state. Registration and synthetic checks do not authorize live sign-in.
 
 ## 8.3 Application modules
 
@@ -1216,7 +1216,7 @@ Use an OAuth authorization code flow with PKCE and background access through ref
 
 Reference: [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide)
 
-Reuse the existing WsprryPi Shared Support Intake registration under its current name. The Dropbox account is mixed-use. Keep project writer grants separate and give Support Inbox only read access. Document residual account-wide exposure and verify effective permissions before live use.
+Reuse the existing WsprryPi Support Intake registration under its current name. The Dropbox account is mixed-use. Keep project writer grants separate and give Support Inbox only read access. Document residual account-wide exposure and verify effective permissions before live use.
 
 Confirm that the upload coordinator and Support Inbox can securely access the same intended storage namespace without unnecessary access to unrelated Dropbox data. Separate Dropbox applications with App Folder access may have different isolated folders.
 

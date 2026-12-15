@@ -42,6 +42,23 @@ done
 
 The outer process sandbox denies network access to SwiftPM and its children. Check PKCE, scope, account, refresh, revocation, paginated restart, missing roots, expired cursors, repeated events, split-page moves, renames, hash and revision mismatches, interrupted downloads, and a scripted QRSSMac transfer through independent local verification. Test both roots, reject cross-environment cursor reuse, and require an unknown aggregate for stale or missing reports. Run the process interruption probe as well. Review Accounts captures in both appearances. No live OAuth flow, Keychain lookup, or provider qualification is implied.
 
+### Explicit localhost callback check
+
+The ordinary network-denied suite exercises parsing and skips the socket test. To test actual IPv4 and IPv6 returns, use the following separately scoped local check on macOS with port 53682 available. It permits only loopback traffic on that port. The synthetic browser sends fixture codes, a scripted exchange returns HTTP 400, and no real browser, account, Keychain, or token service is used.
+
+```bash
+set -eu
+umask 077
+work=$(mktemp -d /private/tmp/support-inbox-callback.XXXXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+export SUPPORT_TEST_LOOPBACK=1
+for config in debug release; do
+    sandbox-exec -p '(version 1)(allow default)(deny network*)(allow network-bind network-inbound (local ip "localhost:53682"))(allow network-outbound (remote ip "localhost:53682"))' swift test --disable-sandbox -c "$config" --package-path Packages/DropboxIntegration --scratch-path "$work/dropbox"
+done
+```
+
+Confirm `syntheticBrowserReturn` runs in both builds. Check rejection of wrong state, provider denial, presentation failure, competing authorization and refresh attempts, port conflicts, cancellation, disconnect, timeout, and listener shutdown. Never substitute a live authorization URL.
+
 ## Cryptographic verification
 
 Run [known answers](../Packages/IntakeSecurity/Tests/IntakeSecurityTests/Hashes.swift) in Debug and Release with an external scratch path. Compare ordinary SHA-256 and Dropbox hashes against Python hashlib for a nonuniform repeating pattern, empty input, one byte, 4 MiB boundaries, two blocks, a tail, and the project limits. Run the [sandboxed compatibility suite](../Tests/Contracts/README.md) for both projects. Confirm that corrupt-tag and truncation cases pass transport first, no plaintext reaches disk, scratch reservations are released without affecting pending downloads, and errors and test logs contain no identities. No credential retrieval, signing, or provider access is needed.

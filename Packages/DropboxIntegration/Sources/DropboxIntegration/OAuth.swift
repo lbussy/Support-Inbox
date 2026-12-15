@@ -70,12 +70,15 @@ actor OAuth {
     private let http: any HTTP
     private var pending: (state: String, verifier: String, until: ContinuousClock.Instant)?
     private var cached: (value: String, until: ContinuousClock.Instant)?
+    private var listener: Task<URL, Error>?
     private var exchanging = false
     private var requiresAuthorization = false
 
     init(client: String, account: String, redirect: URL, secrets: any Secrets, http: any HTTP) throws {
         guard client.wire(128), account.wire(128), let scheme = redirect.scheme,
-              !["http", "file", "data"].contains(scheme.lowercased()), redirect.host != nil,
+              !["file", "data"].contains(scheme.lowercased()),
+              scheme.lowercased() != "http" || redirect.absoluteString == LoopbackCallback.redirect.absoluteString,
+              redirect.host != nil,
               redirect.query == nil, redirect.fragment == nil, redirect.user == nil, redirect.password == nil
         else { throw SyncError.invalid }
         self.client = client
@@ -99,7 +102,13 @@ actor OAuth {
     }
 
     func begin() throws -> URL {
-        guard !exchanging else { throw SyncError.busy }
+        // A loopback request may be presented only after both sockets are bound.
+        guard redirect != LoopbackCallback.redirect.absoluteString else { throw SyncError.invalid }
+        return try prepareRequest()
+    }
+
+    private func prepareRequest() throws -> URL {
+        guard listener == nil, !exchanging else { throw SyncError.busy }
         let verifier = try random(), state = try random()
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).url64
         let query = form(["client_id": client, "response_type": "code", "token_access_type": "offline",
@@ -110,7 +119,39 @@ actor OAuth {
         return url
     }
 
+    /// Only an explicit authorization may present a URL. The sample app never invokes this.
+    func authorizeLocally(present: @escaping @MainActor @Sendable (URL) throws -> Void) async throws {
+        guard redirect == LoopbackCallback.redirect.absoluteString, pending == nil else { throw SyncError.busy }
+        try Task.checkCancellation()
+        let request = try prepareRequest()
+        guard let attempt = pending else { throw SyncError.authorization }
+        let task = Task {
+            try await LoopbackCallback.receive(state: attempt.state, until: attempt.until) {
+                try Task.checkCancellation()
+                try present(request)
+            }
+        }
+        listener = task
+        defer {
+            listener = nil
+            if pending?.state == attempt.state { pending = nil }
+        }
+        let url = try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        try Task.checkCancellation()
+        guard pending?.state == attempt.state else { throw SyncError.authorization }
+        try await finish(url)
+    }
+
     func complete(_ callback: URL) async throws {
+        guard listener == nil else { throw SyncError.busy }
+        try await finish(callback)
+    }
+
+    private func finish(_ callback: URL) async throws {
         guard let attempt = pending, !exchanging else { throw SyncError.authorization }
         pending = nil
         guard attempt.until > .now, callback.absoluteString.utf8.count <= 8192,
@@ -127,7 +168,7 @@ actor OAuth {
     }
 
     func bearer(rejected: String? = nil) async throws -> String {
-        guard !exchanging else { throw SyncError.busy }
+        guard listener == nil, !exchanging else { throw SyncError.busy }
         guard !requiresAuthorization else { throw SyncError.authorization }
         if let cached, cached.value != rejected, cached.until > .now { return cached.value }
         cached = nil
@@ -149,6 +190,7 @@ actor OAuth {
 
     func disconnect() throws {
         guard !exchanging else { throw SyncError.busy }
+        listener?.cancel()
         pending = nil
         cached = nil
         requiresAuthorization = true

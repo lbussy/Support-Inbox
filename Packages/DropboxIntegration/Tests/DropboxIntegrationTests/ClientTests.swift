@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import CryptoKit
 import IntakePersistence
@@ -198,4 +199,136 @@ private struct TrustedFixture: Authority {
     let arg = requests[2].value(forHTTPHeaderField: "Dropbox-API-Arg")!
     #expect(arg.contains("rev:a1"))
     #expect(requests.allSatisfy { ["/oauth2/token","/2/files/download","/2/files/get_metadata"].contains($0.url!.path) })
+}
+
+private typealias Return = LoopbackCallback
+
+private func browserRequest(_ query: String, host: String = "localhost:53682") -> String {
+    "GET /dropbox/oauth/callback?\(query) HTTP/1.1\r\nHost: \(host)\r\n\r\n"
+}
+
+@Test func strictCallback() throws {
+    let query = "state=sample&code=fake%2Bcode"
+    let request = browserRequest(query)
+    let uri = "http://localhost:53682/dropbox/oauth/callback"
+    #expect(Return.redirect.absoluteString == uri)
+    #expect(Return.parse(Data(request.utf8), state: "sample") == .accepted(URL(string: uri + "?" + query)!))
+    #expect(Return.parse(Data(browserRequest("error=access_denied&state=sample").utf8), state: "sample") == .denied)
+    for bad in [browserRequest(query, host: "localhost:53681"), browserRequest(query, host: "unexpected.invalid"),
+                browserRequest("state=other&code=fake"), browserRequest("code=fake"), browserRequest("state=sample&code="),
+                browserRequest(query + "&code=two"), browserRequest(query + "&state=sample"), browserRequest(query + "#x"),
+                browserRequest("state=sample&code=%00"), browserRequest(query + "&extra=1"),
+                request.replacingOccurrences(of: "GET ", with: "POST "),
+                request.replacingOccurrences(of: "/callback?", with: "/callback/?"),
+                request.replacingOccurrences(of: "Host:", with: "Host: localhost:53682\r\nHost:"),
+                request.replacingOccurrences(of: "Host:", with: "Transfer-Encoding: chunked\r\nHost:"),
+                String(request.dropLast()), request + request, String(repeating: "a", count: 16385)] {
+        #expect(Return.parse(Data(bad.utf8), state: "sample") == .invalid)
+    }
+    for url in ["http://example.org/", uri + "/", uri + "?x", uri + "#bad", "http://127.0.0.1:53682/dropbox/oauth/callback"] {
+        #expect(throws: SyncError.invalid) {
+            _ = try OAuth(client: "fixture", account: "sample", redirect: URL(string: url)!,
+                          secrets: Memory(), http: Script())
+        }
+    }
+}
+
+// Numeric loopback only. No resolver, proxy, browser, or provider connection.
+private func deliver(_ query: String, ipv6: Bool) throws {
+    let fd = socket(ipv6 ? AF_INET6 : AF_INET, SOCK_STREAM, 0)
+    guard fd >= 0 else { throw SyncError.offline }
+    defer { close(fd) }
+    func connectLocal<T>(_ address: inout T) throws {
+        let rc = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(fd, $0, socklen_t(MemoryLayout<T>.size))
+            }
+        }
+        guard rc == 0 else { throw SyncError.offline }
+    }
+    if ipv6 {
+        var a = sockaddr_in6()
+        a.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+        a.sin6_family = sa_family_t(AF_INET6)
+        a.sin6_addr = in6addr_loopback
+        a.sin6_port = UInt16(53682).bigEndian
+        try connectLocal(&a)
+    } else {
+        var a = sockaddr_in()
+        a.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        a.sin_family = sa_family_t(AF_INET)
+        a.sin_addr.s_addr = UInt32(INADDR_LOOPBACK).bigEndian
+        a.sin_port = UInt16(53682).bigEndian
+        try connectLocal(&a)
+    }
+    let message = browserRequest(query)
+    let written = message.withCString { send(fd, $0, message.utf8.count, 0) }
+    guard written == message.utf8.count else { throw SyncError.offline }
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SUPPORT_TEST_LOOPBACK"] == "1"))
+func syntheticBrowserReturn() async throws {
+    let vault = Memory(), http = Script()
+    let oauth = try OAuth(client: "fixture", account: "sample", redirect: Return.redirect, secrets: vault, http: http)
+    await #expect(throws: SyncError.invalid) { _ = try await oauth.begin() }
+    await #expect(throws: SyncError.offline) {
+        try await oauth.authorizeLocally { _ in throw SyncError.offline }
+    }
+    for ipv6 in [false, true] {
+        // Deliberately end at a scripted 400 response. No credential is issued.
+        await http.add([reply(400)])
+        await #expect(throws: SyncError.authorization) {
+            try await oauth.authorizeLocally { request in
+                let query = try #require(URLComponents(url: request, resolvingAgainstBaseURL: false)?.queryItems)
+                #expect(query.contains(URLQueryItem(name: "redirect_uri", value: Return.redirect.absoluteString)))
+                let state = try #require(query.first { $0.name == "state" }?.value)
+                try deliver("state=wrong&code=fake", ipv6: ipv6)
+                try deliver("state=" + state + "&code=fixture%2Breturn", ipv6: ipv6)
+            }
+        }
+        let calls = await http.requests
+        #expect(calls.count == (ipv6 ? 2 : 1))
+        let form = String(decoding: try #require(calls.last?.httpBody), as: UTF8.self)
+        #expect(form.contains("redirect_uri=http%3A%2F%2Flocalhost%3A53682%2Fdropbox%2Foauth%2Fcallback"))
+        #expect(form.contains("code=fixture%2Breturn"))
+        #expect(vault.read() == nil)
+        #expect(throws: SyncError.offline) { try deliver("state=wrong", ipv6: ipv6) }
+    }
+    await #expect(throws: SyncError.authorization) {
+        _ = try await Return.receive(state: "sample", until: .now + .milliseconds(100)) {}
+    }
+    await #expect(throws: SyncError.authorization) {
+        _ = try await Return.receive(state: "sample", until: .now + .seconds(2)) {
+            try deliver("state=sample&error=access_denied", ipv6: false)
+        }
+    }
+    let (presented, opened) = AsyncStream<Void>.makeStream()
+    let session = Task {
+        defer { opened.finish() }
+        try await oauth.authorizeLocally { _ in opened.yield(()) }
+    }
+    for await _ in presented { break }
+    // Neither a stray callback nor a background refresh can consume the active attempt.
+    await #expect(throws: SyncError.busy) { try await oauth.complete(Return.redirect) }
+    await #expect(throws: SyncError.busy) { _ = try await oauth.bearer() }
+    await #expect(throws: SyncError.busy) {
+        try await oauth.authorizeLocally { _ in Issue.record("duplicate presentation") }
+    }
+    try await oauth.disconnect()
+    await #expect(throws: CancellationError.self) { try await session.value }
+    #expect(await http.requests.count == 2)
+    #expect(throws: SyncError.offline) { try deliver("state=wrong", ipv6: false) }
+
+    let (ready, signal) = AsyncStream<Void>.makeStream()
+    let waiting = Task {
+        defer { signal.finish() }
+        return try await Return.receive(state: "sample", until: .now + .seconds(3)) { signal.yield(()) }
+    }
+    for await _ in ready { break }
+    await #expect(throws: SyncError.busy) {
+        _ = try await Return.receive(state: "other", until: .now + .seconds(1)) { Issue.record("port conflict") }
+    }
+    waiting.cancel()
+    await #expect(throws: CancellationError.self) { _ = try await waiting.value }
+    #expect(throws: SyncError.offline) { try deliver("state=wrong", ipv6: true) }
 }
