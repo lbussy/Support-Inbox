@@ -10,7 +10,9 @@ const routes = ['admit', 'unit', 'complete', 'renew', 'cancel', 'record', 'recon
 function authorize(request, env) {
   const url = new URL(request.url);
   const route = url.pathname.slice(1);
-  requireThat(env.MODE === 'offline-v1' && Date.now() < Number(env.EXPIRES) &&
+  requireThat(['wsprrypi', 'qrssmac'].includes(env.PROJECT) &&
+    ['controls', 'pilot'].includes(env.TRIAL) && digest(env.WRITER) &&
+    url.hostname === env.PROJECT + '.invalid' && env.MODE === 'offline-v1' && Date.now() < Number(env.EXPIRES) &&
     env.STORE && env.LEDGER && digest(env.DRIVER) && digest(env.OPERATOR) &&
     env.DRIVER !== env.OPERATOR && request.method === 'POST' &&
     routes.includes(route) && !url.search && !request.headers.has('content-encoding'));
@@ -22,6 +24,8 @@ function authorize(request, env) {
     if (name.startsWith('x-') && name !== 'x-access')
       requireThat(fields.includes(name.slice(2)) && value.length <= 128);
   }
+  if (!['accounting', 'record', 'reconcile'].includes(route))
+    requireThat(request.headers.get('x-project') === env.PROJECT);
   const admin = ['record', 'reconcile', 'accounting'].includes(route);
   requireThat(equal(request.headers.get('x-access'), admin ? env.OPERATOR : env.DRIVER));
   return route;
@@ -31,7 +35,7 @@ export default {
   async fetch(request, env) {
     try {
       authorize(request, env);
-      return await env.LEDGER.get(env.LEDGER.idFromName('phase7-single-authority')).fetch(request);
+      return await env.LEDGER.get(env.LEDGER.idFromName('phase7-' + env.PROJECT)).fetch(request);
     } catch { return fail(); }
   },
 };
@@ -59,17 +63,17 @@ export class Intake {
   constructor(state, env) {
     this.env = env;
     const cutoff = Number(env.EXPIRES);
-    const projects = new Map(['wsprrypi', 'qrssmac'].map(p => [p, p + '-bundle-2026-01']));
+    const projects = new Map([[env.PROJECT, env.PROJECT + '-bundle-2026-01']]);
     this.policy = {
       get enabled() { return Date.now() < cutoff; },
-      projects, anonymous: true,
+      projects, project: env.PROJECT, stage: env.TRIAL, anonymous: true,
       issues: new Map([['https://github.com/WsprryPi/WsprryPi/issues/123',
         { open: true, locked: false, pullRequest: false, denied: false, limit: 4, expires: Number(env.EXPIRES) }]]),
-      capacity: 80 * MiB, reserve: MiB, free: 0, measured: 0 };
+      free: 0, measured: 0 };
     this.ledger = new Ledger(database(state.storage), { proof: env.PROOF, source: env.SOURCE },
       this.policy, () => Date.now());
     const signing = createPrivateKey({ key: Buffer.from(env.SIGNING, 'base64'), type: 'pkcs8', format: 'der' });
-    this.api = new Coordinator(this.ledger, new Provider(env.STORE), signing);
+    this.api = new Coordinator(this.ledger, new Provider(env.STORE, env.WRITER), signing);
   }
 
   async fetch(request) {
@@ -79,7 +83,7 @@ export class Intake {
       const project = header('project'), id = header('id'), grant = header('grant');
       const api = this.api;
       if (!['unit', 'admit', 'complete'].includes(route)) requireThat(!request.body);
-      if (route === 'accounting') return reply(this.ledger.accounting());
+      if (route === 'accounting') return reply(this.ledger.accounting(true));
       if (route === 'record') return reply(await api.record(id));
       if (route === 'reconcile') return reply({ state: await api.reconcile(id) });
       if (route === 'admit') {
@@ -89,7 +93,7 @@ export class Intake {
         const tag = header('proof');
         requireThat(digest(origin));
         this.policy.measured = Date.now();
-        this.policy.free = 100 * MiB; // Synthetic account only.
+        this.policy.free = 1800 * MiB; // Synthetic account only.
         return reply(this.ledger.admit({ project, receipt: raw, providerHash, proof: { nonce, expires, tag } }, origin));
       }
       if (route === 'unit') {

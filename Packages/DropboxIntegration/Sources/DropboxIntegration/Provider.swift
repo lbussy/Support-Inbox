@@ -47,8 +47,18 @@ protocol Provider: Sendable {
     func download(_ object: ProviderObject) async throws -> Data
 }
 
+enum IntakeEnvironment: String, Sendable {
+    case intake, qualification
+
+    func folder(_ project: Project) -> String {
+        let prefix = self == .qualification ? "_Qualification/" : ""
+        let name = project == .wsprrypi ? "WsprryPi" : "QRSSMac"
+        return "/Support Bundle Intake/" + prefix + name + "/Incoming"
+    }
+}
+
 extension Project {
-    var folder: String { self == .wsprrypi ? "/Support/WsprryPi/Incoming" : "/Support/QRSSMac/Incoming" }
+    var folder: String { IntakeEnvironment.intake.folder(self) }
 }
 
 // The app always injects this offline provider. These bytes exercise transport only.

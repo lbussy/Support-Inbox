@@ -12,7 +12,7 @@ console.log('unit_KiB,project,artifact_bytes,units,authorization_us,max_unit_us,
 for (const size of units) {
   for (const [project, profile] of profiles) {
     for (const length of [65536, profile.cap - 1, profile.cap]) {
-      const { ledger, api, sink, admit } = lab();
+      const { ledger, api, sink, admit } = lab(12000, undefined, project);
       const f = fixture(project, length);
       const before = process.cpuUsage();
       const grant = admit(f, 'screen', size);

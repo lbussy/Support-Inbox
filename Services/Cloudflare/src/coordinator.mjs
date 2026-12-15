@@ -119,8 +119,8 @@ export class Coordinator {
         requireThat(Object.keys(expected).every(k => expected[k] === current?.[k]), 'changed');
       }
       j.record = seal(this.#key, {
-        protocol: 'support-inbox.local.v1', issuer: 'local-coordinator', audience: 'support-inbox',
-        namespace: 'synthetic', status: 'committed', sequence: 1, id: j.id,
+        protocol: 'support-inbox.local.v1', issuer: 'local-' + this.#ledger.project, audience: 'support-inbox',
+        namespace: this.#ledger.environment, status: 'committed', sequence: 1, id: j.id,
         declaration: d, declarationHash: j.binding, authorized: j.created,
         expires: j.until, completed: now, ciphertext: j.file, receipt,
       });

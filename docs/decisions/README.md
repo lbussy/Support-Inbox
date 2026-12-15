@@ -22,6 +22,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-016 · macOS signing and distribution](ADR-016.md) | Open | 11 |
 | [ADR-017 · Repository software license](ADR-017.md) | Owner decision | Before licensing or distribution |
 | [ADR-018 · GitHub integration](ADR-018.md) | Deferred | 8 or separate future scope |
+| [ADR-019 · Project accounts and partitioned intake](ADR-019.md) | Selected, local only | 7 |
 
 ## Owner decisions and working assumptions
 
@@ -43,4 +44,4 @@ Section 23 recommendations remain subject to owner direction and evidence. Resol
 | Legacy ZIP intake | Explicit manual import | [ADR-012](ADR-012.md) | 5 |
 | Public upload mechanism | Bounded sessions pending qualification | [ADR-010](ADR-010.md) | 7 |
 | Branding and icon | Separate native macOS design exercise | [ADR-002](ADR-002.md) | 2 |
-| Remote storage budget | Provisional 500 MiB pending account review | [ADR-005](ADR-005.md) | 7 |
+| Remote storage budget | Provisional 200/250 MiB plus 50 MiB unallocated | [ADR-019](ADR-019.md) | 7 |

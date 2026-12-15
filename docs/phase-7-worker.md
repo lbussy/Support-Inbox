@@ -1,6 +1,6 @@
 # Phase 7.3 · Offline Worker qualification
 
-**15 December 2026. Gate B only.** This is a local runtime result. No live upload is enabled. Read the [authorization plan](phase-7-authorization.md) before any future work. The [initial report](upload-qualification.md) describes the protocol, historical alternatives, and Node evidence.
+**Historical single-ledger run, 15 December 2026. Gate B only.** See [Option A](option-a.md) for the current two-deployment harness. This is a local runtime result. No live upload is enabled. Read the [authorization plan](phase-7-authorization.md) before any future work. The [initial report](upload-qualification.md) describes the protocol, historical alternatives, and Node evidence.
 
 ## Gate C snapshot
 

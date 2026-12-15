@@ -71,7 +71,7 @@ test('reject surplus admission parameters including path overrides', () => {
 
 test('zero, above-cap, wrong key and stale challenge do not reserve', () => {
   for (const project of ['wsprrypi', 'qrssmac']) {
-    const { request, ledger, clock } = lab();
+    const { request, ledger, clock } = lab(12000, undefined, project);
     const f = fixture(project);
     const replace = changes => ({ ...f, receipt: Buffer.from(JSON.stringify({ ...JSON.parse(f.receipt), ...changes })) });
     for (const encrypted_size of [0, (project === 'wsprrypi' ? 25 : 50) * MiB + 1])
@@ -103,7 +103,7 @@ test('invalid age prefix is blocked before session creation', async () => {
 });
 
 test('an oversized final unit never reaches storage even with a valid prefix', async () => {
-  const { api, sink, admit } = lab();
+  const { api, sink, admit } = lab(12000, undefined, 'qrssmac');
   const f = fixture('qrssmac', 262145);
   const g = admit(f);
   await api.transfer(g.id, f.project, g.grants.transfer, 0, stream(f.data.subarray(0, 1), f.data.subarray(1, g.unit)));
@@ -121,7 +121,7 @@ test('no overwrite on conflicting finish, no retry on absence alone', async () =
   const f = fixture();
   const g = admit(f);
   await transfer(api, f, g);
-  const path = '/Support/WsprryPi/Incoming/' + g.id + '/' + JSON.parse(f.receipt).encrypted_filename;
+  const path = '/Support Bundle Intake/WsprryPi/Incoming/' + g.id + '/' + JSON.parse(f.receipt).encrypted_filename;
   const original = { result: { path, id: 'id:existing' } };
   sink.objects.set(path, original);
   await assert.rejects(complete(api, f, g));
@@ -157,7 +157,7 @@ test('whole-object hash mismatch after naming retains liability, ordinary SHA-25
   assert.equal(await api.reconcile(g.id), 'quarantine');
   assert.equal(ledger.accounting().quarantine, f.data.length + f.receipt.length);
   await assert.rejects(api.record(g.id));
-  const second = fixture('qrssmac');
+  const second = fixture('wsprrypi');
   second.receipt = Buffer.from(second.receipt.toString().replace(sha(second.data), sha('fabricated')));
   const b = admit(second, 'another');
   await transfer(api, second, b);
@@ -190,7 +190,7 @@ test('server crash boundary after dispatch, expired owner and stale response', a
 test('modeled link time includes the entire unit before dispatch', async () => {
   for (const rate of [500000, 8000000]) {
     for (const size of [128, 256, 512, 1024]) {
-      const { clock, admit, api, sink } = lab();
+      const { clock, admit, api, sink } = lab(12000, undefined, 'qrssmac');
       const f = fixture('qrssmac', size * 1024), g = admit(f, 'slow', size * 1024);
       const body = new ReadableStream({
         pull(controller) {
@@ -211,7 +211,7 @@ test('modeled link time includes the entire unit before dispatch', async () => {
 });
 
 test('renewed authorization can finish on a slow connection within the hard deadline', async () => {
-  const { clock, policy, ledger, admit, api } = lab();
+  const { clock, policy, ledger, admit, api } = lab(12000, undefined, 'qrssmac');
   const f = fixture('qrssmac', 262145), g = admit(f);
   await transfer(api, f, g);
   clock.now += 1799000;
@@ -221,8 +221,8 @@ test('renewed authorization can finish on a slow connection within the hard dead
   await complete(api, f, g);
   assert.equal(ledger.accounting().committed, f.data.length + f.receipt.length);
   policy.measured = clock.now;
-  policy.free = policy.reserve + f.data.length + f.receipt.length;
-  assert.throws(() => admit(fixture(), 'other'), /capacity/);
+  policy.free = 1224 * MiB + f.data.length + f.receipt.length;
+  assert.throws(() => admit(fixture('qrssmac'), 'other'), /capacity/);
 });
 
 test('parallel completion has a single owner and no duplicate object', async () => {

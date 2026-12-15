@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Separated offline WsprryPi and QRSSMac coordinator deployments, partitioned capacity, and aligned Mac discovery with the shared Dropbox root.
+
 - Added an offline experimental Worker, SQLite Durable Object adapter, synthetic pilot driver, and read-only verification harness.
 
 - Added local upload coordination and capacity trials with SQLite reservations, operation fencing, uncertain-write recovery, and signed synthetic completion records. Public intake stays disabled.

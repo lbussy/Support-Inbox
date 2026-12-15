@@ -32,13 +32,14 @@
 - ▧ 7.8 Authorized cleanup and verification (Gate I)
 - ▧ 7.9 Final evidence review
 
-### Option A — selected, implementation pending
+### Option A — local Gate B complete
 
-- ▧ Record ADR-019 and update the [authorization plan](docs/phase-7-authorization.md) before external execution. Preserve the existing issuer. Split traffic and storage limits across deployments within the campaign caps, carrying F1 liabilities into F2.
-- ▧ Use one coordinator codebase with separate Cloudflare accounts, Workers, credentials, and Durable Object ledgers for WsprryPi and QRSSMac. Recheck each account under Gate C, including WsprryPi APT usage and signing isolation.
-- ▧ Confirm the provisional 500 MiB budget with 200 MiB for WsprryPi, 250 MiB for QRSSMac, and 50 MiB unallocated. Assign daily and concurrent limits within the combined caps. Check Dropbox headroom against concurrent grants across all partitions and the account free-space floor.
-- ▧ Align the Worker, Mac, and fixtures on `/Support Bundle Intake/<project>/Incoming/`. Preserve WsprryPi files and isolate the proposed `/Support Bundle Intake/_Qualification/` tree.
-- ▧ Rerun offline tests with independent ledgers before live qualification. Cover simultaneous reservations, full partitions, stale capacity, reallocation, rollback, project isolation, and aggregate reporting.
+- ✅ Record [ADR-019](docs/decisions/ADR-019.md) and update the [authorization plan](docs/phase-7-authorization.md) with separate campaign limits and retained pilot liabilities.
+- ✅ Run one coordinator codebase with separate local Workers, credentials, and SQLite ledgers. Test concurrent grants, receipt-inclusive ceilings, stale headroom, reallocation, and rollback.
+- ✅ Align the Worker, Mac discovery, and fixtures on `/Support Bundle Intake/<project>/Incoming/`. Isolate `_Qualification/` and preserve existing files.
+- ✅ Validate aggregate reporting and run [offline regressions](docs/option-a.md). Verify the unsigned Debug build in Xcode.
+- ▧ Confirm the 200 MiB and 250 MiB allocations, 50 MiB reserve, provider floor, and traffic limits. Recheck both project accounts under Gate C, including WsprryPi APT usage and signing isolation.
+- ▧ Resume Gate D only with authorization. Verify actual credential isolation and obtain separate deployment and benchmark approvals under Gates E and F. Resolve any sample shortfall before claiming qualification.
 
 See [the selected architecture](docs/implementation-plan.md#5-system-architecture) and [reservation rules](docs/implementation-plan.md#66-storage-reservation-accounting). [Provider and Free-plan qualification](docs/upload-qualification.md) remain open. Public intake is disabled.
 

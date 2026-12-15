@@ -12,6 +12,8 @@ private let complete = SyncStatus.current(downloaded: 1, unmatched: 0)
 
 private actor Mock: Provider {
     let namespace = "mock"
+    var expectedRoot = project.folder
+    func expectRoot(_ value: String) { expectedRoot = value }
     var events: [Result<Page, SyncError>] = []
     var cursors: [String?] = []
     var downloads = 0
@@ -25,7 +27,7 @@ private actor Mock: Provider {
     func fail(_ error: SyncError) { events.append(.failure(error)) }
     func damage() { corrupt = true }
     func page(root: String, cursor: String?) throws -> Page {
-        guard root == project.folder, !events.isEmpty else { throw SyncError.invalid }
+        guard root == expectedRoot, !events.isEmpty else { throw SyncError.invalid }
         cursors.append(cursor)
         return try events.removeFirst().get()
     }
@@ -183,4 +185,81 @@ private func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
         await mock.add([file], "8")
         #expect(await source.sync(project) == complete)
     }
+}
+
+@Test func projectAndQualificationIsolation() async throws {
+    #expect(project.folder == "/Support Bundle Intake/WsprryPi/Incoming")
+    #expect(Project.qrssmac.folder == "/Support Bundle Intake/QRSSMac/Incoming")
+    let testRoot = "/Support Bundle Intake/_Qualification/WsprryPi/Incoming"
+    #expect(IntakeEnvironment.qualification.folder(project) == testRoot)
+    let foreign = Entry(tag: "folder", path: testRoot + "/case")
+    try await fixture { root, mock in
+        let store = try Coordinator(root: root)
+        let source = Discovery(provider: mock, store: store)
+        for path in [testRoot, Project.qrssmac.folder, "/Support/WsprryPi/Incoming"] {
+            await mock.add([Entry(tag: "folder", path: path + "/case")], "bad")
+            #expect(await source.sync(project) == .review)
+        }
+        #expect(try await store.dropboxPage(project).generation == 0)
+        await mock.expectRoot(testRoot)
+        await mock.add([foreign], "test-only")
+        let trial = Discovery(provider: mock, store: store, environment: .qualification)
+        #expect(await trial.sync(project) == .current(downloaded: 0, unmatched: 0))
+        #expect(await source.sync(project) == .review)
+        #expect(await mock.downloads == 0)
+    }
+}
+
+@Test func aggregateRequiresTwoFreshBoundReports() throws {
+    func snapshot(_ name: String, time: Int64 = 100000, charged: Int64 = 10, ceiling: Int64 = 1024) throws -> Data {
+        try JSONSerialization.data(withJSONObject: [
+            "project": name, "environment": "qualification", "generation": 1, "measured": time,
+            "ceiling": ceiling, "limit": 512, "active": charged, "uncertain": 1, "committed": 2, "abandoned": 3, "quarantine": 4
+        ])
+    }
+    let pi = try snapshot("wsprrypi")
+    func report(_ qr: Data?) -> CapacityReport {
+        var feeds: [Project: Data] = [.wsprrypi: pi]
+        feeds[.qrssmac] = qr
+        return CapacityReport(authenticated: feeds, nowMilliseconds: 100000, qualification: true)
+    }
+    #expect(try report(snapshot("qrssmac")).totalCharged == 40)
+    #expect(report(nil).projects[.qrssmac] == .missing)
+    #expect(report(nil).totalCharged == nil)
+    #expect(try report(snapshot("qrssmac", time: 39999)).projects[.qrssmac] == .stale)
+    #expect(try report(snapshot("qrssmac", time: 39999)).totalCharged == nil)
+    #expect(try report(snapshot("qrssmac", ceiling: 450 * 1024 * 1024)).totalCharged == nil)
+    #expect(report(pi).totalCharged == nil)
+    #expect(try report(snapshot("qrssmac", charged: 503)).totalCharged == nil)
+    let valid: [Project: Data] = [.wsprrypi: pi, .qrssmac: try snapshot("qrssmac")]
+    #expect(CapacityReport(authenticated: valid, nowMilliseconds: 100000, qualification: false).totalCharged == nil)
+    #expect(CapacityReport(authenticated: valid, nowMilliseconds: 100000, qualification: true,
+                           generation: 2).totalCharged == nil)
+    #expect(try report(snapshot("qrssmac", charged: Int64.max)).totalCharged == nil)
+}
+
+@Test func reportRejectsBorrowingEvenWhenCombinedLimitsFit() throws {
+    let mib: Int64 = 1024 * 1024
+    func total(_ generation: Int64, _ pi: Int64, _ qr: Int64, qualification: Bool = true) throws -> Int64? {
+        func feed(_ project: Project, base: Int64, limit: Int64) throws -> Data {
+            try JSONSerialization.data(withJSONObject: [
+                "project": project.rawValue, "environment": qualification ? "qualification" : "intake",
+                "generation": generation, "measured": 100000, "ceiling": (qualification ? base : limit) * mib,
+                "limit": limit * mib, "active": 1, "uncertain": 0, "committed": 0, "abandoned": 0, "quarantine": 0
+            ])
+        }
+        let feeds: [Project: Data] = [
+            .wsprrypi: try feed(.wsprrypi, base: 200, limit: pi),
+            .qrssmac: try feed(.qrssmac, base: 250, limit: qr)
+        ]
+        return CapacityReport(authenticated: feeds, nowMilliseconds: 100000,
+                              qualification: qualification, generation: generation).totalCharged
+    }
+    #expect(try total(1, 28, 52) == 2)
+    #expect(try total(1, 29, 51) == nil)
+    #expect(try total(2, 80, 128) == 2)
+    #expect(try total(2, 79, 129) == nil)
+    #expect(try total(1, 199, 251, qualification: false) == nil)
+    #expect(try total(2, 199, 251, qualification: false) == 2)
+    #expect(try total(2, 200, 251, qualification: false) == nil)
 }

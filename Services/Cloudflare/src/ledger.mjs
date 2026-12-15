@@ -1,4 +1,5 @@
-import { digest, equal, mac, MiB, positive, profiles, random, requireThat, sha, units, declaration } from './contract.mjs';
+import { floor, partition, pool } from './partition.mjs';
+import { digest, equal, mac, positive, profiles, random, requireThat, sha, units, declaration } from './contract.mjs';
 
 const hour = 3600000;
 const day = 24 * hour;
@@ -13,27 +14,56 @@ export function stopUnsent(job) {
   job.op = null;
 }
 
-// One local SQLite authority across projects and processes. All transactions
+// One local SQLite authority per project across processes. All transactions
 // finish before provider I/O. Persistent records contain no reporter bearer.
 export class Ledger {
   #db;
   #keys;
   #policy;
   #clock;
+  #part;
+  #generation;
+  #ceiling;
+
+  get project() { return this.#part.project; }
+  get environment() { return this.#part.environment; }
 
   constructor(database, keys, policy, clock) {
     requireThat([keys.proof, keys.source].every(digest) && keys.proof !== keys.source);
     this.#keys = keys;
     this.#policy = policy;
     this.#clock = clock;
+    this.#part = partition(policy.project, policy.stage);
     this.#db = database;
     this.#db.exec('CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, data TEXT NOT NULL)');
     this.#db.exec('CREATE TABLE IF NOT EXISTS attempts(at INTEGER, source TEXT)');
+    this.#db.exec('CREATE TABLE IF NOT EXISTS allocation(id INTEGER PRIMARY KEY, project TEXT, stage TEXT, generation INTEGER, ceiling INTEGER)');
+    database.transaction(() => {
+      let row = this.#allocation();
+      if (!row) {
+        requireThat(this.#part.stage !== 'extended' && !database.prepare('SELECT id FROM jobs LIMIT 1').get(), 'unassigned history');
+        database.prepare('INSERT INTO allocation VALUES(1,?,?,1,?)')
+          .run(this.project, this.#part.stage, this.#part.initial);
+        row = this.#allocation();
+      }
+      requireThat(row.project === this.project && row.stage === this.#part.stage &&
+        positive(row.ceiling) && row.ceiling <= pool && positive(row.generation), 'partition');
+      this.#generation = row.generation;
+      this.#ceiling = row.ceiling;
+    });
   }
+
+  #allocation() {
+    return this.#db.prepare('SELECT * FROM allocation WHERE id=1').get();
+  }
+
   close() { this.#db.close(); }
 
   #transaction(fn) {
     return this.#db.transaction(() => {
+      const row = this.#allocation();
+      requireThat(row.generation === this.#generation && row.ceiling === this.#ceiling &&
+        row.stage === this.#part.stage && row.project === this.project, 'stale allocation');
       const now = this.#clock();
       requireThat(positive(now) && now < Number.MAX_SAFE_INTEGER - day, 'clock');
       return fn(now);
@@ -52,6 +82,7 @@ export class Ledger {
       const row = this.#db.prepare('SELECT data FROM jobs WHERE id=?').get(id);
       requireThat(row, 'unknown');
       const job = JSON.parse(row.data);
+      requireThat(job.declaration.project === this.project, 'partition');
       const result = fn(job, now);
       if (JSON.stringify(job) !== row.data) this.#save(job);
       return result;
@@ -61,7 +92,7 @@ export class Ledger {
   allowed(job, now) {
     const d = job.declaration;
     const rule = this.#policy.issues.get(d.issue);
-    return this.#policy.enabled === true && this.#policy.projects.get(d.project) === d.key &&
+    return d.project === this.project && this.#policy.enabled === true && this.#policy.projects.get(d.project) === d.key &&
       (d.issue === null ? this.#policy.anonymous === true :
         rule?.open === true && rule.locked === false && rule.pullRequest === false &&
         rule.denied === false && positive(rule.expires) && now < rule.expires) &&
@@ -85,12 +116,41 @@ export class Ledger {
     return jobs;
   }
 
-  accounting() {
+  accounting(report = false) {
     return this.#transaction(now => {
       const total = { active: 0, uncertain: 0, committed: 0, abandoned: 0, quarantine: 0, released: 0 };
       for (const j of this.#all(now)) if (j.state !== 'released') total[j.state] += j.charge;
-      return total;
+      if (!report) return total;
+      return { ...total, project: this.project, environment: this.environment, measured: now,
+        generation: this.#generation, ceiling: this.#ceiling, limit: Math.min(this.#ceiling, this.#part.campaign) };
     });
+  }
+
+  // Move the existing test ledger forward. Never reset the daily or byte counters.
+  advancePilot() {
+    this.#transaction(now => {
+      requireThat(this.#part.stage === 'pilot' && !this.#policy.enabled &&
+        !this.#all(now).some(ongoing), 'pilot still active');
+      this.#db.prepare("UPDATE allocation SET stage='extended', generation=generation+1 WHERE id=1").run();
+    });
+  }
+
+  // Offline operator only. Lower the donor first. A failed second transaction
+  // leaves unused space, never extra grants. Reopen handles after either change.
+  static reallocate(donor, recipient, bytes) {
+    requireThat(donor.project !== recipient.project && positive(bytes) &&
+      donor.#part.stage === 'intake' && recipient.#part.stage === 'intake' &&
+      donor.#generation === recipient.#generation && donor.#ceiling + recipient.#ceiling <= pool &&
+      bytes < donor.#ceiling, 'schedule');
+    const resize = (ledger, next) => ledger.#transaction(now => {
+      const jobs = ledger.#all(now);
+      requireThat(!ledger.#policy.enabled && !jobs.some(ongoing) &&
+        jobs.reduce((n, j) => n + (j.state === 'released' ? 0 : j.charge), 0) <= next, 'liability');
+      ledger.#db.prepare('UPDATE allocation SET ceiling=?, generation=generation+1 WHERE id=1').run(next);
+    });
+    requireThat(!recipient.#policy.enabled, 'recipient enabled');
+    resize(donor, donor.#ceiling - bytes);
+    resize(recipient, recipient.#ceiling + bytes);
   }
 
   // No cleanup permission. Only a trusted local audit can certify zero
@@ -124,6 +184,7 @@ export class Ledger {
     const { project, receipt, providerHash, proof } = input;
     requireThat(proof && Object.keys(proof).length === 3, 'proof');
     requireThat(Object.keys(input).length === 4 && units.includes(unit) && profiles.has(project));
+    requireThat(project === this.project, 'partition');
     const d = declaration(project, receipt, providerHash, this.#policy.projects.get(project));
     const binding = sha(JSON.stringify(d));
     return this.#transaction(now => {
@@ -139,16 +200,16 @@ export class Ledger {
         return { id: prior.id, duplicate: true };
       }
       const id = random(16);
-      const path = '/Support/' + profiles.get(project).folder + '/Incoming/' + id + '/' + d.filename;
+      const path = this.#part.root + id + '/' + d.filename;
       const job = { id, path, source, proof: sha(proof.tag), declaration: d, binding, unit,
-        state: 'active', created: now, until: now + hour / 2, offset: 0, attempts: 0,
+        stage: this.#part.stage, state: 'active', created: now, until: now + hour / 2, offset: 0, attempts: 0,
         charge: d.bytes + d.receiptBytes, op: null, grants: {} };
       requireThat(this.allowed(job, now), 'disabled');
       requireThat(jobs.length < 4096 && !jobs.some(j => j.id === id || j.proof === job.proof), 'replay');
       const today = jobs.filter(j => Math.floor(j.created / day) === Math.floor(now / day));
       const own = jobs.filter(j => j.source === source);
-      requireThat(today.length < 8 && today.filter(j => j.declaration.project === project).length < 6 &&
-        jobs.filter(ongoing).length < 2 && !own.some(ongoing) &&
+      requireThat(today.length < this.#part.daily && jobs.filter(j => j.stage === this.#part.stage).length < this.#part.reservations &&
+        jobs.filter(ongoing).length < this.#part.concurrent && !own.some(ongoing) &&
         own.filter(j => j.created > now - hour).length < 3, 'quota');
       if (d.issue) {
         const rule = p.issues.get(d.issue);
@@ -158,10 +219,12 @@ export class Ledger {
         requireThat(!own.some(j => !j.declaration.issue && j.created > now - day), 'anonymous');
       }
       const used = jobs.reduce((sum, j) => sum + (j.state === 'released' ? 0 : j.charge), 0);
-      // Conservatively double-debit liabilities against reported free space.
-      requireThat(positive(p.capacity) && p.capacity <= 500 * MiB && positive(p.reserve) &&
-        positive(p.free) && positive(p.measured) && p.measured <= now && now - p.measured <= 60000 &&
-        used + job.charge <= Math.min(p.capacity, p.free) - p.reserve, 'capacity');
+      // The entire other allocation can race this provider snapshot.
+      const peer = pool - this.#ceiling;
+      const after = used + job.charge;
+      requireThat(positive(p.free) && positive(p.measured) && p.measured <= now && now - p.measured <= 60000 &&
+        after <= this.#ceiling && after <= this.#part.campaign &&
+        after <= p.free - floor - peer, 'capacity');
       const grants = {};
       for (const action of ['transfer', 'complete', 'renew', 'cancel']) {
         grants[action] = random();

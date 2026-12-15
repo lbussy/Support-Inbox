@@ -18,7 +18,13 @@ The local 175-attempt comparison measured wall time and mock behavior. Supplemen
 
 Eight examples require a mix respecting the proposed six-per-project cap. Six provisional 50 MiB and two 25 MiB submissions would require 1,400 units and 350 MiB before receipts. Measure indexes, retries, status checks, throttling, expiration, maintenance, malformed traffic, and other account workloads. A small daily request share says nothing about the CPU cost of an individual unit.
 
-## Phase 7 local capacity comparison
+## Option A budgets
+
+Use [ADR-019](decisions/ADR-019.md) for the current schedule. Four maximum submissions each give WsprryPi 100 MiB and QRSSMac 200 MiB before receipts. With four 16 KiB receipts per project, 99.9375 MiB and 49.9375 MiB respectively remain in the provisional partitions, subject to provider headroom. At 256 KiB, estimate 400 and 800 units and eight surrounding calls per project. Qualify both accounts independently including any APT consumption. See [the campaign split](phase-7-authorization.md).
+
+## Historical single-ledger comparison
+
+The following stress scenario predates the four-per-project limit. It remains useful for comparison and cannot be admitted by the current schedule.
 
 Use the [offline report](upload-qualification.md) and [screen observations](upload-screen.csv) alongside the published [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/). The following arithmetic assumes six 50 MiB and two 25 MiB submissions, one authorization and one completion per submission, and no renewal or rejected traffic. Transfer writes use the earlier hypothetical ten rows per attempt. Actual rows and index costs remain unknown.
 

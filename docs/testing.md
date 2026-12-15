@@ -25,7 +25,7 @@ The [persistence tests](../Packages/IntakePersistence/Tests/IntakePersistenceTes
 
 ## Bounded upload simulation
 
-Run all three [coordinator commands](../Services/Cloudflare/README.md) in the private, network-denied launchers. Compare the [recorded results](upload-qualification.md) against the new run by project, unit size, exact byte counts, committed charges, and integrity. Timing varies. The [Worker rehearsal](phase-7-worker.md) must complete both controls and the three synthetic pilot sizes with read-only verification. The Node screen must complete 24 cases with 2,258 units. Never compare host process CPU directly to an invocation budget. Test lease loss and expiry, unknown provider outcomes, throttling, cancellation, wrong receipt bytes, quota exhaustion, and replaced revisions. Recheck the historical source manifest and both producer pins. Account inspection, deployment, and external benchmarking are separate gates.
+Run all three [coordinator commands](../Services/Cloudflare/README.md) in the private, network-denied launchers. Compare the [recorded results](upload-qualification.md) against the new run by project, unit size, exact byte counts, committed charges, and integrity. Timing varies. The [two-project Worker rehearsal](option-a.md) must complete both controls and the three synthetic pilot sizes with read-only verification. The Node screen must complete 24 cases with 2,258 units. Never compare host process CPU directly to an invocation budget. Test lease loss and expiry, unknown provider outcomes, throttling, cancellation, wrong receipt bytes, quota exhaustion, and replaced revisions. Recheck the historical source manifest and both producer pins. Account inspection, deployment, and external benchmarking are separate gates.
 
 ## Dropbox simulation
 
@@ -40,7 +40,7 @@ for config in debug release; do
 done
 ```
 
-The outer process sandbox denies network access to SwiftPM and its children. Check PKCE, scope, account, refresh, revocation, paginated restart, missing roots, expired cursors, repeated events, split-page moves, renames, hash and revision mismatches, interrupted downloads, and a scripted QRSSMac transfer through independent local verification. Run the process interruption probe as well. Review Accounts captures in both appearances. No live OAuth flow, Keychain lookup, or provider qualification is implied.
+The outer process sandbox denies network access to SwiftPM and its children. Check PKCE, scope, account, refresh, revocation, paginated restart, missing roots, expired cursors, repeated events, split-page moves, renames, hash and revision mismatches, interrupted downloads, and a scripted QRSSMac transfer through independent local verification. Test both roots, reject cross-environment cursor reuse, and require an unknown aggregate for stale or missing reports. Run the process interruption probe as well. Review Accounts captures in both appearances. No live OAuth flow, Keychain lookup, or provider qualification is implied.
 
 ## Cryptographic verification
 

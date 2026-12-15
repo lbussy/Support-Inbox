@@ -252,7 +252,7 @@ The initial project will not:
 
 # 5. System architecture
 
-**Option A — selected.** Each project owns its domain, public endpoints, Worker, and SQLite-backed Durable Object ledger. The Support Inbox repository maintains one reusable coordinator implementation. There is no central support Cloudflare account or cross-account reservation service. The Mac will report combined usage and can remain offline during intake. The Phase 7.3 rehearsal used a single ledger. The per-project deployment model still needs implementation and qualification.
+**Option A — selected.** Each project owns its domain, public endpoints, Worker, and SQLite-backed Durable Object ledger. The Support Inbox repository maintains one reusable coordinator implementation. There is no central support Cloudflare account or cross-account reservation service. The Mac will report combined usage and can remain offline during intake. The Phase 7.3 rehearsal used a single ledger. The [local model](option-a.md) now uses independent ledgers. Live deployments and provider qualification remain pending.
 
 | Cloudflare account | Planned responsibilities | Dropbox intake path |
 |---|---|---|
@@ -2415,7 +2415,7 @@ Initial proposed records:
 | ADR-016 | macOS signing and distribution | Open |
 | ADR-017 | Repository software license | Owner decision |
 | ADR-018 | GitHub integration | Deferred |
-| ADR-019 | Project-owned Cloudflare deployments, static storage partitions, and shared Dropbox root | Selected in this plan, separate record pending |
+| ADR-019 | Project-owned Cloudflare deployments, static storage partitions, and shared Dropbox root | [Selected, implemented locally](decisions/ADR-019.md) |
 
 ---
 

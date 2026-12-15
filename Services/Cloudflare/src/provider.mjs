@@ -3,13 +3,13 @@ import { requireThat } from './contract.mjs';
 // Private binding only. The binding owns transport credentials. Never follow
 // redirects or forward reporter headers. No global fetch fallback.
 export class Provider {
-  constructor(binding) { this.binding = binding; }
+  constructor(binding, writer) { this.binding = binding; this.writer = writer; }
 
   async #call(route, args, body, signal) {
     const timeout = AbortSignal.timeout(5000);
     const response = await this.binding.fetch('https://store.invalid/' + route, {
       method: 'POST', redirect: 'manual', body,
-      headers: { 'Dropbox-API-Arg': JSON.stringify(args) },
+      headers: { 'x-writer': this.writer, 'Dropbox-API-Arg': JSON.stringify(args) },
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     requireThat(response.status === 200, 'provider');

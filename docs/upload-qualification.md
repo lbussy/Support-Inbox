@@ -16,7 +16,9 @@ The [recorded local trials](upload-screen.csv) cover two projects, four unit siz
 
 The CSV records process user plus system CPU in microseconds. Authorization includes synthetic proof creation. The maximum covers full units only and is blank for a short-only transfer. The final unit may be full. Completion includes the in-memory provider assembling and hashing an entire object. These single trials include database and runtime overhead. They cannot establish Worker percentiles, provider cost, or a deployment winner. No workerd, Dropbox, or Cloudflare run was performed for this screen.
 
-## Admission and recovery
+## Original admission and recovery model
+
+The [Option A schedule](decisions/ADR-019.md) supersedes these historical single-ledger assumptions.
 
 1. Use a separate trusted source identifier and a five-minute synthetic challenge bound to the exact declaration, source, and admission operation. The model uses a keyed pseudonym. Real edge origin normalization, challenge verification, and live issue status are unresolved. Require enabled project and approved key, global intake enablement, and either anonymous eligibility or an open, unlocked, allowed issue with an unexpired rule. Closed, denied, malformed, and pull-request cases fail closed. Recheck policy before dispatch and settlement.
 2. Count attempts outside the admission transaction, including failures. The model permits 12 per source and 50 globally per rolling hour. Limit successful admissions to three per source per hour, one unfinished per source, one anonymous per source per rolling day, at most four per issue in seven days subject to its lower configured allowance, six per project per UTC day, eight globally per UTC day, and two active or uncertain submissions. These trial controls may disadvantage shared addresses. Rejected traffic can still consume quota.

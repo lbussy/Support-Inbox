@@ -95,14 +95,14 @@ export function stream(...pieces) {
   } });
 }
 
-export function lab(timeout = 12000, file = random(16) + '.sqlite') {
+export function lab(timeout = 12000, file = random(16) + '.sqlite', project = 'wsprrypi', stage = 'intake') {
   const keys = { proof: random(), source: random() };
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   const clock = { now: Date.UTC(2026, 0, 1) };
   const rule = { open: true, locked: false, pullRequest: false, denied: false, limit: 4, expires: clock.now + 86400000 };
-  const policy = { enabled: true, anonymous: true, reserve: MiB, capacity: 500 * MiB,
-    free: 600 * MiB, measured: clock.now, issues: new Map([['https://github.com/WsprryPi/WsprryPi/issues/123', rule]]),
-    projects: new Map([...profiles.keys()].map(p => [p, p + '-bundle-2026-01'])) };
+  const policy = { enabled: true, anonymous: true, project, stage,
+    free: 1800 * MiB, measured: clock.now, issues: new Map([['https://github.com/WsprryPi/WsprryPi/issues/123', rule]]),
+    projects: new Map([[project, project + '-bundle-2026-01']]) };
   const sink = new Sink();
   const open = () => {
     const db = new DatabaseSync(file);
@@ -118,7 +118,8 @@ export function lab(timeout = 12000, file = random(16) + '.sqlite') {
         throw error;
       }
     };
-    return new Ledger(db, keys, policy, () => clock.now);
+    try { return new Ledger(db, keys, policy, () => clock.now); }
+    catch (error) { db.close(); throw error; }
   };
   const service = ledger => new Coordinator(ledger, sink, privateKey, timeout);
   const ledger = open();

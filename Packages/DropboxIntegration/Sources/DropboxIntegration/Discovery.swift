@@ -107,11 +107,13 @@ private struct Inventory: Codable {
 }
 
 public actor Discovery {
+    private let environment: IntakeEnvironment
     private let provider: any Provider
     private let store: Coordinator
     private var busy = false
 
-    init(provider: any Provider, store: Coordinator) {
+    init(provider: any Provider, store: Coordinator, environment: IntakeEnvironment = .intake) {
+        self.environment = environment
         self.provider = provider
         self.store = store
     }
@@ -123,9 +125,9 @@ public actor Discovery {
     private func load(_ project: Project) async throws -> (Int64, Inventory) {
         let (generation, bytes) = try await store.dropboxPage(project)
         guard provider.namespace.wire(256) else { throw SyncError.invalid }
-        if generation == 0 { return (0, Inventory(namespace: provider.namespace, root: project.folder)) }
+        if generation == 0 { return (0, Inventory(namespace: provider.namespace, root: environment.folder(project))) }
         let state = try JSONDecoder().decode(Inventory.self, from: bytes)
-        guard state.namespace == provider.namespace, state.root == project.folder else { throw SyncError.invalid }
+        guard state.namespace == provider.namespace, state.root == environment.folder(project) else { throw SyncError.invalid }
         return (generation, state)
     }
 

@@ -16,7 +16,7 @@ for (const [folder, project, format] of [['pi', 'wsprrypi', 'browser'],
     assert.equal(contentHash(receipt), expected[1]);
   }
   const f = { project, data, receipt, providerHash: expected[3] };
-  const { ledger, api, sink, admit } = lab();
+  const { ledger, api, sink, admit } = lab(12000, undefined, project);
   const g = admit(f, 'offline', 128 * 1024);
   for (let offset = 0; offset < data.length; offset += g.unit) await transfer(api, f, g, offset);
   await complete(api, f, g);

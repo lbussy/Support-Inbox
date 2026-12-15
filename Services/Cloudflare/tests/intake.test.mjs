@@ -19,7 +19,7 @@ test('both project receipts, whitespace, aliases and exact proof binding', () =>
   ]) assert.throws(() => request({ ...f, receipt }));
   const qr = fixture('qrssmac');
   assert.throws(() => request({ ...qr, project: 'wsprrypi' }));
-  assert.throws(() => request({ ...qr, receipt: Buffer.from(qr.receipt.toString().replace('01-01T', '02-30T')) }));
+  assert.throws(() => lab(12000, undefined, 'qrssmac').request({ ...qr, receipt: Buffer.from(qr.receipt.toString().replace('01-01T', '02-30T')) }));
   assert.throws(() => ledger.admit({ ...a, receipt: f.receipt.subarray(0, -1) }, 'origin'), /proof/);
   assert.throws(() => ledger.admit(a, 'other'), /proof/);
   assert.throws(() => ledger.admit({ ...a, providerHash: sha('other') }, 'origin'), /proof/);
@@ -53,41 +53,41 @@ test('proof replay gives no new rights, another SQLite connection sees the reser
 });
 
 test('fresh provider headroom and configured space both cover exact receipt bytes and reserve', () => {
-  for (const key of ['capacity', 'free']) {
-    const { policy, ledger, admit, clock } = lab();
-    const f = fixture();
-    policy[key] = null;
+  for (const [project, other] of [['wsprrypi', 250], ['qrssmac', 200]]) {
+    const { policy, ledger, admit, clock } = lab(12000, undefined, project);
+    const f = fixture(project);
+    policy.free = null;
     assert.throws(() => admit(f), /capacity/);
-    policy[key] = charge(f) + policy.reserve - 1;
+    policy.free = charge(f) + (1024 + other) * MiB - 1;
     assert.throws(() => admit(f), /capacity/);
-    policy[key]++;
+    policy.free++;
     clock.now += 60001;
     assert.throws(() => admit(f), /capacity/);
     policy.measured = clock.now;
-    admit(f);
+    const ledgerID = admit(f);
     assert.equal(withheld(ledger), charge(f));
-    assert.throws(() => admit(fixture(), 'new'), /capacity/);
+    ledger.cancel(ledgerID.id, project, ledgerID.grants.cancel);
+    assert.throws(() => admit(fixture(project), 'new'), /capacity/);
   }
 });
 
 test('UTC, per-project, concurrent, anonymous, per-issue and attempt limits', () => {
   const { ledger, admit, clock, policy } = lab();
-  const a = admit(fixture(), 'a'), b = admit(fixture(), 'b');
+  const a = admit(fixture(), 'a');
   assert.throws(() => admit(fixture(), 'c'), /quota/);
   const stop = (g, p = 'wsprrypi') => ledger.cancel(g.id, p, g.grants.cancel);
-  stop(a); stop(b);
+  stop(a);
   assert.throws(() => admit(fixture(), 'a'), /anonymous/);
-  for (let i = 0; i < 4; i++) stop(admit(fixture('wsprrypi', 100, true), 'issue' + i));
+  for (let i = 0; i < 3; i++) stop(admit(fixture('wsprrypi', 100, true), 'issue' + i));
   assert.throws(() => admit(fixture(), 'c'), /quota/);
-  for (let i = 0; i < 2; i++) stop(admit(fixture('qrssmac'), 'q' + i), 'qrssmac');
-  assert.throws(() => admit(fixture('qrssmac'), 'd'), /quota/);
   clock.now += 86400000;
   policy.measured = clock.now;
   admit(fixture(), 'a');
   const l = lab();
   l.rule.limit = 1;
   const issue = fixture('wsprrypi', 1024, true);
-  l.admit(issue);
+  const first = l.admit(issue);
+  l.ledger.cancel(first.id, issue.project, first.grants.cancel);
   assert.throws(() => l.admit(fixture('wsprrypi', 55, true), 'two'), /issue/);
   for (let i = 0; i < 11; i++) assert.throws(() => l.ledger.admit(issue, 'origin'), /proof/);
   assert.throws(() => l.admit(issue), /rate/);
@@ -152,7 +152,7 @@ test('lost append and commits survive restart and settle only with matching oper
   const [ciphertext, receipt] = [...sink.objects.values()].map(v => v.result);
   const d = declaration(f.project, f.receipt, f.providerHash, 'wsprrypi-bundle-2026-01');
   const expected = { id: g.id, project: f.project, declarationHash: sha(JSON.stringify(d)), sequence: 1,
-    namespace: 'synthetic', issuer: 'local-coordinator', audience: 'support-inbox', ciphertext, receipt };
+    namespace: 'intake', issuer: 'local-wsprrypi', audience: 'support-inbox', ciphertext, receipt };
   const record = authenticate(publicKey, envelope, expected);
   assert.equal(record.declaration.receiptSHA256, sha(f.receipt));
   assert.equal(record.declaration.ciphertextSHA256, sha(f.data));
@@ -196,7 +196,7 @@ test('an offset hint cannot settle an uncertain append or release liability', as
 });
 
 test('bounded renewal for a slow transfer and no timer-only reclamation', async () => {
-  const { api, admit, ledger, clock } = lab();
+  const { api, admit, ledger, clock } = lab(12000, undefined, 'qrssmac');
   const f = fixture('qrssmac', unit + 1), g = admit(f, 'origin', unit);
   await transfer(api, f, g);
   clock.now += 1799000;

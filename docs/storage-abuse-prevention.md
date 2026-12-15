@@ -12,7 +12,7 @@ An attacker can bypass the reporting client, fabricate metadata, replay requests
 
 Subtract pending committed objects, active and uncertain reservations, remote quarantine, abandoned-session liability, and a safety reserve from configured capacity. Include receipts and avoid double counting transitions. Restrict grants further by actual provider headroom and unrelated use. Refuse when either balance is unknown. An expired authorization, cancellation, or successful local download cannot prove space was recovered.
 
-Provisional limits are 500 MiB outstanding, eight admissions per UTC day, six per project, two active submissions, one operation per submission, and three retries per unit. Reserve the declared size subject to project caps. Bound attempts separately, including failed requests. Keep per-project and global stops. Resolve the 30-minute authorization and 60-minute upload limits with bounded renewal before deployment. Model slow connections, offline backlog, shared accounts, and provider retention.
+[Option A](decisions/ADR-019.md) models 450 MiB outstanding plus 50 MiB unallocated, eight admissions per UTC day (four per project), two active submissions (one per project), one operation per submission, and three retries per unit. Reserve the declared size subject to project caps. Bound attempts separately, including failed requests. Keep per-project and global stops. Resolve the 30-minute authorization and 60-minute upload limits with bounded renewal before deployment. Model slow connections, offline backlog, shared accounts, and provider retention.
 
 ## Transfer controls to qualify
 
