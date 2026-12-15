@@ -16,7 +16,16 @@ An exact idempotent authorization replay may recover its existing outcome withou
 
 ## Dropbox destination binding
 
-For new submissions, map `wsprrypi` to `WsprryPi` and `qrssmac` to `QRSSMac`. The trusted deployment selects either `/Project Support/<project>/Incoming/` for intake or `/Project Support/_Qualification/<project>/Incoming/` for synthetic qualification. Append the server-issued submission directory and the exact role filenames. Bind both paths to their original project, environment, and namespace. Reject a previous root or a mismatched destination before resuming work. Preserve unresolved charges. A root change never rewrites an authenticated record or changes producer receipt bytes.
+Under [ADR-022](../../docs/decisions/ADR-022.md), trusted configuration maps `wsprrypi` and `qrssmac` to distinct App Folder registrations. Bind the issuer, project, environment, account, registration, and verified folder namespace to each declaration through an immutable, trusted namespace reference. Never embed bearer credentials. Resolve this binding before any provider operation. A path alone cannot establish project identity.
+
+| Environment | API directory relative to the selected App Folder |
+|---|---|
+| Intake | `/Incoming/<submission-id>/` |
+| Synthetic qualification | `/_Qualification/Incoming/<submission-id>/` |
+
+Append the exact role filenames reserved by the coordinator. Never prepend `/Apps/`, a display name, or a project directory. Never accept a reporter-selected destination. Reject missing, stale, cross-project, cross-environment, or mismatched bindings even when paths, filenames, and submission IDs match. Partition grants, sessions, cursors, and local state by the same boundary and separate credential roles.
+
+Preserve earlier declarations, receipt bytes, paths, and outstanding charges in their original namespaces. Never translate or replay them into the new folders. The previous shared-root fixtures remain historical until separately authorized local alignment.
 
 ## Authenticated completion
 

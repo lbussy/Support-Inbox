@@ -16,15 +16,16 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-010 · Bounded multi-request upload transport](ADR-010.md) | Qualification required | 7 |
 | [ADR-011 · Authenticated submission declaration](ADR-011.md) | Required, mechanism open | 1 and 7 |
 | [ADR-012 · QRSSMac receipt schema](ADR-012.md) | Open | 1 and 9 |
-| [ADR-013 · Dropbox application and permission boundaries](ADR-013.md) | Open | 6 and 7 |
+| [ADR-013 · Dropbox application and permission boundaries](ADR-013.md) | Boundary selected, grants pending | 6 and 7 |
 | [ADR-014 · Archive inspection isolation](ADR-014.md) | In-memory isolation selected, process sandbox open | 5 |
 | [ADR-015 · Maintenance and remote deletion authority](ADR-015.md) | Open | 10 |
 | [ADR-016 · macOS signing and distribution](ADR-016.md) | Open | 11 |
 | [ADR-017 · Repository software license](ADR-017.md) | Owner decision | Before licensing or distribution |
 | [ADR-018 · GitHub integration](ADR-018.md) | Deferred | 8 or separate future scope |
-| [ADR-019 · Project accounts and partitioned intake](ADR-019.md) | Selected, implemented locally | 7 |
+| [ADR-019 · Project accounts and partitioned intake](ADR-019.md) | Local partitions, layout superseded by ADR-022 | 7 |
 | [ADR-020 · WsprryPi-first qualification and beta cutover](ADR-020.md) | Selected, execution pending | 7 and 8 |
 | [ADR-021 · Cloudflare front end for GitHub-hosted APT releases](ADR-021.md) | Hosting split selected, routing proposed | Separate WsprryPi distribution work |
+| [ADR-022 · One Dropbox App Folder per project](ADR-022.md) | Selected, implementation pending | 7 |
 
 ## Owner decisions and working assumptions
 
@@ -35,7 +36,7 @@ Section 23 recommendations remain subject to owner direction and evidence. Resol
 | Software license | Owner selection | [ADR-017](ADR-017.md) | Distribution |
 | Minimum macOS version | macOS 14 development target, oldest runtime untested | [ADR-002](ADR-002.md) | 2 |
 | Application bundle identifier | Local development identifier selected, distribution identifier open | [ADR-002](ADR-002.md) | 2 |
-| Dropbox storage account | Dedicated application boundary where practical | [ADR-013](ADR-013.md) | 6 |
+| Dropbox storage account | One App Folder per project, shared capacity | [ADR-022](ADR-022.md) | 7 |
 | Existing Dropbox content migration | Preserve in place until explicitly authorized | [ADR-013](ADR-013.md) | Before migration |
 | QRSSMac maximum upload size | Provisional 50 MiB pending evidence | [ADR-012](ADR-012.md) | 1 and 9 |
 | Initial automatic decryption | Disabled | [ADR-009](ADR-009.md) | 4 |

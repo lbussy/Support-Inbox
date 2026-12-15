@@ -2,6 +2,8 @@
 
 Support Inbox is intended to run on the maintainer’s Apple silicon Mac. The [research lab](../Development/Qualification/README.md) demonstrates isolated experiments. The [sample app](development.md) uses a [local SQLite coordinator](data-model.md) with synthetic inputs. The [separate inspector](archive-inspection.md) uses its own local ledger for manual imports. The [upload coordinator](upload-qualification.md) runs offline in Node and as a [local Worker with a SQLite Durable Object](phase-7-worker.md). Each [project deployment](decisions/ADR-019.md) has its own ledger and signing keys, independent of the Mac. Production intake remains future work.
 
+The [App Folder decision](decisions/ADR-022.md) gives each project a separate Dropbox namespace on the same account. Within a project the Worker and Mac use separate grants on one registration. The [destination contract](../Contracts/Common/declaration.md#dropbox-destination-binding) binds the project and namespace even when relative paths match. The local simulation still uses the previous layout.
+
 ## From reporter to maintainer
 
 | Owner | Responsibility | What crosses the boundary |

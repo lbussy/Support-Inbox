@@ -25,9 +25,14 @@
 - ✅ Option A [WsprryPi Gate C review](docs/phase-7-authorization.md#wsprrypi-gate-c-snapshot). Active zone in the project account, beta issuer in the personal account.
 - ⏳ 7.4 Isolated Dropbox configuration (Gate D)
   - ✅ 7.4.1 Inspect existing registrations
-  - ✅ 7.4.2 Verified `files.content.read` and `files.metadata.read` on WsprryPi Support Intake. Tested the [localhost callback](docs/dropbox-integration.md#local-oauth-callback) locally and verified its registration after reload. Live consent and grants remain pending.
+  - ✅ 7.4.2 Verified `files.content.read` and `files.metadata.read` on WsprryPi Support Intake. Tested the [localhost callback](docs/dropbox-integration.md#local-oauth-callback) locally and verified its registration after reload. These checks apply only to the prior Full Dropbox registration.
   - ✅ 7.4.3 Created and [verified locally](docs/phase-7-authorization.md#phase-743-folder-verification) the empty Dropbox directory `/Project Support/_Qualification/WsprryPi/Incoming/` under Gate D.
-  - ▧ 7.4.4 Establish and verify separate writer and reader grants under separate authorization.
+  - ✅ Adopt [one App Folder per project](docs/decisions/ADR-022.md). Preserve the earlier registration and both historical trees.
+  - ▧ Gate B prerequisite · Align the Worker, Mac, credential and cursor storage, contract test harness, and fixtures. Test namespace collisions, recovery, and partition limits. Refresh offline evidence.
+  - ⏳ 7.4.4 **Paused before consent.** Follow the [replacement sequence](docs/phase-7-authorization.md#phase-744-app-folder-transition) under fresh Gate D approvals.
+    - ▧ Register a new WsprryPi App Folder app. Verify access type, scopes, and callback.
+    - ▧ Establish distinct writer and reader grants. Verify exact scopes and concurrent validity.
+    - ▧ Confirm the provisioned folder, create only the approved qualification subtree locally, and verify matching folder metadata with both grants.
   - ▧ 7.4.5 Assess effective access isolation and remaining mixed-account risks.
 - ▧ 7.5 Prepare the single-project adapter locally under Gate B. Verify private ingress, beta liabilities, and current headroom before isolated WsprryPi deployment (Gate E).
 - ▧ 7.6 WsprryPi canary and 25 MiB pilot (Gate F1)
@@ -35,14 +40,14 @@
 - ▧ 7.8 Authorized test cleanup and verification (Gate I). Preserve the beta issuer.
 - ▧ 7.9 WsprryPi evidence decision. A pass allows consideration of Phase 8 under separate Gate G approval.
 
-### Option A — local Gate B complete
+### Option A — original offline baseline complete
 
 - ✅ Record [ADR-019](docs/decisions/ADR-019.md) and update the [authorization plan](docs/phase-7-authorization.md) with separate campaign limits and retained pilot liabilities.
 - ✅ Run one coordinator codebase with separate local Workers, credentials, and SQLite ledgers. Test concurrent grants, receipt-inclusive ceilings, stale headroom, reallocation, and rollback.
-- ✅ Align the Worker, Mac discovery, and fixtures on `/Project Support/<project>/Incoming/`. Isolate `_Qualification/` and preserve existing files.
+- ✅ Tested the former Worker, Mac discovery, and fixture layout on `/Project Support/<project>/Incoming/`. The new App Folder layout still needs testing.
 - ✅ Validate aggregate reporting and run [offline regressions](docs/option-a.md). Verify the unsigned Debug build in Xcode.
 - ▧ Confirm the 200 MiB and 250 MiB allocations, 50 MiB reserve, provider floor, and traffic limits. Keep the deferred QRSSMac share unavailable.
-- ▧ Resume Gate D at 7.4.4 only with authorization. Verify actual credential isolation and obtain separate deployment and benchmark approvals under Gates E and F. Resolve any sample shortfall before claiming qualification.
+- ▧ Complete Gate D within the separately approved steps. Verify actual credential isolation and obtain separate deployment and benchmark approvals under Gates E and F. Resolve any sample shortfall before claiming qualification.
 
 ### Deferred and separately authorized work
 

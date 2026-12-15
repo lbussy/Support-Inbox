@@ -14,13 +14,14 @@ The WsprryPi release workflow owns signing, publishing, and rollback. Verify act
 
 ## Dropbox and support boundaries
 
-**The selected shared Dropbox root is `/Project Support/`.** Retain the existing registration name `WsprryPi Support Intake`. The account also contains unrelated files. Use these exact targets for new intake once separately authorized.
+**Each project gets its own [Dropbox App Folder](../decisions/ADR-022.md).** Replace earlier shared-root planning references in authorized WsprryPi work. Preserve the previous Full Dropbox registration and `/Project Support/` tree. The new WsprryPi registration needs a distinct approved name and separate writer and reader grants. QRSSMac provisioning is deferred.
 
-| Purpose | Dropbox directory |
-|---|---|
-| WsprryPi intake | `/Project Support/WsprryPi/Incoming/` |
-| WsprryPi synthetic qualification only | `/Project Support/_Qualification/WsprryPi/Incoming/` |
-| Deferred QRSSMac intake | `/Project Support/QRSSMac/Incoming/` |
+| WsprryPi use | Proposed display path | API path inside its App Folder |
+|---|---|---|
+| Intake | `/Apps/WsprryPi Support/Incoming/` | `/Incoming/` |
+| Synthetic qualification | `/Apps/WsprryPi Support/_Qualification/Incoming/` | `/_Qualification/Incoming/` |
+
+Never include the display prefix in API requests. Bind destinations to the verified project registration, account, namespace, and environment. These targets are pending local implementation and separate external approval.
 
 Leave the legacy `/Support Bundle Intake/` tree, beta issuer settings, outstanding grants, and existing submissions untouched. Do not rename, copy, move, delete, or automatically import legacy material. Keep qualification out of normal discovery. The coordinator owns destination selection. Preserve the WsprryPi v1 receipt and keep remote paths out of reporter control.
 
@@ -30,7 +31,7 @@ The proposed allocations are 200 MiB for WsprryPi, 250 MiB for QRSSMac, and 50 M
 
 Reserve `support.wsprrypi.net` in the design for the separate support Worker. Qualify WsprryPi first. The beta-only rollout permits a breaking transport change after qualification and separate approval. Update signed browser settings and regenerate pinned SSH packages and commands together. Preserve local export, existing encryption compatibility, consent, and anonymous and issue-specific reporting. Stop old issuance and reconcile outstanding work before switching writers. Activation and retirement require separate approvals.
 
-APT planning may proceed independently. This handoff grants no authority to change DNS, access credentials, configure Dropbox, deploy, publish, contact testers, change the beta issuer, modify Support Inbox, or implement support integration. Treat Support Inbox as a read-only reference. The root selection does not establish that any live folders were created or migrated.
+APT planning may proceed independently. This handoff grants no authority to change DNS, access credentials, configure Dropbox, deploy, publish, contact testers, change the beta issuer, modify Support Inbox, or implement support integration. Treat Support Inbox as a read-only reference. No new App Folder has been verified.
 
 ## Support Inbox references
 

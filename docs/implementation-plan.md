@@ -1,6 +1,6 @@
 # Support Inbox — Comprehensive Implementation Plan
 
-> This plan incorporates the owner's selection of Option A for application-specific Cloudflare accounts, fixed storage partitions, and a shared Dropbox root. Its authorization status, checkout assumptions, and Section 27 prompt describe the initial handoff. See the [roadmap](../ROADMAP.md), [current execution prompt](development/implementation-prompt.md), and [preservation inventory](qualification-inventory.md) for present status and replacements for the historical worktree. Source paths are relative to the named repository. No phase is authorized by this document.
+> This plan incorporates the owner's selection of Option A for application-specific Cloudflare accounts, fixed storage partitions, and [one Dropbox App Folder per project](decisions/ADR-022.md). Its authorization status, checkout assumptions, and Section 27 prompt describe the initial handoff. See the [roadmap](../ROADMAP.md), [current execution prompt](development/implementation-prompt.md), and [preservation inventory](qualification-inventory.md) for present status and replacements for the historical worktree. Source paths are relative to the named repository. No phase is authorized by this document.
 
 - **Repository:** [lbussy/Support-Inbox](https://github.com/lbussy/Support-Inbox)
 - **Application name:** Support Inbox
@@ -26,7 +26,7 @@ Dropbox will provide temporary encrypted storage and transport.
 
 The architecture must allow reporters to submit diagnostics while the maintainer's Mac is offline. Processing will resume automatically when the Mac becomes available.
 
-One Support Inbox application processes all projects. Each project deploys the same coordinator code in its own Cloudflare account and writes to its own directory under `/Project Support/`. New projects supply a reviewed validation profile, deployment configuration, credentials, and an explicit share of the storage budget.
+One Support Inbox application processes all projects. Each project deploys the same coordinator code in its own Cloudflare account and writes to its own Dropbox App Folder. New projects supply a reviewed validation profile, deployment configuration, credentials, and an explicit share of the storage budget.
 
 ---
 
@@ -254,10 +254,10 @@ The initial project will not:
 
 **Option A — selected.** Each project owns its domain, public endpoints, Worker, and SQLite-backed Durable Object ledger. The Support Inbox repository maintains one reusable coordinator implementation. There is no central support Cloudflare account or cross-account reservation service. The Mac will report combined usage and can remain offline during intake. The Phase 7.3 rehearsal used a single ledger. The [local model](option-a.md) now uses independent ledgers. Live deployments and provider qualification remain pending.
 
-| Cloudflare account | Planned responsibilities | Dropbox intake path |
+| Cloudflare account | Planned responsibilities | Proposed Dropbox display path |
 |---|---|---|
-| WsprryPi | `wsprrypi.net`, proposed `apt.wsprrypi.net` redirects, and proposed `support.wsprrypi.net` intake | `/Project Support/WsprryPi/Incoming/` |
-| QRSSMac | Future domain, distribution, and support. Account creation deferred | `/Project Support/QRSSMac/Incoming/` |
+| WsprryPi | `wsprrypi.net`, proposed `apt.wsprrypi.net` redirects, and proposed `support.wsprrypi.net` intake | `/Apps/WsprryPi Support/Incoming/` |
+| QRSSMac | Future domain, distribution, and support. Account creation deferred | `/Apps/QRSSMac Support/Incoming/` |
 
 The [Gate C snapshot](phase-7-authorization.md#wsprrypi-gate-c-snapshot) confirms the active WsprryPi zone and Free account. At inspection, the personal account hosted the beta issuer and neither proposed hostname appeared in the zone. Under [ADR-021](decisions/ADR-021.md), Cloudflare handles APT DNS, TLS, and redirects to GitHub-hosted releases. WsprryPi owns repository signing and must verify metadata and package paths separately. No APT Worker is assumed.
 
@@ -689,7 +689,7 @@ Support Inbox must:
 
 No public network listener is required.
 
-The [Dropbox callback](dropbox-integration.md#local-oauth-callback) uses the registered URI `http://localhost:53682/dropbox/oauth/callback`. Bind only to loopback, listen only during explicit authorization, and validate the authorization state. Registration and synthetic checks do not authorize live sign-in.
+The [Dropbox callback](dropbox-integration.md#local-oauth-callback) uses the URI `http://localhost:53682/dropbox/oauth/callback`. Bind only to loopback, listen only during explicit authorization, and validate the authorization state. Registration and synthetic checks do not authorize live sign-in.
 
 ## 8.3 Application modules
 
@@ -1216,11 +1216,7 @@ Use an OAuth authorization code flow with PKCE and background access through ref
 
 Reference: [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide)
 
-Reuse the existing WsprryPi Support Intake registration under its current name. The Dropbox account is mixed-use. Keep project writer grants separate and give Support Inbox only read access. Document residual account-wide exposure and verify effective permissions before live use.
-
-Confirm that the upload coordinator and Support Inbox can securely access the same intended storage namespace without unnecessary access to unrelated Dropbox data. Separate Dropbox applications with App Folder access may have different isolated folders.
-
-Resolve this before registering production applications.
+Use a new App Folder registration for WsprryPi under [ADR-022](decisions/ADR-022.md). Preserve the existing Full Dropbox registration and beta workflow. QRSSMac will have its own registration later. Both grants for a project must use that project’s registration. Verify the registered loopback URI anew, ensure the exact requested permissions remain distinct, and verify the intended folder identity. Stop on ambiguity. Never widen access to make a test pass.
 
 ## 14.2 Permission separation
 
@@ -1237,27 +1233,23 @@ The first Support Inbox Dropbox integration should be read-only.
 
 Do not grant deletion authority merely to simplify discovery or verification.
 
-## 14.3 Shared Dropbox root and project directories
+## 14.3 Application-specific Dropbox App Folders
+
+The following names illustrate the proposed Dropbox display layout. Confirm names and the actual sync location before use. QRSSMac is deferred.
 
 ```text
-/Project Support/
-├── WsprryPi/
-│   └── Incoming/
-│       └── <submission-id>/
-│           ├── <artifact>.tar.gz.age
-│           └── <artifact>.tar.gz.age.receipt.json
-└── QRSSMac/
-    └── Incoming/
-        └── <submission-id>/
-            ├── <artifact>.zip.age
-            └── <artifact>.zip.age.receipt.json
+/Apps/
+├── WsprryPi Support/
+│   ├── Incoming/
+│   └── _Qualification/Incoming/
+└── QRSSMac Support/
+    ├── Incoming/
+    └── _Qualification/Incoming/
 ```
 
-The shared root is `/Project Support/`. Each supported application has its own directory directly beneath it. The previous `/Support Bundle Intake/` root belongs to the beta workflow. Preserve its paths and contents in place. Never use it as an automatic fallback. A new root requires fresh discovery state and separately authorized configuration. The example shows the offline coordinator’s naming convention. It appends `.receipt.json` to the encrypted filename. Verify producer compatibility before live use and preserve existing receipt bytes. Keep discovery cursors scoped to the project and environment. Never enumerate the common root as a single inbox.
+Follow the [destination contract](../Contracts/Common/declaration.md#dropbox-destination-binding). Each registration sees its own root. Use `/Incoming/` for production and `/_Qualification/Incoming/` for synthetic qualification. Append the server-generated submission directory and reserved filenames. The offline coordinator appends `.receipt.json` to the encrypted filename. Verify compatibility and preserve original receipt bytes. Reporters never choose paths.
 
-For synthetic qualification only, use `/Project Support/_Qualification/<project>/Incoming/`. Exclude this tree from normal discovery. No folder creation or migration follows from this plan.
-
-The reporter must never select the remote path.
+Limit normal discovery to the selected project’s intake directory. Use fresh credentials, stores, and cursors per account, registration, project, namespace, and environment. Preserve `/Support Bundle Intake/` and the previous `/Project Support/` qualification tree in place. Never migrate pending submissions or fall back to those roots. Preserve all capacity charges. Folder isolation does not partition the account quota.
 
 ## 14.4 Change discovery
 
@@ -2077,6 +2069,7 @@ Live Dropbox validation requires separate authorization.
 ### Tasks
 
 - Review existing WsprryPi experimental implementation.
+- Align the Worker, Mac, and synthetic fixtures with ADR-022 locally under Gate B. Require cross-project rejection at identical relative paths. Follow the [revised Gate D sequence](phase-7-authorization.md#phase-744-app-folder-transition) before live qualification.
 - Preserve the existing beta issuer during qualification. Include outstanding and possible concurrent beta writes in shared storage checks. Stop if either cannot be bounded.
 - Evaluate bounded upload-session variants.
 - Implement local authorization and quota simulations.
@@ -2096,6 +2089,7 @@ Live Dropbox validation requires separate authorization.
 - Oversized objects cannot be committed.
 - Replays cannot duplicate storage.
 - Storage reservations remain bounded when both projects admit work concurrently, the Mac is offline, one partition fills, unrelated Dropbox usage grows, or a deployment rolls back.
+- Confirm App Folder isolation for each project under qualification. Require simultaneous, distinct, least-privilege grants within the same project namespace and rejection of foreign bindings even at identical relative paths. Verify shared object visibility only with approved synthetic traffic.
 - Tests demonstrate that receipt bytes count toward partition exhaustion, stale free-space readings block grants, cross-project requests fail, reallocation preserves liabilities, aggregate reports flag stale data, and normal discovery excludes qualification paths.
 - Anonymous eligibility and abuse controls remain operational.
 - CPU thresholds are satisfied.
@@ -2357,7 +2351,7 @@ The project must distinguish ordinary local development from activity affecting 
 | A | Repository initialization and local documentation |
 | B | Local application implementation and synthetic testing |
 | C | Read-only external account inspection |
-| D | Isolated Dropbox test account or test-area configuration |
+| D | Project App Folder registration, qualification subtree, and scoped grants under separate approvals |
 | E | Isolated Cloudflare deployment |
 | F | Controlled external synthetic benchmarks |
 | G | WsprryPi production integration |
@@ -2413,15 +2407,16 @@ Initial proposed records:
 | ADR-010 | Bounded multi-request upload transport | Qualification required |
 | ADR-011 | Authenticated submission declaration | Required, mechanism open |
 | ADR-012 | QRSSMac receipt schema | Open |
-| ADR-013 | Dropbox application and permission boundaries | Open |
+| ADR-013 | Dropbox application and permission boundaries | [Boundary selected, grants pending](decisions/ADR-013.md) |
 | ADR-014 | Archive inspection isolation | Open |
 | ADR-015 | Maintenance and remote deletion authority | Open |
 | ADR-016 | macOS signing and distribution | Open |
 | ADR-017 | Repository software license | Owner decision |
 | ADR-018 | GitHub integration | Deferred |
-| ADR-019 | Project-owned Cloudflare deployments, static storage partitions, and shared Dropbox root | [Selected, implemented locally](decisions/ADR-019.md) |
+| ADR-019 | Project-owned Cloudflare deployments and static storage partitions | [Implemented locally, layout superseded by ADR-022](decisions/ADR-019.md) |
 | ADR-020 | WsprryPi-first qualification and beta cutover | [Selected, execution pending](decisions/ADR-020.md) |
 | ADR-021 | Cloudflare front end for GitHub-hosted APT releases | [Hosting split selected, routing proposed](decisions/ADR-021.md) |
+| ADR-022 | One Dropbox App Folder per project | [Selected, implementation pending](decisions/ADR-022.md) |
 
 ---
 
@@ -2436,7 +2431,7 @@ They must be resolved before their dependent implementation or production activi
 | Software license | Owner selection |
 | Minimum macOS version | Current supported maintainer environment |
 | Application bundle identifier | Dedicated reverse-DNS identifier |
-| Dropbox access isolation | Verify grants and residual exposure on the existing mixed-use account |
+| Dropbox access isolation | Confirm registration and folder names, separate grants, and effective App Folder isolation on the mixed-use account |
 | Existing Dropbox content migration | Preserve in place until explicitly authorized |
 | QRSSMac maximum upload size | Provisional 50 MiB pending evidence |
 | Initial automatic decryption | Disabled |

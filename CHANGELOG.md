@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+- Selected one Dropbox App Folder per project under [ADR-022](docs/decisions/ADR-022.md). The earlier shared-root work below remains the offline baseline. Implementation and live setup are pending.
+
 - Added a temporary loopback callback for Dropbox PKCE authorization and verified the redirect registration. Live account connection remains disabled in the sample app.
 
-- Adopted `/Project Support/` for new offline intake and qualification paths. Existing Dropbox folders and beta submissions remain untouched.
+- Tested `/Project Support/` for earlier offline intake and qualification paths. Existing Dropbox folders and beta submissions remain untouched.
 
 - Separated offline WsprryPi and QRSSMac coordinator deployments, partitioned capacity, and aligned Mac discovery with the shared Dropbox root.
 

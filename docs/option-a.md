@@ -2,6 +2,8 @@
 
 **15 December 2026 · Gate B only.** The [current plan](implementation-plan.md) and [ADR-019](decisions/ADR-019.md) replace the [Phase 7.3 single-ledger rehearsal](phase-7-worker.md) for future work. Each project runs the same code with a distinct identity and allocation. All results below use synthetic input and local storage. Public intake remains disabled.
 
+[ADR-022](decisions/ADR-022.md) supersedes the shared-root layout tested here. Retain these measurements as historical evidence. Repeat the rehearsal after local App Folder alignment.
+
 ## Reproduction and limits
 
 Use the [offline launchers](../Services/Cloudflare/README.md) with Node 26.15.0 and pinned workerd 1.20261203.1. The [generator](../Services/Cloudflare/tests/build.mjs) hashes the compatibility setting for 2026-11-01 and the ordered paths and byte digests of worker, provider, coordinator, ledger, partition, and contract. The original source SHA-256 was `7bbf0097b98898e8c35b49fb3a083a9cb2ec132331eb12c2daf230db8336fd7b`. Both offline trials were repeated with `/Project Support/` and source SHA-256 `6cb3cd3e026778818a279c471a14028c2033ae4b41156779d045dc30b07b7f9a`. Counts below were unchanged. The two-project rehearsal remains offline only. The digest excludes disposable identities, test bindings, and the synthetic provider service. Allow space for roughly 147 MiB of observed workerd scratch plus margin. The launchers remove their private temporary trees.
