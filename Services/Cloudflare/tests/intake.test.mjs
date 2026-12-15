@@ -152,7 +152,7 @@ test('lost append and commits survive restart and settle only with matching oper
   const [ciphertext, receipt] = [...sink.objects.values()].map(v => v.result);
   const d = declaration(f.project, f.receipt, f.providerHash, 'wsprrypi-bundle-2026-01');
   const expected = { id: g.id, project: f.project, declarationHash: sha(JSON.stringify(d)), sequence: 1,
-    namespace: 'intake', issuer: 'local-wsprrypi', audience: 'support-inbox', ciphertext, receipt };
+    namespace: '2baecd8ad1b74b62d96215d292688b73b5086b75c144de8e09e64db052c6f50a', issuer: 'local-wsprrypi', audience: 'support-inbox', ciphertext, receipt };
   const record = authenticate(publicKey, envelope, expected);
   assert.equal(record.declaration.receiptSHA256, sha(f.receipt));
   assert.equal(record.declaration.ciphertextSHA256, sha(f.data));
@@ -226,7 +226,7 @@ test('no residual charge released twice and daily quota survives release', () =>
   const { ledger, admit } = lab();
   const f = fixture(), g = admit(f);
   ledger.cancel(g.id, f.project, g.grants.cancel);
-  const confirmed = { zeroLiability: id => id === g.id };
+  const confirmed = { zeroLiability: (id, path, namespace) => id === g.id && namespace === ledger.namespace };
   assert.ok(ledger.release(g.id, confirmed));
   assert.equal(ledger.release(g.id, confirmed), false);
   assert.equal(withheld(ledger), 0);

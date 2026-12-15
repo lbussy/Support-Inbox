@@ -40,7 +40,7 @@ for config in debug release; do
 done
 ```
 
-The outer process sandbox denies network access to SwiftPM and its children. Check PKCE, scope, account, refresh, revocation, paginated restart, missing roots, expired cursors, repeated events, split-page moves, renames, hash and revision mismatches, interrupted downloads, and a scripted QRSSMac transfer through independent local verification. Test both roots, reject cross-environment cursor reuse, and require an unknown aggregate for stale or missing reports. Run the process interruption probe as well. Review Accounts captures in both appearances. No live OAuth flow, Keychain lookup, or provider qualification is implied.
+The outer process sandbox denies network access to SwiftPM and its children. Check PKCE, scope, account, refresh, revocation, paginated restart, missing roots, expired cursors, repeated events, split-page moves, renames, hash and revision mismatches, interrupted downloads, and a scripted QRSSMac transfer through independent local verification. Use identical relative roots for two distinct App Folder registrations. Verify the [namespace vector](../Contracts/Common/declaration.md#local-binding-version-2), reject swapped credentials and foreign files before cursor advancement, reject cross-environment cursor reuse, and require an unknown aggregate for stale or missing reports. Run the process interruption probe as well. Review Accounts captures in both appearances. No live OAuth flow, Keychain lookup, or provider qualification is implied.
 
 ### Explicit localhost callback check
 

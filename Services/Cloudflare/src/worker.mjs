@@ -73,7 +73,7 @@ export class Intake {
     this.ledger = new Ledger(database(state.storage), { proof: env.PROOF, source: env.SOURCE },
       this.policy, () => Date.now());
     const signing = createPrivateKey({ key: Buffer.from(env.SIGNING, 'base64'), type: 'pkcs8', format: 'der' });
-    this.api = new Coordinator(this.ledger, new Provider(env.STORE, env.WRITER), signing);
+    this.api = new Coordinator(this.ledger, new Provider(env.STORE, env.WRITER, this.ledger.namespace), signing);
   }
 
   async fetch(request) {

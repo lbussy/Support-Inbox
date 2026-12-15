@@ -28,7 +28,7 @@
   - ✅ 7.4.2 Verified `files.content.read` and `files.metadata.read` on WsprryPi Support Intake. Tested the [localhost callback](docs/dropbox-integration.md#local-oauth-callback) locally and verified its registration after reload. These checks apply only to the prior Full Dropbox registration.
   - ✅ 7.4.3 Created and [verified locally](docs/phase-7-authorization.md#phase-743-folder-verification) the empty Dropbox directory `/Project Support/_Qualification/WsprryPi/Incoming/` under Gate D.
   - ✅ Adopt [one App Folder per project](docs/decisions/ADR-022.md). Preserve the earlier registration and both historical trees.
-  - ▧ Gate B prerequisite · Align the Worker, Mac, credential and cursor storage, contract test harness, and fixtures. Test namespace collisions, recovery, and partition limits. Refresh offline evidence.
+  - ✅ Gate B · Implemented App Folder routing, separate synthetic grants, and namespace-bound storage. [Offline regression and recovery checks passed](docs/option-a.md#app-folder-review).
   - ⏳ 7.4.4 **Paused before consent.** Follow the [replacement sequence](docs/phase-7-authorization.md#phase-744-app-folder-transition) under fresh Gate D approvals.
     - ▧ Register a new WsprryPi App Folder app. Verify access type, scopes, and callback.
     - ▧ Establish distinct writer and reader grants. Verify exact scopes and concurrent validity.
@@ -44,7 +44,7 @@
 
 - ✅ Record [ADR-019](docs/decisions/ADR-019.md) and update the [authorization plan](docs/phase-7-authorization.md) with separate campaign limits and retained pilot liabilities.
 - ✅ Run one coordinator codebase with separate local Workers, credentials, and SQLite ledgers. Test concurrent grants, receipt-inclusive ceilings, stale headroom, reallocation, and rollback.
-- ✅ Tested the former Worker, Mac discovery, and fixture layout on `/Project Support/<project>/Incoming/`. The new App Folder layout still needs testing.
+- ✅ Tested the former Worker, Mac discovery, and fixture layout on `/Project Support/<project>/Incoming/`. See the [new App Folder results](docs/option-a.md) for the current layout.
 - ✅ Validate aggregate reporting and run [offline regressions](docs/option-a.md). Verify the unsigned Debug build in Xcode.
 - ▧ Confirm the 200 MiB and 250 MiB allocations, 50 MiB reserve, provider floor, and traffic limits. Keep the deferred QRSSMac share unavailable.
 - ▧ Complete Gate D within the separately approved steps. Verify actual credential isolation and obtain separate deployment and benchmark approvals under Gates E and F. Resolve any sample shortfall before claiming qualification.

@@ -71,6 +71,7 @@ export class Coordinator {
   constructor(ledger, provider, signingKey, timeout = 12000) {
     requireThat(Number.isInteger(timeout) && timeout > 0 && timeout <= 12000 &&
       signingKey.asymmetricKeyType === 'ed25519');
+    requireThat(provider.namespace === ledger.namespace, 'provider namespace');
     this.#ledger = ledger;
     this.#provider = provider;
     this.#key = signingKey;
@@ -119,8 +120,8 @@ export class Coordinator {
         requireThat(Object.keys(expected).every(k => expected[k] === current?.[k]), 'changed');
       }
       j.record = seal(this.#key, {
-        protocol: 'support-inbox.local.v1', issuer: 'local-' + this.#ledger.project, audience: 'support-inbox',
-        namespace: this.#ledger.environment, status: 'committed', sequence: 1, id: j.id,
+        protocol: 'support-inbox.local.v2', issuer: 'local-' + this.#ledger.project, audience: 'support-inbox',
+        namespace: j.namespace, status: 'committed', sequence: 1, id: j.id,
         declaration: d, declarationHash: j.binding, authorized: j.created,
         expires: j.until, completed: now, ciphertext: j.file, receipt,
       });
@@ -248,11 +249,14 @@ export class Coordinator {
 
   // Maintainer-only read. Recheck both current objects even on replay.
   async record(id) {
-    const signed = this.#ledger.edit(id, j => {
+    const { signed, path } = this.#ledger.edit(id, j => {
       requireThat(j.state === 'committed', 'pending');
-      return j.record;
+      return { signed: j.record, path: j.path };
     });
     const data = JSON.parse(signed.payload);
+    requireThat(data.protocol === 'support-inbox.local.v2' && data.namespace === this.#ledger.namespace &&
+      data.id === id && data.declaration.project === this.#ledger.project &&
+      data.ciphertext.path === path && data.receipt.path === path + '.receipt.json', 'destination');
     for (const role of ['ciphertext', 'receipt']) {
       const expected = data[role];
       const current = await this.#provider.metadata(expected.path);

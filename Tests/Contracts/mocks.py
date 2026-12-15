@@ -11,7 +11,8 @@ class Object:
 
 
 class Storage:
-    def __init__(self):
+    def __init__(self, namespace):
+        self.namespace = namespace
         self.files = {}
 
     def put(self, path, data):
@@ -44,9 +45,14 @@ class Declaration:
     receipt_hash: str
 
     @property
+    def namespace(self):
+        fields = ("app-folder-v2", self.project, "intake", "sample-" + self.project,
+                  "offline", "sample-folder-" + self.project)
+        return sha("\0".join(fields).encode("ascii"))
+
+    @property
     def destination(self):
-        folder = {"wsprrypi": "WsprryPi", "qrssmac": "QRSSMac"}[self.project]
-        return f"/Project Support/{folder}/Incoming/{self.submission}/"
+        return f"/Incoming/{self.submission}/"
 
 
 class Coordinator:
@@ -110,6 +116,8 @@ def retrieve(service, completion, expected, parser):
     """Compare two revisions against the independent expected admission."""
     if completion.state != "committed":
         raise ValueError("incomplete")
+    if service.namespace != expected.namespace:
+        raise ValueError("namespace_mismatch")
     if completion.declaration != expected:
         raise ValueError("declaration_mismatch")
     for ref, name in [(completion.ciphertext_ref, expected.filename),

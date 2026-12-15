@@ -193,7 +193,7 @@ class Contracts(unittest.TestCase):
         _, cipher, raw = self.pairs["full"]
         d = declaration(raw, cipher)
         check_bytes(d, raw, cipher)
-        storage = Storage()
+        storage = Storage(d.namespace)
         path = d.destination + d.filename
         file = storage.put(path, cipher)
         self.assertEqual(storage.read(path, file.file_id, file.revision), cipher)
@@ -211,20 +211,28 @@ class Contracts(unittest.TestCase):
     def test_completion(self):
         _, cipher, raw = self.pairs["full"]
         d = declaration(raw, cipher)
-        storage = Storage()
+        storage = Storage(d.namespace)
         path = d.destination + d.filename
-        self.assertEqual(d.destination, f"/Project Support/QRSSMac/Incoming/{d.submission}/")
+        self.assertEqual(d.destination, f"/Incoming/{d.submission}/")
         pi = replace(d, project="wsprrypi")
-        self.assertEqual(pi.destination, f"/Project Support/WsprryPi/Incoming/{pi.submission}/")
+        self.assertEqual(pi.namespace, "2baecd8ad1b74b62d96215d292688b73b5086b75c144de8e09e64db052c6f50a")
+        self.assertEqual(pi.destination, d.destination)
+        self.assertNotEqual(pi.namespace, d.namespace)
         receipt_path = path + ".receipt.json"
         file = storage.put(path, cipher)
         meta = storage.put(receipt_path, raw)
         done = Completion(d, (path, file.file_id, 1), (receipt_path, meta.file_id, 1), "committed")
         self.assertEqual(retrieve(storage, done, d, proposed), "transport_verified")
-        for root in ("/Support Bundle Intake/", "/Project Support/_Qualification/"):
+        for namespace in (pi.namespace, "offline-app-v2:qrssmac:qualification", "intake"):
+            other = Storage(namespace)
+            other.put(path, cipher)
+            other.put(receipt_path, raw)
+            with self.assertRaisesRegex(ValueError, "^namespace_mismatch$"):
+                retrieve(other, done, d, proposed)
+        for root in ("/Support Bundle Intake/", "/Project Support/QRSSMac/", "/_Qualification/", "/Apps/"):
             for role in ("ciphertext_ref", "receipt_ref"):
                 target, identity, revision = getattr(done, role)
-                wrong = (target.replace("/Project Support/", root), identity, revision)
+                wrong = (root + target.lstrip("/"), identity, revision)
                 with self.assertRaisesRegex(ValueError, "^destination_mismatch$"):
                     retrieve(storage, replace(done, **{role: wrong}), d, proposed)
         for state in ("pending", "uncertain", "rejected", "expired", None):

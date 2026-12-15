@@ -2416,7 +2416,7 @@ Initial proposed records:
 | ADR-019 | Project-owned Cloudflare deployments and static storage partitions | [Implemented locally, layout superseded by ADR-022](decisions/ADR-019.md) |
 | ADR-020 | WsprryPi-first qualification and beta cutover | [Selected, execution pending](decisions/ADR-020.md) |
 | ADR-021 | Cloudflare front end for GitHub-hosted APT releases | [Hosting split selected, routing proposed](decisions/ADR-021.md) |
-| ADR-022 | One Dropbox App Folder per project | [Selected, implementation pending](decisions/ADR-022.md) |
+| ADR-022 | One Dropbox App Folder per project | [Implemented locally, live verification pending](decisions/ADR-022.md) |
 
 ---
 

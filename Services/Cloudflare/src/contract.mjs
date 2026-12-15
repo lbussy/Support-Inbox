@@ -5,8 +5,8 @@ export const agePrefix = Buffer.from('age-encryption.org/v1\n');
 export const MiB = 1024 * 1024;
 export const units = [128, 256, 512, 1024].map(k => k * 1024);
 export const profiles = new Map([
-  ['wsprrypi', { folder: 'WsprryPi', suffix: 'tar.gz', cap: 25 * MiB }],
-  ['qrssmac', { folder: 'QRSSMac', suffix: 'zip', cap: 50 * MiB }],
+  ['wsprrypi', { suffix: 'tar.gz', cap: 25 * MiB }],
+  ['qrssmac', { suffix: 'zip', cap: 50 * MiB }],
 ]);
 export const sha = data => createHash('sha256').update(data).digest('hex');
 export const random = (length = 32) => randomBytes(length).toString('hex');
@@ -97,9 +97,9 @@ export function authenticate(publicKey, envelope, expected) {
     typeof signature === 'string' && signature.length === 88 &&
     verify(null, Buffer.from(payload), publicKey, Buffer.from(signature, 'base64')), 'signature');
   const record = JSON.parse(payload);
-  requireThat(record.protocol === 'support-inbox.local.v1' && record.status === 'committed' &&
+  requireThat(record.protocol === 'support-inbox.local.v2' && record.status === 'committed' &&
     record.issuer === expected.issuer && record.audience === expected.audience &&
-    record.namespace === expected.namespace && record.id === expected.id &&
+    digest(expected.namespace) && record.namespace === expected.namespace && record.id === expected.id &&
     record.declaration.project === expected.project && record.declarationHash === expected.declarationHash &&
     record.declarationHash === sha(JSON.stringify(record.declaration)) &&
     record.sequence === expected.sequence && positive(expected.sequence) &&

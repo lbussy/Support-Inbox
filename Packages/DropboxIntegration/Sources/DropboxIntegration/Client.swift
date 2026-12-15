@@ -1,5 +1,6 @@
 import Foundation
 import IntakeSecurity
+import IntakePersistence
 
 struct Reply: Sendable {
     let status: Int
@@ -52,18 +53,26 @@ struct HTTPS: HTTP {
 }
 
 struct Client: Provider {
-    let namespace: String
+    let binding: ReaderBinding
     let oauth: OAuth
     let http: any HTTP
 
+    init(binding: ReaderBinding, oauth: OAuth, http: any HTTP) throws {
+        guard oauth.matches(binding) else { throw SyncError.authorization }
+        self.binding = binding
+        self.oauth = oauth
+        self.http = http
+    }
+
     /// Composition for a separately authorized read-only trial. Never selected by the sample app.
-    static func development(clientID: String, accountID: String) throws -> Client {
+    static func development(clientID: String, accountID: String, project: Project,
+                            environment: IntakeEnvironment, folderID: String) throws -> Client {
         let http = HTTPS()
-        let vault = Keychain(app: clientID, account: accountID)
+        let binding = try ReaderBinding(project: project, environment: environment, client: clientID,
+                                        account: accountID, folderID: folderID)
+        let vault = Keychain(app: "app-folder-v2.reader", account: binding.namespace)
         let oauth = try OAuth(client: clientID, account: accountID, redirect: LoopbackCallback.redirect, secrets: vault, http: http)
-        let namespace = String(clientID.utf8.count) + ":" + clientID + ":" + accountID
-        guard namespace.wire(256) else { throw SyncError.invalid }
-        return Client(namespace: namespace, oauth: oauth, http: http)
+        return try Client(binding: binding, oauth: oauth, http: http)
     }
 
     private func call(_ route: String, body: Data, limit: Int) async throws -> Reply {
@@ -106,6 +115,7 @@ struct Client: Provider {
     }
 
     func page(root: String, cursor: String?) async throws -> Page {
+        guard root == binding.environment.root else { throw SyncError.invalid }
         let body: Data
         if let cursor {
             body = try JSONEncoder().encode(["cursor": cursor])
@@ -129,11 +139,12 @@ struct Client: Provider {
         }
         guard let entry = try? JSONDecoder().decode(Entry.self, from: metadata),
               entry.path.utf8.elementsEqual(expected.path.utf8),
-              try entry.object(expected.role, namespace: namespace, maximum: Int64(expected.size)) == expected
+              try entry.object(expected.role, namespace: binding.namespace, maximum: Int64(expected.size)) == expected
         else { throw SyncError.changed }
     }
 
     func download(_ object: ProviderObject) async throws -> Data {
+        guard binding.accepts(object) else { throw SyncError.invalid }
         let current = try JSONEncoder().encode(["path": object.id])
         let pinned = try JSONEncoder().encode(["path": "rev:" + object.revision])
         try compare(await call("get_metadata", body: current, limit: 65536).body, object)

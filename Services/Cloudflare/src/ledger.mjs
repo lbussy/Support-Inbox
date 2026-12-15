@@ -26,6 +26,7 @@ export class Ledger {
   #ceiling;
 
   get project() { return this.#part.project; }
+  get namespace() { return this.#part.namespace; }
   get environment() { return this.#part.environment; }
 
   constructor(database, keys, policy, clock) {
@@ -83,7 +84,7 @@ export class Ledger {
       requireThat(row, 'unknown');
       const job = JSON.parse(row.data);
       requireThat(job.declaration.project === this.project, 'partition');
-      requireThat(job.id === id && job.path === this.#part.root + id + '/' + job.declaration.filename,
+      requireThat(job.namespace === this.namespace && job.id === id && job.path === this.#part.root + id + '/' + job.declaration.filename,
         'destination');
       const result = fn(job, now);
       if (JSON.stringify(job) !== row.data) this.#save(job);
@@ -94,7 +95,7 @@ export class Ledger {
   allowed(job, now) {
     const d = job.declaration;
     const rule = this.#policy.issues.get(d.issue);
-    return job.path === this.#part.root + job.id + '/' + d.filename &&
+    return job.namespace === this.namespace && job.path === this.#part.root + job.id + '/' + d.filename &&
       d.project === this.project && this.#policy.enabled === true && this.#policy.projects.get(d.project) === d.key &&
       (d.issue === null ? this.#policy.anonymous === true :
         rule?.open === true && rule.locked === false && rule.pullRequest === false &&
@@ -165,7 +166,7 @@ export class Ledger {
       return job.path;
     });
     if (!path) return false;
-    requireThat(audit.zeroLiability(id, path) === true, 'liability');
+    requireThat(audit.zeroLiability(id, path, this.namespace) === true, 'liability');
     return this.edit(id, job => {
       if (job.state === 'released') return false;
       requireThat(job.state === 'abandoned' && job.path === path, 'liability');
@@ -195,7 +196,7 @@ export class Ledger {
       const jobs = this.#all(now);
       const prior = jobs.find(j => j.declaration.project === project && j.declaration.artifact === d.artifact);
       requireThat(proof && positive(proof.expires) && proof.expires > now && proof.expires <= now + 300000 &&
-        digest(proof.nonce) && equal(proof.tag, mac(this.#keys.proof, 'admit', source,
+        digest(proof.nonce) && equal(proof.tag, mac(this.#keys.proof, 'admit', this.namespace, source,
           binding, proof.expires, proof.nonce)), 'proof');
       if (prior) {
         requireThat(prior.binding === binding && prior.source === source && prior.unit === unit &&
@@ -204,7 +205,7 @@ export class Ledger {
       }
       const id = random(16);
       const path = this.#part.root + id + '/' + d.filename;
-      const job = { id, path, source, proof: sha(proof.tag), declaration: d, binding, unit,
+      const job = { id, path, namespace: this.namespace, source, proof: sha(proof.tag), declaration: d, binding, unit,
         stage: this.#part.stage, state: 'active', created: now, until: now + hour / 2, offset: 0, attempts: 0,
         charge: d.bytes + d.receiptBytes, op: null, grants: {} };
       requireThat(this.allowed(job, now), 'disabled');

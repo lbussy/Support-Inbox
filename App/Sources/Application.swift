@@ -21,7 +21,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     init(inbox: Inbox, login: Login, inspectionRoot: URL = URL.applicationSupportDirectory.appendingPathComponent("Support Inbox")) {
         dropbox = DropboxStatus(root: inspectionRoot.deletingLastPathComponent()
-            .appendingPathComponent("Support Inbox Dropbox Samples v3"))
+            .appendingPathComponent("Support Inbox Dropbox Samples v4"))
         inspector = InspectionModel(root: inspectionRoot)
         self.inbox = inbox
         self.login = login

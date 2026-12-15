@@ -51,7 +51,10 @@ private struct Inventory: Codable {
                     for k in files.keys.filter({ $0.hasPrefix(key + "/") }) { files[k] = nil }
                 }
             case "file":
-                guard let id = entry.id, id.wire(256) else { throw SyncError.invalid }
+                // Both applications list the same relative root. Reject foreign files
+                // before advancing the cursor, including on intermediate pages.
+                guard parts.count == 2, parts[1].hasPrefix(project.rawValue + "-support-"),
+                      let id = entry.id, id.wire(256) else { throw SyncError.invalid }
                 if let previous = files.first(where: { $0.value.id == id }) { files[previous.key] = nil }
                 for k in files.keys.filter({ $0.hasPrefix(key + "/") }) { files[k] = nil }
                 files[key] = entry
@@ -108,26 +111,33 @@ private struct Inventory: Codable {
 
 public actor Discovery {
     private let environment: IntakeEnvironment
-    private let provider: any Provider
+    private let providers: [Project: any Provider]
     private let store: Coordinator
     private var busy = false
 
     init(provider: any Provider, store: Coordinator, environment: IntakeEnvironment = .intake) {
         self.environment = environment
-        self.provider = provider
+        self.providers = [provider.binding.project: provider]
         self.store = store
     }
 
+    private init(samples root: URL) throws {
+        environment = .intake
+        providers = try [.wsprrypi: SampleProvider(.wsprrypi), .qrssmac: SampleProvider(.qrssmac)]
+        store = try Coordinator(root: root)
+    }
+
     public static func simulation(root: URL) throws -> Discovery {
-        try Discovery(provider: SampleProvider(), store: Coordinator(root: root))
+        try Discovery(samples: root)
     }
 
     private func load(_ project: Project) async throws -> (Int64, Inventory) {
         let (generation, bytes) = try await store.dropboxPage(project)
-        guard provider.namespace.wire(256) else { throw SyncError.invalid }
-        if generation == 0 { return (0, Inventory(namespace: provider.namespace, root: environment.folder(project))) }
+        guard let provider = providers[project], provider.binding.project == project,
+              provider.binding.environment == environment else { throw SyncError.invalid }
+        if generation == 0 { return (0, Inventory(namespace: provider.binding.namespace, root: environment.root)) }
         let state = try JSONDecoder().decode(Inventory.self, from: bytes)
-        guard state.namespace == provider.namespace, state.root == environment.folder(project) else { throw SyncError.invalid }
+        guard state.namespace == provider.binding.namespace, state.root == environment.root else { throw SyncError.invalid }
         return (generation, state)
     }
 
@@ -136,6 +146,7 @@ public actor Discovery {
         busy = true
         defer { busy = false }
         do {
+            guard let provider = providers[project] else { throw SyncError.invalid }
             var (generation, state) = try await load(project)
             for _ in 0..<8 {
                 try Task.checkCancellation()
@@ -144,7 +155,20 @@ public actor Discovery {
                 do {
                     let page = try await provider.page(root: state.root, cursor: state.cursor)
                     guard generation < Int64.max else { throw SyncError.limit }
-                    stale = try state.apply(page, project: project, generation: generation + 1)
+                    var next = state
+                    do {
+                        stale = try next.apply(page, project: project, generation: generation + 1)
+                        state = next
+                    } catch {
+                        // A rejected page may include a deletion or replacement. Keep the old
+                        // cursor for replay, but fence its evidence until reconciliation.
+                        if !state.more && !state.rebuilding && !state.pairs.isEmpty {
+                            state.rebuilding = true
+                            try await store.recordDropboxPage(project, after: generation,
+                                inventory: JSONEncoder().encode(state), rebuilding: true, stale: [])
+                        }
+                        throw error
+                    }
                 } catch let error as SyncError where error == .missing || error == .reset {
                     missing = error == .missing
                     if !missing && state.cursor == nil { throw SyncError.invalid }
@@ -176,7 +200,7 @@ public actor Discovery {
                         guard budget > 0 else { return .more }
                         budget -= 1
                         let remote = try (receipt ? pair.receipt : pair.ciphertext).object(
-                            receipt ? .receipt : .ciphertext, namespace: provider.namespace,
+                            receipt ? .receipt : .ciphertext, namespace: provider.binding.namespace,
                             maximum: receipt ? 16384 : project.encryptedLimit)
                         let lease = try await store.claim(id)
                         do {

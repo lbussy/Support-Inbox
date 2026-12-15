@@ -11,8 +11,12 @@ private let submission = UUID(uuidString: "11111111-1111-1111-1111-111111111111"
 private let complete = SyncStatus.current(downloaded: 1, unmatched: 0)
 
 private actor Mock: Provider {
-    let namespace = "mock"
-    var expectedRoot = project.folder
+    let binding: ReaderBinding
+    init(_ environment: IntakeEnvironment = .intake, client: String = "mock") throws {
+        binding = try ReaderBinding(project: project, environment: environment, client: client,
+                                    account: "offline", folderID: "fixture")
+    }
+    var expectedRoot = IntakeEnvironment.intake.root
     func expectRoot(_ value: String) { expectedRoot = value }
     var events: [Result<Page, SyncError>] = []
     var cursors: [String?] = []
@@ -74,7 +78,7 @@ private func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
         await #expect(throws: StoreError.invalidTransition) { try await store.openDownloaded(item).close() }
         let (changed, _) = try await source.evidence(project: project, submission: submission)
         #expect(changed.revision > item.revision)
-        await mock.add([Entry(tag: "deleted", path: project.folder + "/" + SampleProvider.folder)], "last")
+        await mock.add([Entry(tag: "deleted", path: IntakeEnvironment.intake.root + "/" + SampleProvider.folder)], "last")
         #expect(await source.sync(project) == .current(downloaded: 0, unmatched: 0))
         await #expect(throws: StoreError.invalidTransition) { try await store.openDownloaded(changed).close() }
     }
@@ -120,6 +124,55 @@ private func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
         await #expect(throws: StoreError.invalidTransition) { try await store.openDownloaded(item).close() }
         let cursors = await mock.cursors
         #expect(cursors == [nil, "1", "2", nil])
+    }
+}
+
+@Test func rejectedPageFencesPriorEvidenceAcrossRestart() async throws {
+    try await fixture { root, mock in
+        func ingest() async throws {
+            let source = try Discovery(provider: mock, store: Coordinator(root: root))
+            await mock.add([receipt, file], "previous")
+            #expect(await source.sync(project) == complete)
+            await mock.add([Entry(tag: "deleted", path: file.path),
+                            SampleProvider.sample(.qrssmac, receipt: true)], "rejected")
+            #expect(await source.sync(project) == .review)
+        }
+        try await ingest()
+        let source = try Discovery(provider: mock, store: Coordinator(root: root))
+        await #expect(throws: SyncError.changed) {
+            _ = try await source.evidence(project: project, submission: submission)
+        }
+        await mock.add([Entry(tag: "deleted", path: file.path)], "corrected")
+        #expect(await source.sync(project) == .current(downloaded: 0, unmatched: 1))
+        #expect(await mock.cursors == [nil, "previous", "previous"])
+        await #expect(throws: SyncError.changed) {
+            _ = try await source.evidence(project: project, submission: submission)
+        }
+    }
+}
+
+@Test func registrationSwapCannotResumeCursor() async throws {
+    try await fixture { root, mock in
+        let store = try Coordinator(root: root)
+        await mock.add([receipt], "first")
+        let source = Discovery(provider: mock, store: store)
+        #expect(await source.sync(project) == .current(downloaded: 0, unmatched: 1))
+        let other = try Mock(client: "replacement")
+        let swapped = Discovery(provider: other, store: store)
+        #expect(await swapped.sync(project) == .review)
+        #expect(await other.cursors.isEmpty)
+        #expect(try await store.dropboxPage(project).generation == 1)
+        await mock.add([file], "second")
+        #expect(await source.sync(project) == complete)
+    }
+}
+
+@Test func samplesRouteIdenticalRootsIndependently() async throws {
+    try await fixture { root, _ in
+        let source = try Discovery.simulation(root: root)
+        #expect(await source.sync(.wsprrypi) == complete)
+        #expect(await source.sync(.qrssmac) == .current(downloaded: 0, unmatched: 1))
+        #expect(await source.sync(.wsprrypi) == complete)
     }
 }
 
@@ -188,24 +241,25 @@ private func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
 }
 
 @Test func projectAndQualificationIsolation() async throws {
-    #expect(project.folder == "/Project Support/WsprryPi/Incoming")
-    #expect(Project.qrssmac.folder == "/Project Support/QRSSMac/Incoming")
-    let testRoot = "/Project Support/_Qualification/WsprryPi/Incoming"
-    #expect(IntakeEnvironment.qualification.folder(project) == testRoot)
-    #expect(IntakeEnvironment.qualification.folder(.qrssmac) == "/Project Support/_Qualification/QRSSMac/Incoming")
+    #expect(try SampleProvider(project).binding.namespace == "2baecd8ad1b74b62d96215d292688b73b5086b75c144de8e09e64db052c6f50a")
+    #expect(IntakeEnvironment.intake.root == "/Incoming")
+    let testRoot = "/_Qualification/Incoming"
+    #expect(IntakeEnvironment.qualification.root == testRoot)
     let foreign = Entry(tag: "folder", path: testRoot + "/case")
     try await fixture { root, mock in
         let store = try Coordinator(root: root)
         let source = Discovery(provider: mock, store: store)
-        for path in [testRoot, Project.qrssmac.folder, "/Support/WsprryPi/Incoming",
+        for path in [testRoot, "/Project Support/WsprryPi/Incoming", "/Support/WsprryPi/Incoming",
                      "/Support Bundle Intake/WsprryPi/Incoming"] {
             await mock.add([Entry(tag: "folder", path: path + "/case")], "bad")
             #expect(await source.sync(project) == .review)
         }
         #expect(try await store.dropboxPage(project).generation == 0)
-        await mock.expectRoot(testRoot)
-        await mock.add([foreign], "test-only")
-        let trial = Discovery(provider: mock, store: store, environment: .qualification)
+        #expect(await source.sync(.qrssmac) == .review)
+        let trialMock = try Mock(.qualification)
+        await trialMock.expectRoot(testRoot)
+        await trialMock.add([foreign], "test-only")
+        let trial = Discovery(provider: trialMock, store: store, environment: .qualification)
         #expect(await trial.sync(project) == .current(downloaded: 0, unmatched: 0))
         #expect(await source.sync(project) == .review)
         #expect(await mock.downloads == 0)

@@ -17,11 +17,11 @@ console.log('Worker source SHA-256', sha(JSON.stringify([flags, ...code.map(n =>
 const credentials = {}, workers = [], writers = [], targets = [];
 for (const project of ['wsprrypi', 'qrssmac']) {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  const writer = random();
+  const writer = random(), reader = random();
   const auth = { DRIVER: random(), OPERATOR: random(), SOURCE: random(), PROOF: random() };
-  credentials[project] = { ...auth, PUBLIC: publicKey.export({type:'spki',format:'der'}).toString('base64') };
+  credentials[project] = { ...auth, READER: reader, PUBLIC: publicKey.export({type:'spki',format:'der'}).toString('base64') };
   targets.push(`(name="${project}",service="${project}")`);
-  writers.push(binding(project, writer));
+  writers.push(binding(project, writer), binding('read_' + project, reader));
   workers.push(`(name="${project}",worker=(${flags},modules=[${modules(code)}],
     durableObjectNamespaces=[(className="Intake",uniqueKey="gate-b-${project}",enableSql=true)],
     durableObjectStorage=(localDisk="files"),

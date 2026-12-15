@@ -21,7 +21,7 @@ The WsprryPi release workflow owns signing, publishing, and rollback. Verify act
 | Intake | `/Apps/WsprryPi Support/Incoming/` | `/Incoming/` |
 | Synthetic qualification | `/Apps/WsprryPi Support/_Qualification/Incoming/` | `/_Qualification/Incoming/` |
 
-Never include the display prefix in API requests. Bind destinations to the verified project registration, account, namespace, and environment. These targets are pending local implementation and separate external approval.
+Never include the display prefix in API requests. Bind destinations to the verified project registration, account, namespace, and environment. Support Inbox has exercised these paths with local doubles only. External setup requires separate approval.
 
 Leave the legacy `/Support Bundle Intake/` tree, beta issuer settings, outstanding grants, and existing submissions untouched. Do not rename, copy, move, delete, or automatically import legacy material. Keep qualification out of normal discovery. The coordinator owns destination selection. Preserve the WsprryPi v1 receipt and keep remote paths out of reporter control.
 

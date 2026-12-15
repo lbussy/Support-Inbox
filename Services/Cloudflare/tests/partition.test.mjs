@@ -51,7 +51,17 @@ test('project identity and ledger namespace survive reopening and reject peer pr
   assert.throws(() => a.ledger.admit(service(pi).request(f), 'origin'), /proof/);
   const g = a.admit(f);
   assert.throws(() => b.ledger.cancel(g.id, pi, g.grants.cancel), /unknown/);
-  assert.ok(a.ledger.edit(g.id, j => j.path).startsWith('/Project Support/WsprryPi/Incoming/'));
+  assert.ok(a.ledger.edit(g.id, j => j.path).startsWith('/Incoming/'));
+});
+
+test('even the same signing key cannot authorize a different namespace', () => {
+  const a = service(pi), f = fixture(pi);
+  for (const other of [partition(pi, 'pilot'), partition(qr, 'intake')]) {
+    const request = a.request(f, 'origin', other.namespace);
+    assert.throws(() => a.ledger.admit(request, 'origin'), /proof/);
+  }
+  assert.equal(a.ledger.accounting().active, 0);
+  assert.ok(a.admit(f).id);
 });
 
 test('a previous root cannot resume or replay but its reservation stays charged', () => {
@@ -59,12 +69,32 @@ test('a previous root cannot resume or replay but its reservation stays charged'
   const grant = a.ledger.admit(request, 'origin');
   // Simulate reopening a job persisted by the previous offline build.
   a.ledger.edit(grant.id, job => {
-    job.path = job.path.replace('/Project Support/', '/Support Bundle Intake/');
+    job.path = '/Project Support/WsprryPi' + job.path;
   });
   const reopened = a.open();
   assert.throws(() => reopened.admit(request, 'origin'), /conflict/);
   assert.throws(() => reopened.cancel(grant.id, pi, grant.grants.cancel), /destination/);
   assert.equal(reopened.accounting().active, charge(f));
+});
+
+test('swapped provider or environment fails before any provider access', () => {
+  const local = service(pi);
+  assert.throws(() => local.service(service(qr).ledger), /provider namespace/);
+  assert.throws(() => local.service(service(pi, 'pilot').ledger), /provider namespace/);
+  assert.equal(local.sink.calls, 0);
+});
+
+test('identical relative paths cannot resume in a foreign or unversioned namespace', () => {
+  assert.equal(partition(pi, 'intake').root, partition(qr, 'intake').root);
+  for (const foreign of [partition(qr, 'intake').namespace, partition(pi, 'pilot').namespace, undefined]) {
+    const a = service(pi), f = fixture(pi), request = a.request(f);
+    const grant = a.ledger.admit(request, 'origin');
+    a.ledger.edit(grant.id, job => { job.namespace = foreign; });
+    const reopened = a.open();
+    assert.throws(() => reopened.admit(request, 'origin'), /conflict/);
+    assert.throws(() => reopened.cancel(grant.id, pi, grant.grants.cancel), /destination/);
+    assert.equal(reopened.accounting().active, charge(f));
+  }
 });
 
 test('full projects cannot borrow, including the last receipt byte', () => {

@@ -39,7 +39,14 @@ export default {
 };
 
 async function exercise(bindings, credentials, project, pilot) {
-  const env = { ...credentials[project], TARGET: bindings[project], READ: bindings.READ };
+  const env = { ...credentials[project], TARGET: bindings[project], READ: {
+    fetch(url, options) {
+      return bindings.READ.fetch(url, { ...options, headers: {
+        ...options.headers, 'x-reader': credentials[project].READER,
+        'x-namespace': partition(project, bindings.TRIAL).namespace,
+      } });
+    },
+  } };
   const peer = project === 'wsprrypi' ? 'qrssmac' : 'wsprrypi';
   const limits = partition(project, bindings.TRIAL);
   let requests = 0, sent = 0;
@@ -60,7 +67,7 @@ async function exercise(bindings, credentials, project, pilot) {
   requireThat((await env.READ.fetch('https://store.invalid/upload', { method: 'POST' })).status === 403);
   const challenge = (project, hash, binding) => {
     const source = random(), nonce = random(), expires = Date.now() + 240000;
-    const proof = mac(env.PROOF, 'admit', mac(env.SOURCE, source), binding, expires, nonce);
+    const proof = mac(env.PROOF, 'admit', limits.namespace, mac(env.SOURCE, source), binding, expires, nonce);
     return { project, hash, source, nonce, expires, proof };
   };
   const snapshot = await admin('accounting');
@@ -107,15 +114,25 @@ async function exercise(bindings, credentials, project, pilot) {
     requireThat(result.status === 'stored' && Object.keys(result).length === 2);
     const signed = await admin('record', { id });
     const { ciphertext, receipt: meta } = JSON.parse(signed.payload);
-    const pin = { issuer: 'local-' + project, audience: 'support-inbox', namespace: 'qualification',
+    const pin = { issuer: 'local-' + project, audience: 'support-inbox', namespace: limits.namespace,
       sequence: 1, project, id, declarationHash: binding, ciphertext, receipt: meta };
-    const folder = project === 'wsprrypi' ? 'WsprryPi' : 'QRSSMac';
-    const path = '/Project Support/_Qualification/' + folder + '/Incoming/' + id + '/' + JSON.parse(receipt).encrypted_filename;
+    const path = '/_Qualification/Incoming/' + id + '/' + JSON.parse(receipt).encrypted_filename;
     requireThat(ciphertext.path === path && meta.path === path + '.receipt.json');
     await verifyPair(env.READ, env.PUBLIC, signed, pin, data, receipt);
     if (!pilot) {
       requireThat((await send('complete', finish, receipt)).status === 'stored');
       await send('complete', finish, Buffer.from('changed'), env.DRIVER, 403);
+      for (const [reader, namespace] of [
+        [credentials[peer].READER, limits.namespace],
+        [credentials[project].READER, partition(peer, bindings.TRIAL).namespace],
+        [credentials[project].READER, partition(project, 'intake').namespace],
+      ]) {
+        const refused = await bindings.READ.fetch('https://store.invalid/read', { headers: {
+          'x-reader': reader, 'x-namespace': namespace,
+          'Dropbox-API-Arg': JSON.stringify({ path, rev: ciphertext.rev }),
+        } });
+        requireThat(refused.status === 409, 'foreign reader');
+      }
       const altered = { ...signed, payload: signed.payload + ' ' };
       let reads = 0;
       const observer = { fetch(...args) { reads++; return env.READ.fetch(...args); } };

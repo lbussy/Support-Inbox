@@ -78,20 +78,58 @@ private func setup(_ http: Script, _ vault: Memory) throws -> OAuth {
     }
 }
 
+private func scriptedReader() throws -> ReaderBinding {
+    try ReaderBinding(project: .qrssmac, environment: .intake, client: "fixture",
+                      account: "sample", folderID: "sample-folder-qrssmac")
+}
+
+@Test func swappedOAuthClientOrAccountRejected() throws {
+    let http = Script(), vault = Memory()
+    for (client, account) in [("wrong", "sample"), ("fixture", "other")] {
+        let oauth = try OAuth(client: client, account: account, redirect: callback, secrets: vault, http: http)
+        #expect(throws: SyncError.authorization) {
+            _ = try Client(binding: scriptedReader(), oauth: oauth, http: http)
+        }
+    }
+}
+
+@Test func foreignBindingStopsBeforeHTTP() async throws {
+    let http = Script(), vault = Memory()
+    let reader = try scriptedReader()
+    let client = try Client(binding: reader, oauth: setup(http, vault), http: http)
+    let file = SampleProvider.sample(.qrssmac, receipt: false)
+    for foreign in [
+        try SampleProvider(.wsprrypi).binding,
+        try ReaderBinding(project: .qrssmac, environment: .qualification, client: "fixture",
+                          account: "sample", folderID: "sample-folder-qrssmac"),
+        try ReaderBinding(project: .qrssmac, environment: .intake, client: "fixture",
+                          account: "sample", folderID: "replacement"),
+        try ReaderBinding(project: .qrssmac, environment: .intake, client: "fixture",
+                          account: "other", folderID: "sample-folder-qrssmac")
+    ] {
+        let object = try file.object(.ciphertext, namespace: foreign.namespace, maximum: 1024)
+        await #expect(throws: SyncError.invalid) { _ = try await client.download(object) }
+    }
+    await #expect(throws: SyncError.invalid) {
+        _ = try await client.page(root: "/_Qualification/Incoming", cursor: "wrong")
+    }
+    #expect(await http.requests.isEmpty)
+}
+
 @Test func refreshAndRevocation() async throws {
     let vault = Memory(), http = Script()
     vault.replace("offline+sample")
-    let client = try Client(namespace: "sample", oauth: setup(http, vault), http: http)
+    let client = try Client(binding: scriptedReader(), oauth: setup(http, vault), http: http)
     await http.add([token, reply(401), token, reply(200, #"{"cursor":"a","has_more":false,"entries":[]}"#),
                     reply(409, #"{"error":{".tag":"reset"}}"#), reply(409, #"{"error":{".tag":"path"}}"#),
                     reply(429), reply(401), reply(400)])
-    let page = try await client.page(root: "/sample", cursor: nil)
+    let page = try await client.page(root: "/Incoming", cursor: nil)
     #expect(page.cursor == "a")
     for error in [SyncError.reset, .missing, .throttled, .authorization] {
-        await #expect(throws: error) { _ = try await client.page(root: "/sample", cursor: "a") }
+        await #expect(throws: error) { _ = try await client.page(root: "/Incoming", cursor: "a") }
     }
     let requests = await http.requests
-    await #expect(throws: SyncError.authorization) { _ = try await client.page(root: "/sample", cursor: "a") }
+    await #expect(throws: SyncError.authorization) { _ = try await client.page(root: "/Incoming", cursor: "a") }
     #expect(await http.requests.count == 9)
     #expect(requests.count == 9)
     #expect(String(decoding: requests[0].httpBody!, as: UTF8.self).contains("refresh_token=offline%2Bsample"))
@@ -104,10 +142,10 @@ private func setup(_ http: Script, _ vault: Memory) throws -> OAuth {
     let vault = Memory(), http = Script()
     vault.replace("fixture")
     let oauth = try setup(http, vault)
-    let client = Client(namespace: "sample", oauth: oauth, http: http)
+    let client = try Client(binding: scriptedReader(), oauth: oauth, http: http)
     await http.add([reply(429), reply(503), token, reply(401), token, reply(401)])
     for error in [SyncError.throttled, .offline, .authorization, .authorization] {
-        await #expect(throws: error) { _ = try await client.page(root: "/sample", cursor: nil) }
+        await #expect(throws: error) { _ = try await client.page(root: "/Incoming", cursor: nil) }
     }
     #expect(await http.requests.count == 6)
     let url = try await oauth.begin()
@@ -115,7 +153,7 @@ private func setup(_ http: Script, _ vault: Memory) throws -> OAuth {
     let state = fields.first { $0.name == "state" }!.value!
     await http.add([token, reply(200, #"{"cursor":"resumed","has_more":false,"entries":[]}"#)])
     try await oauth.complete(URL(string: "test-inbox://callback?code=fake&state=" + state)!)
-    #expect(try await client.page(root: "/sample", cursor: nil).cursor == "resumed")
+    #expect(try await client.page(root: "/Incoming", cursor: nil).cursor == "resumed")
 }
 
 private struct TrustedFixture: Authority {
@@ -128,7 +166,7 @@ private struct TrustedFixture: Authority {
     defer { try? FileManager.default.removeItem(at: root) }
     let vault = Memory(), http = Script()
     vault.replace("fixture")
-    let client = try Client(namespace: "sample", oauth: setup(http, vault), http: http)
+    let client = try Client(binding: scriptedReader(), oauth: setup(http, vault), http: http)
     let store = try Coordinator(root: root)
     let sync = Discovery(provider: client, store: store)
     let file = SampleProvider.sample(.qrssmac, receipt: false)
@@ -151,8 +189,8 @@ private struct TrustedFixture: Authority {
     let binding = try Commitment(project: .qrssmac, submission: id, revision: 1, caseID: "0000-0000-0000",
         artifact: artifact, key: key, filename: name, receiptHash: Fingerprint.calculate(raw).sha256,
         ciphertextHash: Fingerprint.calculate(cipher).sha256,
-        receipt: receipt.object(.receipt, namespace: "sample", maximum: 16384),
-        ciphertext: file.object(.ciphertext, namespace: "sample", maximum: 1024))
+        receipt: receipt.object(.receipt, namespace: client.binding.namespace, maximum: 16384),
+        ciphertext: file.object(.ciphertext, namespace: client.binding.namespace, maximum: 1024))
     func page(_ entries: [Entry], _ cursor: String) throws -> Reply {
         try Reply(status: 200, body: JSONEncoder().encode(Page(entries: entries, cursor: cursor, has_more: false)))
     }
@@ -176,9 +214,9 @@ private struct TrustedFixture: Authority {
 @Test func revisionBoundDownload() async throws {
     let vault = Memory(), http = Script()
     vault.replace("fixture")
-    let client = try Client(namespace: "sample", oauth: setup(http, vault), http: http)
+    let client = try Client(binding: scriptedReader(), oauth: setup(http, vault), http: http)
     let entry = SampleProvider.sample(.qrssmac, receipt: false)
-    let object = try entry.object(.ciphertext, namespace: "sample", maximum: 1024)
+    let object = try entry.object(.ciphertext, namespace: client.binding.namespace, maximum: 1024)
     let data = SampleProvider.bytes(entry.path)
     let meta = Reply(status: 200, body: try JSONEncoder().encode(entry))
     var json = try JSONSerialization.jsonObject(with: meta.body) as! [String: Any]

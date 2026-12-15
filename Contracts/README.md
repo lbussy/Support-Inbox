@@ -14,7 +14,7 @@ Document any incompatible change with a new explicit version and compatibility d
 
 ## Dropbox destinations
 
-[ADR-022](../docs/decisions/ADR-022.md) selects distinct project App Folders. Apply the [destination binding](Common/declaration.md#dropbox-destination-binding) to new work. Version the changed storage binding explicitly before deployment. Never reinterpret a shared-root record as an App Folder record. Producer receipts and manifests remain unchanged. The current offline harness still exercises the previous layout.
+[ADR-022](../docs/decisions/ADR-022.md) selects distinct project App Folders. Apply the [destination binding](Common/declaration.md#dropbox-destination-binding) to new work. Version the changed storage binding explicitly before deployment. Never reinterpret a shared-root record as an App Folder record. Producer receipts and manifests remain unchanged. The [local v2 binding](Common/declaration.md#local-binding-version-2) supersedes the previous layout for synthetic work.
 
 ## Open decisions
 

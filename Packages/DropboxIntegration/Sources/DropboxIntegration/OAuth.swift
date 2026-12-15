@@ -66,6 +66,11 @@ actor OAuth {
 
     private static let scopes = ["files.content.read", "files.metadata.read"]
     private let client, account, redirect: String
+
+    nonisolated func matches(_ binding: ReaderBinding) -> Bool {
+        client == binding.client && account == binding.account
+    }
+
     private let secrets: any Secrets
     private let http: any HTTP
     private var pending: (state: String, verifier: String, until: ContinuousClock.Instant)?

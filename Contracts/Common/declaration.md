@@ -25,7 +25,20 @@ Under [ADR-022](../../docs/decisions/ADR-022.md), trusted configuration maps `ws
 
 Append the exact role filenames reserved by the coordinator. Never prepend `/Apps/`, a display name, or a project directory. Never accept a reporter-selected destination. Reject missing, stale, cross-project, cross-environment, or mismatched bindings even when paths, filenames, and submission IDs match. Partition grants, sessions, cursors, and local state by the same boundary and separate credential roles.
 
-Preserve earlier declarations, receipt bytes, paths, and outstanding charges in their original namespaces. Never translate or replay them into the new folders. The previous shared-root fixtures remain historical until separately authorized local alignment.
+Preserve earlier declarations, receipt bytes, paths, and outstanding charges in their original namespaces. Never translate or replay them into the new folders. The previous shared-root fixtures and records remain historical.
+
+### Local binding version 2
+
+The offline coordinator signs `support-inbox.local.v2` records. For the local namespace reference, join the following nonempty printable ASCII fields in order with one NUL byte between fields and no trailing delimiter. Compute lowercase SHA-256 hex over the resulting bytes.
+
+1. Literal `app-folder-v2`.
+2. Project ID.
+3. Environment (`intake` or `qualification`).
+4. Registration client ID (synthetic `sample-<project-id>`).
+5. Account ID (synthetic `offline`).
+6. Folder identity (synthetic `sample-folder-<project-id>`).
+
+The namespace is common to both roles. The local admission proof authenticates this namespace alongside the source binding, declaration digest, expiry, and nonce. A proof issued for another registration or environment must fail before reservation. Bind reader and writer access separately. The digest is an identifier, never an authorization proof. The independent issuer and signature checks still apply. Both pilot and extended trials use the qualification environment so the pilot ledger can carry forward. A record without this binding cannot resume. Keep its storage charge. This local version does not change producer formats or settle live declaration delivery.
 
 ## Authenticated completion
 

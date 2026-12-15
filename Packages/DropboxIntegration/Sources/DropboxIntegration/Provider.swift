@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import IntakePersistence
 import IntakeSecurity
 
@@ -41,8 +42,37 @@ struct Page: Codable, Sendable {
     let has_more: Bool
 }
 
+/// Trusted local configuration, never inferred from an API path or receipt.
+struct ReaderBinding: Sendable {
+    let project: Project
+    let environment: IntakeEnvironment
+    let namespace: String
+    let client, account: String
+
+    init(project: Project, environment: IntakeEnvironment, client: String, account: String, folderID: String) throws {
+        guard client.wire(128), account.wire(128), folderID.wire(256) else { throw SyncError.invalid }
+        self.client = client
+        self.account = account
+        self.project = project
+        self.environment = environment
+        let fields = ["app-folder-v2", project.rawValue, environment.rawValue, client, account, folderID]
+        let bytes = Data(fields.joined(separator: "\0").utf8)
+        namespace = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func accepts(_ object: ProviderObject) -> Bool {
+        guard object.namespace == namespace else { return false }
+        let root = environment.root + "/"
+        guard object.path.hasPrefix(root) else { return false }
+        let parts = object.path.dropFirst(root.count).split(separator: "/", omittingEmptySubsequences: false)
+        return parts.count == 2 && parts[0].count == 32 &&
+            parts[0].allSatisfy { $0.isASCII && $0.isHexDigit && !$0.isUppercase } &&
+            parts[1].hasPrefix(project.rawValue + "-support-")
+    }
+}
+
 protocol Provider: Sendable {
-    var namespace: String { get }
+    var binding: ReaderBinding { get }
     func page(root: String, cursor: String?) async throws -> Page
     func download(_ object: ProviderObject) async throws -> Data
 }
@@ -50,26 +80,25 @@ protocol Provider: Sendable {
 enum IntakeEnvironment: String, Sendable {
     case intake, qualification
 
-    func folder(_ project: Project) -> String {
-        let prefix = self == .qualification ? "_Qualification/" : ""
-        let name = project == .wsprrypi ? "WsprryPi" : "QRSSMac"
-        return "/Project Support/" + prefix + name + "/Incoming"
+    var root: String {
+        self == .qualification ? "/_Qualification/Incoming" : "/Incoming"
     }
-}
-
-extension Project {
-    var folder: String { IntakeEnvironment.intake.folder(self) }
 }
 
 // The app always injects this offline provider. These bytes exercise transport only.
 struct SampleProvider: Provider {
-    let namespace = "local-simulation"
+    let binding: ReaderBinding
+
+    init(_ project: Project) throws {
+        binding = try ReaderBinding(project: project, environment: .intake, client: "sample-" + project.rawValue,
+                                    account: "offline", folderID: "sample-folder-" + project.rawValue)
+    }
     static let folder = String(repeating: "1", count: 32)
     static func bytes(_ path: String) -> Data { Data(("Synthetic " + path).utf8) }
 
     static func sample(_ project: Project, receipt: Bool) -> Entry {
         let name = project.rawValue + "-support-0000-0000-0000-" + String(repeating: "2", count: 32)
-        let path = project.folder + "/" + folder + "/" + name + "." + project.archive + ".age" +
+        let path = IntakeEnvironment.intake.root + "/" + folder + "/" + name + "." + project.archive + ".age" +
             (receipt ? ".receipt.json" : "")
         let content = bytes(path)
         return Entry(tag: "file", path: path, id: "id:" + project.rawValue + (receipt ? "r" : "c"),
@@ -77,11 +106,15 @@ struct SampleProvider: Provider {
     }
 
     func page(root: String, cursor: String?) async throws -> Page {
-        guard let project = Project.allCases.first(where: { $0.folder == root }) else { throw SyncError.missing }
+        let project = binding.project
+        guard root == IntakeEnvironment.intake.root else { throw SyncError.missing }
         let entries = project == .qrssmac ? [Self.sample(project, receipt: true)] :
             [Self.sample(project, receipt: true), Self.sample(project, receipt: false)]
         return Page(entries: cursor == nil ? entries : [], cursor: "sample-v1", has_more: false)
     }
 
-    func download(_ object: ProviderObject) async throws -> Data { Self.bytes(object.path) }
+    func download(_ object: ProviderObject) async throws -> Data {
+        guard binding.accepts(object) else { throw SyncError.invalid }
+        return Self.bytes(object.path)
+    }
 }

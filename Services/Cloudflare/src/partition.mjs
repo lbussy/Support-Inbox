@@ -1,4 +1,4 @@
-import { MiB, profiles, requireThat } from './contract.mjs';
+import { MiB, requireThat, sha } from './contract.mjs';
 
 // Reviewed offline schedule. Both deployments compile the same table, but
 // only serve their own row. Account headroom never relies on remote polling.
@@ -16,9 +16,11 @@ export function partition(project, stage) {
   const environment = stage === 'intake' ? 'intake' : 'qualification';
   const full = environment === 'intake';
   const pilot = stage === 'pilot';
-  const root = '/Project Support/' + (full ? '' : '_Qualification/') +
-    profiles.get(project).folder + '/Incoming/';
-  return Object.freeze({ project, environment, root, daily: 4, concurrent: 1,
+  const root = full ? '/Incoming/' : '/_Qualification/Incoming/';
+  // Synthetic reference to one immutable account, registration and App Folder per project.
+  const namespace = sha(['app-folder-v2', project, environment, 'sample-' + project,
+    'offline', 'sample-folder-' + project].join('\0'));
+  return Object.freeze({ project, environment, namespace, root, daily: 4, concurrent: 1,
     initial: row.base * MiB, stage,
     campaign: (full ? 450 : stage === 'extended' ? row.extended : row.pilot) * MiB,
     reservations: pilot ? row.pilotCount : stage === 'extended' ? 60 : 4096,

@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { agePrefix, sha, contentHash, mac, random, profiles, MiB, requireThat, declaration } from '../src/contract.mjs';
+import { partition } from '../src/partition.mjs';
 import { Ledger } from '../src/ledger.mjs';
 import { Coordinator } from '../src/coordinator.mjs';
 
@@ -104,6 +105,7 @@ export function lab(timeout = 12000, file = random(16) + '.sqlite', project = 'w
     free: 1800 * MiB, measured: clock.now, issues: new Map([['https://github.com/WsprryPi/WsprryPi/issues/123', rule]]),
     projects: new Map([[project, project + '-bundle-2026-01']]) };
   const sink = new Sink();
+  sink.namespace = partition(project, stage).namespace;
   const open = () => {
     const db = new DatabaseSync(file);
     db.exec('PRAGMA busy_timeout=2000; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY; PRAGMA max_page_count=4096;');
@@ -125,11 +127,11 @@ export function lab(timeout = 12000, file = random(16) + '.sqlite', project = 'w
   const ledger = open();
   const api = service(ledger);
   // Trusted synthetic challenge verifier, separate from the reporter.
-  function request(input, source = 'origin') {
+  function request(input, source = 'origin', namespace = ledger.namespace) {
     const d = declaration(input.project, input.receipt, input.providerHash, policy.projects.get(input.project));
     const expires = clock.now + 300000;
     const nonce = random();
-    const tag = mac(keys.proof, 'admit', mac(keys.source, source), sha(JSON.stringify(d)), expires, nonce);
+    const tag = mac(keys.proof, 'admit', namespace, mac(keys.source, source), sha(JSON.stringify(d)), expires, nonce);
     return { project: input.project, receipt: input.receipt, providerHash: input.providerHash, proof: { nonce, expires, tag } };
   }
   function admit(input, source = 'origin', unit) {

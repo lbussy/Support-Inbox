@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Selected one Dropbox App Folder per project under [ADR-022](docs/decisions/ADR-022.md). The earlier shared-root work below remains the offline baseline. Implementation and live setup are pending.
+- Selected one Dropbox App Folder per project under [ADR-022](docs/decisions/ADR-022.md). Implemented app-relative paths, separate synthetic grants, namespace-bound checkpoints, and local v2 signed records. Live setup remains pending.
 
 - Added a temporary loopback callback for Dropbox PKCE authorization and verified the redirect registration. Live account connection remains disabled in the sample app.
 
