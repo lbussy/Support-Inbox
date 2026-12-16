@@ -1,0 +1,16 @@
+{
+  "name": "wsprrypi-support-qualification",
+  "main": "src/gate-e.mjs",
+  "compatibility_date": "2026-11-01",
+  "no_bundle": true,
+  "send_metrics": false,
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "observability": { "enabled": false },
+  "vars": { "PROJECT": "wsprrypi", "MODE": "control-only" },
+  "durable_objects": {
+    "bindings": [{ "name": "CONTROL", "class_name": "QualificationControl" }]
+  },
+  "migrations": [{ "tag": "e1", "new_sqlite_classes": ["QualificationControl"] }]
+}

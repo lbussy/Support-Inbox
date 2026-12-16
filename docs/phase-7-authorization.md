@@ -50,6 +50,8 @@ Include the test subtree in the owner’s Gate I review within the 28-day lifeti
 
 ## WsprryPi Gate C snapshot
 
+See the [E1 refresh and E2 local review](phase-7-5-e2.md) for subsequent beta and capacity evidence. The private invocation path remains unresolved. The offline control candidate grants no authority to deploy.
+
 Read-only dashboard inspection on 15 December 2026 found the existing beta support Worker in the personal account. Preserve it through qualification. The following findings apply only to the WsprryPi account at inspection time.
 
 | Check | Observed | Implication |

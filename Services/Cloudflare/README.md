@@ -1,6 +1,6 @@
 # Cloudflare coordinator and offline Worker
 
-**Offline only.** The Node model and the [experimental Worker](src/worker.mjs) share coordinator code. Each project has a separate SQLite ledger, credentials, and [bounded allocation](src/partition.mjs). The Worker runs under local workerd with private service bindings and a synthetic provider. There is no network listener, public route, live provider connection, or deployment configuration. It cannot issue a Dropbox link. Public submission stays disabled. The [Phase 7 report](../../docs/upload-qualification.md) records the evidence and remaining gates.
+**Offline only.** The Node model and the [experimental Worker](src/worker.mjs) share coordinator code. Each project has a separate SQLite ledger, credentials, and [bounded allocation](src/partition.mjs). The Worker runs under local workerd with private service bindings and a synthetic provider. There is no network listener, public route, live provider connection, or active deployment configuration. It cannot issue a Dropbox link. Public submission stays disabled. The [Phase 7 report](../../docs/upload-qualification.md) records the evidence and remaining gates.
 
 ## Run from the repository root
 
@@ -16,6 +16,10 @@ SUPPORT_TEST_COORDINATOR=1 bash Tests/Contracts/run.sh ../WsprryPi ../QRSSMac
 The [local launcher](run.sh) copies only the model and synthetic tests into a new mode-restricted directory under /private/tmp. It clears the inherited application environment, denies network access including loopback, probes the denial, and removes its own temporary tree on exit. A failed probe or missing tool stops the run. Keep any retained output private and outside synchronized folders. The [Worker launcher](test-worker.sh) requires WORKERD to point to the already installed workerd-darwin-arm64 1.20261203.1 executable. It checks the pinned SHA-256, tests network denial, generates disposable bindings, runs independent SQLite-backed trials, and removes the temporary tree. Do not run the generator directly. The [Option A report](../../docs/option-a.md) describes the manifest, build digest, and limitations. The `wsprrypi` selector builds only the WsprryPi controls and pilot. Omitting it runs both again plus the two-project controls and pilot. The fourth command uses pinned producer references without modifying their checkouts. None of these commands runs the historical benchmark.
 
 See the [Phase 7.5 manifest](../../docs/option-a.md#phase-75-wsprrypi-only-rehearsal) for source identities, local counts, and the live write hold. The [adapter tests](tests/adapter.test.mjs) exercise the synthetic capacity, route, and metadata checks.
+
+## Gate E local validation
+
+Use the same macOS prerequisites and a preinstalled local toolchain containing Wrangler 4.171.1 and the pinned workerd binary. From the repository root run `bash Services/Cloudflare/test-gate-e.sh "$MODULES"` where MODULES points to that toolchain’s node_modules directory. No dependency installation is required. The [launcher](test-gate-e.sh) clears inherited credentials, denies networking, checks the frozen manifest, runs [Node tests](tests/gate-e.test.mjs) and a [workerd driver](tests/gate-e-driver.mjs), and compares Wrangler dry-run output with the source. Temporary settings and keys stay in private scratch. The [control candidate](../../docs/phase-7-5-e2.md) is separate from the synthetic intake Worker. No live deployment is authorized.
 
 ## Test boundaries
 

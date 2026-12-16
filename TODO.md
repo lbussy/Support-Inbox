@@ -36,6 +36,8 @@
   - ✅ 7.4.5 [Assessed access isolation and mixed-account risks](docs/phase-7-authorization.md#phase-745-isolation-assessment). Require fresh capacity evidence, bounded beta and unrelated usage, and owner review of writer access before live testing.
 - ⏳ 7.5 WsprryPi preparation and isolated deployment
   - ✅ Gate B · [Single-project adapter and offline regression review](docs/option-a.md#phase-75-wsprrypi-only-rehearsal).
+  - ✅ 7.5.E1 · Gate C read-only account refresh.
+  - ✅ 7.5.E2 · Gate B [local controls, manifest, and ingress assessment](docs/phase-7-5-e2.md). Private invocation remains unresolved.
   - ▧ Gate E · Isolated WsprryPi deployment requires separate approval. Verify private ingress, beta liabilities, current headroom, telemetry, and shutdown controls first. Keep provider writes disabled.
 - ▧ 7.6 WsprryPi canary and 25 MiB pilot (Gate F1)
 - ▧ 7.7 WsprryPi extended screening (Gate F2). Plan additional samples under separate approval. The 60-grant cap cannot supply 100 successful completions.
