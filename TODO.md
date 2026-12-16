@@ -19,7 +19,7 @@
 
 ### Phase 7 progress — WsprryPi first
 
-The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorization.md#phase-78-cleanup) are complete. The 7.9 decision remains open.
+The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorization.md#phase-78-cleanup) are complete. The [7.9 review](docs/decisions/ADR-020.md#phase-79-wsprrypi-decision) is complete. Phase 8 awaits separate Gate G authorization.
 
 - ✅ 7.1 Local coordinator simulation
 - ✅ 7.2 Read-only account discovery (Gate C)
@@ -49,7 +49,8 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ 7.8 Gate I cleanup · 16 December 2026 UTC
   - ✅ Removed the temporary Gate E Worker after confirming both URLs were disabled and no custom routes were attached. Refreshed WsprryPi inventories showed only the restored `wsprrypi-support` Worker at `support.wsprrypi.net` and its `Inbox` namespace. Left the personal-account beta issuer untouched.
   - ✅ Checked both filename pairs, file sizes, and synthetic issue identifiers. Each ciphertext SHA-256 matched its receipt. Dropbox confirmed four deletions (26,281,288 bytes). The synced qualification directory remains present and empty.
-- ▧ 7.9 WsprryPi evidence decision. A pass allows consideration of Phase 8 under separate Gate G approval.
+- ✅ 7.9 WsprryPi evidence review complete · **Controlled beta development exception approved.** Both live pairs passed. Direct links lack pre-storage byte enforcement, and direct issuance CPU remains unverified.
+  - ✅ The functional pilot satisfies the evidence prerequisite for browser and SSH development only. Retain manual review and local export. Activation and issuer retirement require separate approvals.
 
 ### Option A — original offline baseline complete
 

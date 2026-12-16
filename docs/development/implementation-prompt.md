@@ -78,7 +78,7 @@ Read the selected Section 19 phase in full. Verify its dependencies against actu
 | 5 | Implement bounded archive inspection, project profiles, quarantine, manual review, and legacy import. Demonstrate offline use without provider dependencies. |
 | 6 | Implement read-only Dropbox discovery and download against mocks, including OAuth, cursors, revisions, and recovery. Separate live validation requires authorization. |
 | 7 | Evaluate transport candidates, implement local coordinator simulations, and measure authorized qualification cases. Leave the gate open if provider evidence is missing or thresholds fail. |
-| 8 | With Gate G, integrate qualified WsprryPi browser and SSH transport while preserving local export, anonymous reporting, issue restrictions, and signed configuration. |
+| 8 | Only after separate Gate G approval, integrate WsprryPi browser and SSH direct uploads for controlled beta development under [ADR-020](../decisions/ADR-020.md#phase-79-wsprrypi-decision) with manual review while preserving local export, anonymous reporting, issue restrictions, and signed configuration. |
 | 9 | With Gate H, integrate qualified QRSSMac encrypted submission while preserving ZIP export, consent, partial evidence, cancellation, and fallback. |
 | 10 | Implement retention review, cleanup preview, explicit approval, and reconciliation. Gate I controls remote deletion tests. Automatic deletion remains disabled. |
 | 11 | Qualify installation, migration, recovery, security, dependencies, and distribution. Keep signing, notarization, publication, and production activation separately authorized. |

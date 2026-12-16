@@ -2081,7 +2081,7 @@ Live Dropbox validation requires separate authorization.
 - For Phase 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over. See [Phase 7.6](phase-7-6.md).
 - [Phase 7.6 live result](phase-7-6.md#live-execution) · On 16 December 2026 UTC, the protected WsprryPi direct issuer on Cloudflare Free passed the 64 KiB canary and 25 MiB transfer across separate attempts. Independent readback matched both encrypted bundles and both receipts byte for byte, including SHA-256 and Dropbox content hashes. Intermittent pre-issuance 403 responses required bounded retries. Their cause remains unresolved.
 - Retain the disabled direct Worker. Temporary credentials were revoked and secret bindings removed. [Phase 7.8](phase-7-authorization.md#phase-78-cleanup) removed the temporary Gate E deployment and four synthetic Dropbox files under Gate I on 16 December 2026 UTC. The live result establishes functional transport only. CPU thresholds and sustained Free viability remain unverified. Keep public intake, paid services, and beta cutover off.
-- Reconcile the authorization plan with per-account deployments, credentials, isolation, and resource limits. Partition the proposed outstanding storage caps across deployments before testing. The shares must sum to at most 80 MiB during F1. The owner cancelled WsprryPi extended screening (7.7). The 7.6 pilot and 7.8 cleanup are complete. The 7.9 review remains open. Preserve outstanding liabilities and report any unverified performance targets. Charge each test reservation against both its test share and its project ceiling. Divide the separate traffic and operation budgets across deployments as well. Measure CPU and Free-plan compliance independently for each target account. Recheck each target account under Gate C before Gate E.
+- Reconcile the authorization plan with per-account deployments, credentials, isolation, and resource limits. Partition the proposed outstanding storage caps across deployments before testing. The shares must sum to at most 80 MiB during F1. The owner cancelled WsprryPi extended screening (7.7). The 7.6 pilot and 7.8 cleanup are complete. The [7.9 review](decisions/ADR-020.md#phase-79-wsprrypi-decision) recorded a functional pass and an owner-approved exception for WsprryPi controlled beta development only. Preserve outstanding liabilities and report any unverified performance targets. Charge each test reservation against both its test share and its project ceiling. Divide the separate traffic and operation budgets across deployments as well. Measure CPU and Free-plan compliance independently for each target account. Recheck each target account under Gate C before Gate E.
 - Implement uncertain-provider-operation recovery.
 - Implement authenticated completion records.
 - Establish local capacity estimates.
@@ -2101,7 +2101,7 @@ Live Dropbox validation requires separate authorization.
 - No paid capacity is required.
 - Failed tests do not trigger automatic fallback to unrestricted direct upload.
 
-Apply [ADR-020](decisions/ADR-020.md) and the [authorization plan](phase-7-authorization.md) per project. Qualify WsprryPi first through cleanup and the 7.9 evidence review. Require its own provider and CPU results, local multi-project isolation tests, and conservative peer headroom. Only a documented WsprryPi pass permits consideration of Phase 8 under Gate G. Use the two-case result for the WsprryPi decision. Report statistical targets that the sample cannot establish as unverified. Do not schedule extended screening.
+Apply [ADR-020](decisions/ADR-020.md) and the [authorization plan](phase-7-authorization.md) per project. Qualify WsprryPi first through cleanup and the 7.9 evidence review. Require its own provider and CPU results, local multi-project isolation tests, and conservative peer headroom. The approved 7.9 exception satisfies the evidence prerequisite for controlled beta development only. Full storage and CPU requirements still apply to public intake. Use the two-case result for the WsprryPi decision. Report statistical targets that the sample cannot establish as unverified. Do not schedule extended screening.
 
 Defer QRSSMac external work until its account exists. Repeat the gates independently and demonstrate combined operation before closing Phase 7 overall. Preserve both projects in the production definition of done.
 
@@ -2111,14 +2111,14 @@ Defer QRSSMac external work until its account exists. Repeat the gates independe
 
 - **Objective:** Connect the existing WsprryPi reporting workflow to Support Inbox.
 
-Require the WsprryPi Phase 7 milestone and explicit Gate G authorization to modify the WsprryPi repository. The beta-only rollout permits a breaking transport change. Follow the [cutover checklist](decisions/ADR-020.md#beta-transition) for signed browser configuration, regenerated SSH packages and pinned commands, tester communication, and recovery. Preserve received submissions. Gate J activation and retirement of the personal issuer require distinct approvals.
+The WsprryPi controlled beta development prerequisite is met. Require explicit Gate G authorization before starting Phase 8 or modifying WsprryPi. The beta-only rollout permits a breaking transport change. Follow the [cutover checklist](decisions/ADR-020.md#beta-transition) for signed browser configuration, regenerated SSH packages and pinned commands, tester communication, and recovery. Preserve received submissions. Gate J activation and retirement of the personal issuer require distinct approvals.
 
 ### Tasks
 
 - Reconcile the current browser and SSH production paths.
 - Preserve existing receipt version 1.
 - Preserve local diagnostic collection and download.
-- Integrate the selected qualified transport.
+- Integrate direct Dropbox links for controlled beta development under the [Phase 7.9 exception](decisions/ADR-020.md#phase-79-wsprrypi-decision). Preserve manual review.
 - Preserve anonymous reporting.
 - Preserve issue-specific reporting.
 - Maintain signed configuration and authorization boundaries.
