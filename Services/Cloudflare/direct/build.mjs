@@ -4,7 +4,7 @@ import { random, requireThat } from '../src/contract.mjs';
 
 const config = JSON.parse(readFileSync('candidate.template.json'));
 requireThat(config.main === 'src/direct.mjs' && config.vars.MODE === 'disabled' && !config.workers_dev && !config.preview_urls &&
-  !config.routes.length && !Object.keys(config.vars.OPEN_ISSUES).length);
+  !config.routes.length && config.vars.BROWSER_ORIGINS.length === 0 && !Object.keys(config.vars.OPEN_ISSUES).length);
 const fixtures = generate();
 const data = [];
 for (const [index,pair] of fixtures.entries()) {
@@ -24,6 +24,7 @@ const services = ['disabled','qualification','beta'].map(mode=>`
  durableObjectNamespaces=[(className="Inbox",uniqueKey="direct-${mode}",enableSql=true)],
  durableObjectStorage=(localDisk="files"),bindings=[
  (name="INBOX",durableObjectNamespace="Inbox"),(name="MODE",text="${mode}"),
+ (name="BROWSER_ORIGINS",json=${JSON.stringify(JSON.stringify(["https://pi.test"]))}),
  (name="OPEN_ISSUES",json=${issues}),(name="DAILY_LIMIT",text="2"),
  (name="ACCESS",text="${access}"),(name="WRITER",text="${token}")]))`);
 writeFileSync('config.capnp',`using Workerd = import "/workerd/workerd.capnp";

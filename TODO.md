@@ -12,14 +12,14 @@
 | 5 | ✅ | Archive inspection and project profiles |
 | 6 | ✅ | Dropbox discovery and read-only intake |
 | 7 | ⏳ | Cloudflare upload coordination and storage qualification |
-| 8 | ▧ | WsprryPi producer integration |
+| 8 | ✅ | WsprryPi producer integration (local Gate G) |
 | 9 | ▧ | QRSSMac producer integration |
 | 10 | ▧ | Retention, cleanup, and maintenance |
 | 11 | ▧ | Release qualification |
 
 ### Phase 7 progress — WsprryPi first
 
-The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorization.md#phase-78-cleanup) are complete. The [7.9 review](docs/decisions/ADR-020.md#phase-79-wsprrypi-decision) is complete. Phase 8 awaits separate Gate G authorization.
+The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorization.md#phase-78-cleanup) are complete. The [7.9 review](docs/decisions/ADR-020.md#phase-79-wsprrypi-decision) is complete. [Phase 8 local integration](docs/phase-8.md) is complete under Gate G. Intake remains disabled.
 
 - ✅ 7.1 Local coordinator simulation
 - ✅ 7.2 Read-only account discovery (Gate C)
@@ -51,6 +51,12 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
   - ✅ Checked both filename pairs, file sizes, and synthetic issue identifiers. Each ciphertext SHA-256 matched its receipt. Dropbox confirmed four deletions (26,281,288 bytes). The synced qualification directory remains present and empty.
 - ✅ 7.9 WsprryPi evidence review complete · **Controlled beta development exception approved.** Both live pairs passed. Direct links lack pre-storage byte enforcement, and direct issuance CPU remains unverified.
   - ✅ The functional pilot satisfies the evidence prerequisite for browser and SSH development only. Retain manual review and local export. Activation and issuer retirement require separate approvals.
+
+### Phase 8 progress — WsprryPi controlled beta
+
+- ✅ Reconcile the signed browser handoff and digest-pinned SSH package with the direct issuer.
+- ✅ Verify explicit issue upload consent, both client paths, manual fallback, signed configuration, and operator guidance locally.
+- ▧ Deployment, activation, tester communication, and retirement of the existing issuer remain outside Gate G.
 
 ### Option A — original offline baseline complete
 

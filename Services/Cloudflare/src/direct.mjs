@@ -71,6 +71,13 @@ export default {
     if (!test && env.MODE !== "beta") return reply(403, "Closed");
     if (test && (!/^[a-f0-9]{64}$/.test(env.ACCESS) ||
         request.headers.get("Authorization") !== "Bearer " + env.ACCESS)) return reply(403, "Closed");
+    // SSH sends no Origin. Browser requests must come from an explicitly
+    // enrolled secure console. This is CORS policy, never reporter identity.
+    const origin = request.headers.get("Origin");
+    if (origin !== null && (test || !origin.startsWith("https://") ||
+        !Array.isArray(env.BROWSER_ORIGINS) || !env.BROWSER_ORIGINS.includes(origin))) {
+      return reply(403, "Closed");
+    }
     try {
       const issue = match[1];
       const policy = env.OPEN_ISSUES?.[issue];
@@ -101,7 +108,9 @@ export default {
         uploadLink(token, prefix + ".receipt.json"),
       ]);
       if (bundle === receipt) throw new Error("Duplicate destination");
-      return Response.json({ bundle, receipt }, { headers: { "Cache-Control": "no-store" } });
+      const headers = new Headers({ "Cache-Control": "no-store", Vary: "Origin" });
+      if (origin !== null) headers.set("Access-Control-Allow-Origin", origin);
+      return Response.json({ bundle, receipt }, { headers });
     } catch {
       return reply(503, "Issuer unavailable. Contact the maintainer.");
     }

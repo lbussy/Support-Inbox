@@ -36,7 +36,14 @@ export default {
       console.log('Verified two direct posts for encrypted bytes',env['data'+i].byteLength);
     }
     requireThat((await issue(env.qualification,125,auth)).status===429);
-    const pair = await (await issue(env.beta)).json();
+    for (const Origin of ["null", "http://pi.test", "https://pi.test.evil.invalid"]) {
+      const denial = await issue(env.beta,123,{Origin});
+      requireThat(denial.status===403 && !denial.headers.has('Access-Control-Allow-Origin'));
+    }
+    const fromConsole = await issue(env.beta,123,{Origin:"https://pi.test"});
+    requireThat(fromConsole.headers.get("Access-Control-Allow-Origin")==="https://pi.test" &&
+      !fromConsole.headers.has("Access-Control-Allow-Credentials"));
+    const pair = await fromConsole.json();
     const result = await fetch(pair.receipt,{method:'POST',headers:{'content-type':'application/octet-stream'},body:env.receipt0});
     requireThat((await result.json()).testPath.startsWith('/Incoming/'));
     const concurrent = await Promise.all([issue(env.beta),issue(env.beta)]);

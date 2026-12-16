@@ -23,7 +23,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-017 · Repository software license](ADR-017.md) | Owner decision | Before licensing or distribution |
 | [ADR-018 · GitHub integration](ADR-018.md) | Deferred | 8 or separate future scope |
 | [ADR-019 · Project accounts and partitioned intake](ADR-019.md) | Local partitions, layout superseded by ADR-022 | 7 |
-| [ADR-020 · WsprryPi-first qualification and beta cutover](ADR-020.md) | Controlled beta development exception approved, Gate G pending | 7 and 8 |
+| [ADR-020 · WsprryPi-first qualification and beta cutover](ADR-020.md) | Controlled beta development exception approved, Gate G local integration complete | 7 and 8 |
 | [ADR-021 · Cloudflare front end for GitHub-hosted APT releases](ADR-021.md) | Hosting split selected, routing proposed | Separate WsprryPi distribution work |
 | [ADR-022 · One Dropbox App Folder per project](ADR-022.md) | Isolation reviewed, live writes blocked | 7 |
 | [ADR-023 · Temporary WsprryPi qualification endpoint](ADR-023.md) | Token protection tested offline, deployment pending | 7 |

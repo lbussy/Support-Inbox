@@ -12,7 +12,8 @@
   "vars": {
     "MODE": "disabled",
     "DAILY_LIMIT": "8",
-    "OPEN_ISSUES": {}
+    "OPEN_ISSUES": {},
+    "BROWSER_ORIGINS": []
   },
   "durable_objects": {
     "bindings": [

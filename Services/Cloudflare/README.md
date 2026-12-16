@@ -1,5 +1,7 @@
 # Cloudflare coordinator and offline Worker
 
+**Controlled beta browser access.** The [Phase 8 integration](../../docs/phase-8.md) uses an empty POST without credentials. In beta mode, list exact HTTPS console origins in `BROWSER_ORIGINS` only after separate authorization. The template permits none. Unlisted origins and browser requests in qualification mode fail before quota reservation. SSH omits Origin. CORS limits browser access to responses and provides no reporter authentication.
+
 **Offline model.** See the [direct transport results](../../docs/phase-7-6.md#live-execution) for the separate deployed issuer. The Node model and the [experimental Worker](src/worker.mjs) share coordinator code. Each project has a separate SQLite ledger, credentials, and [bounded allocation](src/partition.mjs). The Worker runs under local workerd with private service bindings and a synthetic provider. There is no network listener, public route, live provider connection, or active deployment configuration. It cannot issue a Dropbox link. Public submission stays disabled. The [Phase 7 report](../../docs/upload-qualification.md) records the evidence and remaining gates.
 
 ## Run from the repository root
