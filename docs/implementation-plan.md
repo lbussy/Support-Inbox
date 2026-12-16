@@ -2139,7 +2139,7 @@ The WsprryPi controlled beta development prerequisite is met. Require explicit G
 
 ## Phase 8.1 — WsprryPi controlled beta activation
 
-Complete WsprryPi cutover before taking up QRSSMac. Phase 8 reached WsprryPi devel at `ea7a4212ac59422e2810902ac0e552f9dd45c2b5`. The [activation decision](decisions/ADR-024.md) and [consolidated request](phase-8-1.md) distinguish local preparation from external work. The owner has authorized only local preparation.
+Complete WsprryPi cutover before taking up QRSSMac. Phase 8 reached WsprryPi devel at `ea7a4212ac59422e2810902ac0e552f9dd45c2b5`. The [activation decision](decisions/ADR-024.md) and [consolidated request](phase-8-1.md) distinguish local preparation from external work. The authorized operational run on 16 December 2026 completed both transfers, then stopped on a [cross-case failure](phase-8-1.md#operational-results). Require independent case isolation and preservation of earlier evidence. Retain the disabled policy until the corrected producer passes the manual handoff check.
 
 1. Inventory existing exposure, retained evidence, download dependencies, and rollback authority.
 2. Verify App Folder identity and obtain separate renewable grants for the writer and reader.

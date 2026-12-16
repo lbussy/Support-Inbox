@@ -26,7 +26,8 @@ const services = ['disabled','qualification','beta'].map(mode=>`
  (name="INBOX",durableObjectNamespace="Inbox"),(name="MODE",text="${mode}"),
  (name="BROWSER_ORIGINS",json=${JSON.stringify(JSON.stringify(["https://pi.test"]))}),
  (name="OPEN_ISSUES",json=${issues}),(name="DAILY_LIMIT",text="2"),
- (name="ACCESS",text="${access}"),(name="WRITER",text="${token}")]))`);
+ ${mode === 'beta' ? '(name="DROPBOX_APP_KEY",text="synthetic"),(name="DROPBOX_REFRESH_TOKEN",text="test-refresh")' :
+   `(name="ACCESS",text="${access}"),(name="WRITER",text="${token}")`}]))`);
 writeFileSync('config.capnp',`using Workerd = import "/workerd/workerd.capnp";
 const config :Workerd.Config = (services=[
 (name="driver",worker=(${flags},modules=[${modules(['direct/test','src/contract'])}],

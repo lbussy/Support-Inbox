@@ -70,7 +70,9 @@ struct Client: Provider {
         let http = HTTPS()
         let binding = try ReaderBinding(project: project, environment: environment, client: clientID,
                                         account: accountID, folderID: folderID)
-        let vault = Keychain(app: "app-folder-v2.reader", account: binding.namespace)
+        let beta = project == .wsprrypi && environment == .intake
+        let vault = Keychain(app: beta ? "beta.login.reader" : "app-folder-v2.reader",
+                             account: binding.namespace, loginOnly: beta)
         let oauth = try OAuth(client: clientID, account: accountID, redirect: LoopbackCallback.redirect, secrets: vault, http: http)
         return try Client(binding: binding, oauth: oauth, http: http)
     }
@@ -121,7 +123,7 @@ struct Client: Provider {
         let fields = try JSONSerialization.jsonObject(with: reply.body) as? [String: Any]
         guard fields?[".tag"] as? String == "folder",
               fields?["id"] as? String == binding.folderID,
-              fields?["path_display"] as? String == binding.environment.root else { throw SyncError.changed }
+              fields?["path_display"] as? String == binding.environment.root else { throw SyncError.folderIdentity }
     }
 
     func page(root: String, cursor: String?) async throws -> Page {
@@ -135,7 +137,19 @@ struct Client: Provider {
         }
         let reply = try await call(cursor == nil ? "list_folder" : "list_folder/continue",
                                    body: body, limit: 2 * 1024 * 1024)
-        return try JSONDecoder().decode(Page.self, from: reply.body)
+        let page = try JSONDecoder().decode(Page.self, from: reply.body)
+        // Recursive Dropbox listings include the selected folder itself. Only its
+        // exact verified directory record is metadata rather than a child entry.
+        guard page.entries.count <= 2048 else { throw SyncError.limit }
+        var children = [Entry]()
+        for entry in page.entries {
+            if entry.path == root {
+                guard entry.tag == "folder", entry.id == binding.folderID else { throw SyncError.folderIdentity }
+            } else {
+                children.append(entry)
+            }
+        }
+        return Page(entries: children, cursor: page.cursor, has_more: page.has_more)
     }
 
     private func compare(_ data: Data, _ expected: ProviderObject, download: Bool = false) throws {

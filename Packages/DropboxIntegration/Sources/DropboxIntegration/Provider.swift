@@ -4,7 +4,7 @@ import IntakePersistence
 import IntakeSecurity
 
 public enum SyncError: Error, Equatable {
-    case authorization, offline, reset, missing, changed, invalid, limit, busy, throttled, storage
+    case folderIdentity, localInventory, authorization, offline, reset, missing, changed, invalid, limit, busy, throttled, storage
 }
 
 public enum SyncStatus: Equatable, Sendable {

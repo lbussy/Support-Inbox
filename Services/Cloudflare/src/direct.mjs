@@ -46,15 +46,15 @@ async function uploadLink(token, path) {
 const reply = (status, message) => new Response(message, { status, headers: { "Cache-Control": "no-store" } });
 
 async function writer(env) {
-  if (env.WRITER) return env.WRITER;
-  if (env.MODE !== "beta" || !env.DROPBOX_APP_KEY || !env.DROPBOX_APP_SECRET || !env.DROPBOX_REFRESH_TOKEN) {
+  if (env.MODE === "qualification" && env.WRITER) return env.WRITER;
+  if (env.MODE !== "beta" || !env.DROPBOX_APP_KEY || !env.DROPBOX_REFRESH_TOKEN) {
     throw new Error("Missing app-folder authorization");
   }
   const auth = await dropboxJson("https://api.dropboxapi.com/oauth2/token", {
     method: "POST",
     body: new URLSearchParams({
       grant_type: "refresh_token", client_id: env.DROPBOX_APP_KEY,
-      client_secret: env.DROPBOX_APP_SECRET, refresh_token: env.DROPBOX_REFRESH_TOKEN,
+      refresh_token: env.DROPBOX_REFRESH_TOKEN,
     }),
   });
   if (!auth.access_token) throw new Error("Missing access token");

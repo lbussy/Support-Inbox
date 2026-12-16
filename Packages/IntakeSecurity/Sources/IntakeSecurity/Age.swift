@@ -10,6 +10,38 @@ public protocol Identities: Sendable {
     func lookup(project: Project, key: String) throws -> Data
 }
 
+/// Explicit manual decryption only. No provider path or receipt text selects a file.
+public struct BetaPiIdentity: Identities {
+    public init() {}
+
+    public func lookup(project: Project, key: String) throws -> Data {
+        guard project == .wsprrypi, key == "wsprrypi-bundle-2026-01" else {
+            throw VerificationError.unapprovedKey
+        }
+        let url = URL.applicationSupportDirectory.appendingPathComponent(
+            "WsprryPi Support Intake/keys/encryption/wsprrypi-bundle-2026-01.age-identity.txt")
+        return try Self.readIdentity(at: url)
+    }
+
+    static func readIdentity(at url: URL) throws -> Data {
+        // Enforce the whole path in the same operation that opens the descriptor.
+        let fd = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW_ANY | O_NONBLOCK)
+        guard fd >= 0 else { throw VerificationError.missingIdentity }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? file.close() }
+        var meta = stat()
+        guard fstat(fd, &meta) == 0, meta.st_uid == geteuid(), meta.st_nlink == 1,
+              meta.st_mode & S_IFMT == S_IFREG, meta.st_mode & 0o7777 == 0o400,
+              meta.st_size > 0, meta.st_size <= 4096,
+              var data = try file.read(upToCount: 4097), data.count == meta.st_size
+        else { throw VerificationError.missingIdentity }
+        defer { data.resetBytes(in: data.startIndex..<data.endIndex) }
+        let lines = data.split(separator: 10).filter { $0.first != 35 }
+        guard lines.count == 1 else { throw VerificationError.missingIdentity }
+        return Data(lines[0])
+    }
+}
+
 public struct KeychainIdentities: Identities {
     public enum Environment: String, Sendable { case development, production }
     private let service: String

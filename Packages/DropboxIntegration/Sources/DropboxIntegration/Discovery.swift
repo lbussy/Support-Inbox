@@ -362,7 +362,8 @@ public struct BetaReader: Sendable {
         switch status {
         case .current, .review:
             try await client.verifyIncoming()
-            return (status, try await source.candidates())
+            do { return (status, try await source.candidates()) }
+            catch { throw SyncError.localInventory }
         default: return (status, [])
         }
     }

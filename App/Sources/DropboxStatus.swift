@@ -96,6 +96,20 @@ final class DropboxStatus {
                 betaMessage = "Connect the approved Dropbox reader account."
             } catch SyncError.offline {
                 betaMessage = "Dropbox unavailable. Check again later."
+            } catch let problem as SyncError {
+                pause()
+                switch problem {
+                case .folderIdentity: betaMessage = "Incoming has a different folder ID or path. Check the reader binding."
+                case .storage: betaMessage = "Could not store the reader grant. Check login Keychain access."
+                case .missing: betaMessage = "The Incoming folder is missing."
+                case .localInventory: betaMessage = "Could not reconcile the Dropbox listing with local storage."
+                case .invalid: betaMessage = "Dropbox rejected the request or returned invalid metadata."
+                case .changed: betaMessage = "Incoming changed during the check. Verify the folder."
+                case .limit: betaMessage = "The Dropbox response exceeded the reader limit. Check the intake folder."
+                case .busy: betaMessage = "Another check is running. Try again when it finishes."
+                case .throttled: betaMessage = "Dropbox limited requests. Try again later."
+                default: betaMessage = "Reader stopped. Check the account and try again."
+                }
             } catch {
                 pause()
                 betaMessage = "Check the approved Incoming folder, reader settings, and local storage."

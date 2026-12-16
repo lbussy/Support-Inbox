@@ -10,12 +10,14 @@ protocol Secrets: Sendable {
 struct Keychain: Secrets {
     let app: String
     let account: String
+    var loginOnly: Bool = false
+
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: "SupportInbox.development.dropbox." + app,
          kSecAttrAccount as String: account,
          kSecAttrSynchronizable as String: false,
-         kSecUseDataProtectionKeychain as String: true]
+         kSecUseDataProtectionKeychain as String: !loginOnly]
     }
 
     func read() throws -> String? {
@@ -38,12 +40,21 @@ struct Keychain: Secrets {
             guard result == errSecSuccess || result == errSecItemNotFound else { throw SyncError.storage }
             return
         }
-        let values: [String: Any] = [
-            kSecValueData as String: Data(token.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        ]
+        var values: [String: Any] = [kSecValueData as String: Data(token.utf8)]
+        if !loginOnly {
+            values[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        }
         var status = SecItemUpdate(q, values as CFDictionary)
         if status == errSecItemNotFound {
+            if loginOnly {
+                // The private Developer ID build uses a local ACL trusting only its signed creator.
+                var trusted: SecTrustedApplication?
+                var access: SecAccess?
+                guard SecTrustedApplicationCreateFromPath(nil, &trusted) == errSecSuccess, let trusted,
+                      SecAccessCreate("Support Inbox WsprryPi reader" as CFString, [trusted] as CFArray, &access) == errSecSuccess,
+                      let access else { throw SyncError.storage }
+                values[kSecAttrAccess as String] = access
+            }
             status = SecItemAdd(query.merging(values) { _, new in new } as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw SyncError.storage }

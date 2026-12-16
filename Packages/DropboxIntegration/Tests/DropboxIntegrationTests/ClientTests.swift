@@ -380,5 +380,24 @@ func syntheticBrowserReturn() async throws {
     await http.add([token, reply(200, #"{".tag":"folder","id":"id:expected","path_display":"/Incoming"}"#),
                    reply(200, #"{".tag":"folder","id":"id:other","path_display":"/Incoming"}"#)])
     try await client.verifyIncoming()
-    await #expect(throws: SyncError.changed) { try await client.verifyIncoming() }
+    await #expect(throws: SyncError.folderIdentity) { try await client.verifyIncoming() }
+    await http.add([
+        reply(200, #"{"entries":[{".tag":"folder","id":"id:expected","path_display":"/Incoming"}],"cursor":"one","has_more":false}"#),
+        reply(200, #"{"entries":[{".tag":"folder","id":"id:other","path_display":"/Incoming"}],"cursor":"two","has_more":false}"#)
+    ])
+    let first = try await client.page(root: "/Incoming", cursor: nil)
+    #expect(first.entries.isEmpty && first.cursor == "one")
+    await http.add([
+        reply(200, #"{"entries":[{".tag":"deleted","path_display":"/Incoming"}],"cursor":"three","has_more":false}"#),
+        reply(200, #"{"entries":[{".tag":"file","id":"id:expected","path_display":"/Incoming"}],"cursor":"four","has_more":false}"#),
+        reply(200, #"{"entries":[{".tag":"folder","id":"id:expected","path_display":"/Incoming"},{".tag":"deleted","path_display":"/Incoming/child"}],"cursor":"five","has_more":true}"#)
+    ])
+    for _ in 0..<3 {
+        await #expect(throws: SyncError.folderIdentity) {
+            try await client.page(root: "/Incoming", cursor: first.cursor)
+        }
+    }
+    let mixed = try await client.page(root: "/Incoming", cursor: first.cursor)
+    #expect(mixed.entries.map(\.path) == ["/Incoming/child"])
+    #expect(mixed.cursor == "five" && mixed.has_more)
 }

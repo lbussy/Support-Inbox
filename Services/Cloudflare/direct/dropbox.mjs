@@ -4,6 +4,11 @@ const destinations = new Set();
 export default {
   async fetch(request,env) {
     requireThat(request.method === 'POST');
+    if (request.url === 'https://api.dropboxapi.com/oauth2/token') {
+      requireThat(!request.headers.has('authorization'));
+      requireThat(await request.text() === 'grant_type=refresh_token&client_id=synthetic&refresh_token=test-refresh');
+      return Response.json({access_token:env.WRITER});
+    }
     if (request.url === 'https://api.dropboxapi.com/2/files/get_temporary_upload_link') {
       requireThat(request.headers.get('Authorization') === 'Bearer '+env.WRITER);
       const {duration,commit_info:c} = await request.json();

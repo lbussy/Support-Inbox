@@ -42,3 +42,43 @@ import Testing
         }
     }
 }
+
+@Test func betaIdentityFileRestrictions() throws {
+    let identity = BetaPiIdentity()
+    #expect(throws: VerificationError.unapprovedKey) {
+        try identity.lookup(project: .qrssmac, key: "wsprrypi-bundle-2026-01")
+    }
+    #expect(throws: VerificationError.unapprovedKey) {
+        try identity.lookup(project: .wsprrypi, key: "other")
+    }
+    let fm = FileManager.default
+    let root = URL(fileURLWithPath: "/private/tmp").appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    defer { try? fm.removeItem(at: root) }
+    let file = root.appendingPathComponent("fixture")
+    let link = root.appendingPathComponent("link")
+    func read(_ url: URL) throws -> Data { try BetaPiIdentity.readIdentity(at: url) }
+    func permissions(_ mode: Int) throws {
+        try fm.setAttributes([.posixPermissions: mode], ofItemAtPath: file.path)
+    }
+    try Data("# synthetic\nfixture\n".utf8).write(to: file)
+    try permissions(0o600)
+    #expect(throws: VerificationError.missingIdentity) { try read(file) }
+    try permissions(0o400)
+    #expect(try read(file) == Data("fixture".utf8))
+    try fm.createSymbolicLink(at: link, withDestinationURL: root)
+    #expect(throws: VerificationError.missingIdentity) { try read(link.appendingPathComponent("fixture")) }
+    try fm.removeItem(at: link)
+    try fm.createSymbolicLink(at: link, withDestinationURL: file)
+    #expect(throws: VerificationError.missingIdentity) { try read(link) }
+    try fm.removeItem(at: link)
+    try fm.linkItem(at: file, to: link)
+    #expect(throws: VerificationError.missingIdentity) { try read(file) }
+    try fm.removeItem(at: link)
+    for bytes in [Data(), Data("one\ntwo\n".utf8), Data(repeating: 65, count: 4097)] {
+        try permissions(0o600)
+        try bytes.write(to: file)
+        try permissions(0o400)
+        #expect(throws: VerificationError.missingIdentity) { try read(file) }
+    }
+}

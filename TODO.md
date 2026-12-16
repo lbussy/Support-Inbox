@@ -13,7 +13,7 @@
 | 6 | ✅ | Dropbox discovery and read-only intake |
 | 7 | ⏳ | Cloudflare upload coordination and storage qualification |
 | 8 | ✅ | WsprryPi producer integration (local Gate G) |
-| 8.1 | ⏳ | WsprryPi controlled beta activation · local preparation only |
+| 8.1 | ⏳ | WsprryPi controlled beta activation · blocked pending WsprryPi repair |
 | 9 | ▧ | QRSSMac producer integration |
 | 10 | ▧ | Retention, cleanup, and maintenance |
 | 11 | ▧ | Release qualification |
@@ -62,10 +62,12 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 ### Phase 8.1 — WsprryPi activation
 
 - ✅ Prepare the read-only Mac connection, direct pair inspection, and [consolidated activation request](docs/phase-8-1.md) locally.
-- ▧ 8.1.1–2 · Inventory both issuers and outstanding grants, check capacity, and establish separate Dropbox credentials.
-- ▧ 8.1.3–5 · Stage the disabled Worker, confirm the hostname and approved origins, and connect the Mac reader.
-- ▧ 8.1.6–7 · Coordinate compatible clients, stop old issuance, and verify one browser and one SSH submission.
-- ▧ 8.1.8 · Enable only approved beta issues after both checks pass.
+- ✅ 8.1.1–2 · [Preflight](docs/phase-8-1.md#execution-log) verified capacity, production folder, reader, and independent writer refresh.
+- ✅ Verify account capacity, create Incoming locally, confirm folder sync, verify the existing support domain and TLS, and confirm zero old issuer allowances.
+- ✅ Create [WsprryPi test issue #493](https://github.com/WsprryPi/WsprryPi/issues/493) and install the signed private Mac build. Issue allowances remain closed.
+- ✅ 8.1.3–5 · Support hostname, deployed SSH package, controlled Worker, signed reader, and restart verified. Reader paused during recovery.
+- ⏳ 8.1.6–7 · Both deliveries passed. [Manual fallback check blocked activation](docs/phase-8-1.md#operational-results). Integrate the producer fix and verify consecutive jobs before another activation.
+- ▧ 8.1.8 · Keep all allowances closed until case isolation and manual fallback pass and activation is reauthorized.
 - ▧ 8.1.9 · Retire obsolete resources only with separate approval.
 
 ### Option A — original offline baseline complete

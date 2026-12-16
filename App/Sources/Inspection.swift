@@ -119,7 +119,7 @@ final class InspectionModel {
         }
         if let direct {
             return try await reviewer.direct(direct.cipher, receipt: direct.receipt, issue: direct.issue,
-                approvedKeys: keys, age: age, identities: KeychainIdentities(environment: .production), approve: approve)
+                approvedKeys: keys, age: age, identities: BetaPiIdentity(), approve: approve)
         }
         guard let (file, receipt) = files else { throw VerificationError.binding }
         return try await reviewer.encrypted(file, receipt: receipt, wsprrypi: pi, approvedKeys: keys,
