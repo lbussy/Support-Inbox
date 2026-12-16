@@ -2078,6 +2078,7 @@ Live Dropbox validation requires separate authorization.
 - Implement replay and concurrency protection.
 - Implement static project reservations and enforce the aggregate limits in Section 6.6 across independent deployments.
 - Adapt the Phase 7.3 single-authority rehearsal to independent project ledgers. Verify the [destination contract](../Contracts/Common/declaration.md#dropbox-destination-binding) in the Worker, Mac, and fixtures together. Rerun compatibility and offline recovery tests before live testing.
+- Follow [ADR-023](decisions/ADR-023.md) for one temporary WsprryPi `workers.dev` endpoint. Reject unauthorized requests before substantive work. Use a random 256-bit bearer token with automatic expiry and independent operator shutdown. The owner accepts rejected-request quota exposure for qualification. Keep all transfer and storage controls. Gate E permits control checks only when authorized. Require separate Gate F approval for synthetic uploads, disable the endpoint after use, and remove the experimental deployment under Gate I.
 - Reconcile the authorization plan with per-account deployments, credentials, isolation, and resource limits. Partition the proposed outstanding storage caps across deployments before testing. The shares must sum to at most 80 MiB during F1 and 208 MiB during F2, including residual F1 liabilities. Charge each test reservation against both its test share and its project ceiling. Divide the separate traffic and operation budgets across deployments as well. Measure CPU and Free-plan compliance independently for each target account. Recheck each target account under Gate C before Gate E.
 - Implement uncertain-provider-operation recovery.
 - Implement authenticated completion records.
@@ -2418,6 +2419,7 @@ Initial proposed records:
 | ADR-020 | WsprryPi-first qualification and beta cutover | [Selected, execution pending](decisions/ADR-020.md) |
 | ADR-021 | Cloudflare front end for GitHub-hosted APT releases | [Hosting split selected, routing proposed](decisions/ADR-021.md) |
 | ADR-022 | One Dropbox App Folder per project | [Isolation reviewed, live writes blocked](decisions/ADR-022.md) |
+| ADR-023 | Temporary WsprryPi qualification endpoint | [Token protection tested offline](decisions/ADR-023.md) |
 
 ---
 

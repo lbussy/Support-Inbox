@@ -17,7 +17,8 @@ Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation
 - [Storage abuse prevention](storage-abuse-prevention.md) defines the admission and recovery requirements.
 - [Cloudflare Free budget](cloudflare-free-budget.md) identifies the failed CPU gate and capacity assumptions.
 - [Phase 7 authorization plan](phase-7-authorization.md) lists the proposed execution limits, owner decisions, and stop conditions for each remaining gate.
-- [WsprryPi Gate E preparation](phase-7-5-e2.md) records the E1 snapshot, private ingress findings, and frozen offline controls.
+- [WsprryPi Gate E preparation](phase-7-5-e2.md) records the E1 snapshot, temporary endpoint decision, and frozen offline controls.
+- [WsprryPi Gate E execution ticket](phase-7-5-e3.md) records transient 1042 responses, bounded readiness, successful live controls, shutdown, and credential removal.
 - [Option A offline results](option-a.md) cover separate project authorities, shared capacity, and qualification isolation.
 - [Phase 7.3 Worker](phase-7-worker.md) records the sanitized Gate C snapshot, offline test manifest, and remaining decisions.
 - [Phase 7 evidence](upload-qualification.md) covers the bounded session model, local measurements, and unresolved gates.

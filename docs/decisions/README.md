@@ -26,6 +26,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-020 · WsprryPi-first qualification and beta cutover](ADR-020.md) | Selected, execution pending | 7 and 8 |
 | [ADR-021 · Cloudflare front end for GitHub-hosted APT releases](ADR-021.md) | Hosting split selected, routing proposed | Separate WsprryPi distribution work |
 | [ADR-022 · One Dropbox App Folder per project](ADR-022.md) | Isolation reviewed, live writes blocked | 7 |
+| [ADR-023 · Temporary WsprryPi qualification endpoint](ADR-023.md) | Token protection tested offline, deployment pending | 7 |
 
 ## Owner decisions and working assumptions
 

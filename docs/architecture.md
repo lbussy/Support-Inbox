@@ -17,6 +17,10 @@ The [App Folder decision](decisions/ADR-022.md) gives each project a separate Dr
 
 The Mac needs no public listener. The [Dropbox client](dropbox-integration.md) requests read-only metadata and content access. The development app runs the local simulation. Persist each page with its cursor in a transaction. Bind downloads to provider identity and revision, enforce actual length, and invalidate stale results when metadata changes. Resume on restart, wake, or restored connectivity. Re-enumerate expired cursors without duplicate processing. A full backlog must stop new admissions safely.
 
+## Qualification endpoint
+
+[ADR-023](decisions/ADR-023.md) selects one temporary Cloudflare-provided HTTPS URL for WsprryPi qualification. Its Worker verifies a short-lived bearer token before accessing the coordinator. Gate E supports control probes and operator shutdown only. Separately authorized synthetic uploads must still pass all admission and storage controls. Production and the existing beta issuer remain independent.
+
 ## Application boundaries
 
 The SwiftUI and AppKit shell owns the menu bar, inbox, settings, and optional login launch. Closing the window leaves monitoring available. Keep status accessible without color and avoid sensitive notification text. Use explicit interfaces for the coordinator, provider, Keychain, cryptographic operations, archive inspection, project profiles, persistence, retention, and alerts. Replace external dependencies with deterministic mocks in routine tests.

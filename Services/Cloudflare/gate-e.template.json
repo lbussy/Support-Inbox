@@ -4,7 +4,7 @@
   "compatibility_date": "2026-11-01",
   "no_bundle": true,
   "send_metrics": false,
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "routes": [],
   "observability": { "enabled": false },
