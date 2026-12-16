@@ -1,5 +1,7 @@
 # Phase 7 · Bounded execution and authorization plan
 
+The [7.6 ticket](phase-7-6.md) proposes one scoped authorization for the WsprryPi pilot. No live approval is implied.
+
 **No gate is approved by this document.** The [Gate E functional run](phase-7-5-e3.md#revision-12-outcome) passed with independent shutdown and credential revocation. Preserve the stopped ledger and disabled endpoint. Uploads, performance qualification, and removal remain separately gated. Separate authorizations covered read-only discovery and local preparation. See the [Gate C snapshot and Gate B results](phase-7-worker.md). Phase 7.4.2 verified the [registered localhost callback](dropbox-integration.md#local-oauth-callback) and read permissions for WsprryPi Support Intake. Phase 7.4.3 created only the WsprryPi qualification path and its missing parents. These checks concern the prior layout. Phase 7.4.4 is complete. The [Phase 7.4.5 assessment](#phase-745-isolation-assessment) blocks live writes. New external work requires fresh authorization. This [Option A rehearsal](option-a.md) authorizes no external operation. The [local report](upload-qualification.md) supports testing 256 KiB sequential units first. Public uploads stay off. The earlier 25 MiB single-request result failed the CPU test. No direct upload links, production changes, paid capacity, or producer integration are fallback options.
 
 ## Phase 7.4.4 App Folder transition

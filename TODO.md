@@ -41,7 +41,9 @@ The owner cancelled 7.7. Proceed from the 7.6 pilot to 7.8 cleanup and 7.9 revie
   - ✅ 7.5.E1 · Gate C read-only account refresh.
   - ✅ 7.5.E2 · Gate B [local controls and manifest](docs/phase-7-5-e2.md) aligned with [temporary token-protected access](docs/decisions/ADR-023.md).
   - ✅ Gate E · [Revision 12 functional controls passed](docs/phase-7-5-e3.md#revision-12-outcome). Stop latch engaged. URL disabled and token revoked. Keep provider writes and Gate F disabled.
-- ▧ 7.6 WsprryPi canary and 25 MiB pilot (Gate F1)
+- ⏳ 7.6 WsprryPi canary and 25 MiB pilot
+  - ✅ Gate B · [Upload Worker and pilot driver](docs/phase-7-6.md) passed offline checks.
+  - ▧ Gate F1 · Live pilot pending [consolidated authorization](docs/phase-7-6.md#consolidated-live-authorization-request) and preflight.
 - ▧ 7.8 Remove the experimental deployment and verify test cleanup under Gate I approval. Preserve the beta issuer.
 - ▧ 7.9 WsprryPi evidence decision. A pass allows consideration of Phase 8 under separate Gate G approval.
 

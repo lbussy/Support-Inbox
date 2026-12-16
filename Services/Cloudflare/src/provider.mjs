@@ -15,10 +15,11 @@ export function fileMetadata(meta, path) {
 // Private binding only. The binding owns transport credentials. Never follow
 // redirects or forward reporter headers. No global fetch fallback.
 export class Provider {
-  constructor(binding, writer, namespace, project, beforeWrite) {
+  constructor(binding, writer, namespace, project, beforeWrite, pilotNamespace) {
     requireThat(digest(writer) && digest(namespace) && typeof binding?.fetch === 'function');
     requireThat(['wsprrypi', 'qrssmac'].includes(project) && typeof beforeWrite === 'function');
-    requireThat(namespace === partition(project, 'pilot').namespace);
+    requireThat(pilotNamespace === undefined ? namespace === partition(project, "pilot").namespace :
+      project === "wsprrypi" && namespace === pilotNamespace);
     this.project = project;
     this.beforeWrite = beforeWrite;
     this.binding = binding;

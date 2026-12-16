@@ -1,0 +1,19 @@
+{
+  "name": "wsprrypi-support-qualification",
+  "main": "pilot/worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "send_metrics": false,
+  "observability": { "enabled": false },
+  "vars": { "MODE": "wsprrypi-f1", "WRITES": "disabled" },
+  "durable_objects": { "bindings": [
+    { "name": "CONTROL", "class_name": "QualificationControl" },
+    { "name": "PILOT", "class_name": "Pilot" }
+  ] },
+  "migrations": [
+    { "tag": "e1", "new_sqlite_classes": ["QualificationControl"] },
+    { "tag": "f1", "new_sqlite_classes": ["Pilot"] }
+  ]
+}

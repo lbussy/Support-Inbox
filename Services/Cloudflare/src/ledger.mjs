@@ -29,12 +29,16 @@ export class Ledger {
   get namespace() { return this.#part.namespace; }
   get environment() { return this.#part.environment; }
 
-  constructor(database, keys, policy, clock) {
+  constructor(database, keys, policy, clock, pilotNamespace) {
     requireThat([keys.proof, keys.source].every(digest) && keys.proof !== keys.source);
     this.#keys = keys;
     this.#policy = policy;
     this.#clock = clock;
     this.#part = partition(policy.project, policy.stage);
+    if (pilotNamespace !== undefined) {
+      requireThat(policy.project === "wsprrypi" && policy.stage === "pilot" && digest(pilotNamespace));
+      this.#part = Object.freeze({ ...this.#part, namespace: pilotNamespace });
+    }
     this.#db = database;
     this.#db.exec('CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, data TEXT NOT NULL)');
     this.#db.exec('CREATE TABLE IF NOT EXISTS attempts(at INTEGER, source TEXT)');

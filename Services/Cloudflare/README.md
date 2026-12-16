@@ -46,3 +46,15 @@ The dashboard implementation must return lazy sequences of single-action callabl
 No live dashboard driver is bundled. The supervisor counts each dashboard interaction against the action limit only. It must account for programmatic API and probe bytes, validate the private ticket and dashboard observations, monitor for unexpected traffic, and keep secret values out of artifacts. Use the dashboard fallback if route verification is inconclusive. An uncertain mutation, missing evidence, or failed containment requires owner review.
 
 See [storage accounting](../../docs/storage-abuse-prevention.md), [cost limits](../../docs/cloudflare-free-budget.md), and [the preserved research](../../Development/Qualification/README.md). Section 21 of the [plan](../../docs/implementation-plan.md) requires distinct approvals for account access, configuration, deployment, benchmarking, cleanup, and activation.
+
+## Phase 7.6 upload pilot
+
+The [pilot](../../docs/phase-7-6.md) is a separate outbound-capable candidate. Its checked-in template disables ingress and writes. Run only the isolated harness with the same local node_modules used for Gate E, Node 26, age, and age-keygen on PATH.
+
+```bash
+bash Services/Cloudflare/test-pilot.sh "$MODULES"
+```
+
+For a supervised run, [generate](pilot/fixtures.mjs) both fixtures in memory. Bind the two describe results by binding digest to CANARY and LARGE. Supply the verified account and registration digest ACCOUNT_APP, exact FOLDER ID, hostname LABEL, and UTC epoch milliseconds as strings FIRST (campaign start), START, and END. Use separate random hex ACCESS, OPERATOR, DRIVER, PROOF, SOURCE, and CAPACITY values. Provide only WRITER and base64 PKCS8 SIGNING on the Worker side and only READER and base64 SPKI PUBLIC on the driver side for those roles. Never save a populated configuration in Git.
+
+Call runPilot(config, fixtures, hooks) from the supervising process. The capacity hook takes the namespace and returns namespace, measured (epoch milliseconds), and available (net free bytes). The checkpoint hook must return true only after evaluating each verified batch against live telemetry. The optional send hook wraps fetch for accounting. The local doubles cannot supply live observations. Management-plane provisioning, scope verification, telemetry collection, and independent shutdown remain operator responsibilities. Do not reuse the control-only Gate E launcher for uploads.
