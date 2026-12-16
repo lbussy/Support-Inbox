@@ -19,6 +19,8 @@
 
 ### Phase 7 progress — WsprryPi first
 
+The owner cancelled 7.7. Proceed from the 7.6 pilot to 7.8 cleanup and 7.9 review without extended screening.
+
 - ✅ 7.1 Local coordinator simulation
 - ✅ 7.2 Read-only account discovery (Gate C)
 - ✅ 7.3 [Offline experimental Worker and verification harness](docs/phase-7-worker.md) (Gate B)
@@ -40,7 +42,6 @@
   - ✅ 7.5.E2 · Gate B [local controls and manifest](docs/phase-7-5-e2.md) aligned with [temporary token-protected access](docs/decisions/ADR-023.md).
   - ✅ Gate E · [Revision 12 functional controls passed](docs/phase-7-5-e3.md#revision-12-outcome). Stop latch engaged. URL disabled and token revoked. Keep provider writes and Gate F disabled.
 - ▧ 7.6 WsprryPi canary and 25 MiB pilot (Gate F1)
-- ▧ 7.7 WsprryPi extended screening (Gate F2). Plan additional samples under separate approval. The 60-grant cap cannot supply 100 successful completions.
 - ▧ 7.8 Remove the experimental deployment and verify test cleanup under Gate I approval. Preserve the beta issuer.
 - ▧ 7.9 WsprryPi evidence decision. A pass allows consideration of Phase 8 under separate Gate G approval.
 
@@ -51,7 +52,7 @@
 - ✅ Tested the former Worker, Mac discovery, and fixture layout on `/Project Support/<project>/Incoming/`. See the [new App Folder results](docs/option-a.md) for the current layout.
 - ✅ Validate aggregate reporting and run [offline regressions](docs/option-a.md). Verify the unsigned Debug build in Xcode.
 - ▧ Confirm the 200 MiB and 250 MiB allocations, 50 MiB reserve, provider floor, and traffic limits. Keep the deferred QRSSMac share unavailable.
-- ▧ Complete Gate D within the separately approved steps. Verify actual credential isolation and obtain separate deployment and benchmark approvals under Gates E and F. Resolve any sample shortfall before claiming qualification.
+- ▧ Resolve the remaining Dropbox write prerequisites and obtain authorization for the 7.6 pilot.
 
 ### Deferred and separately authorized work
 
