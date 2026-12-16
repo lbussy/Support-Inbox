@@ -19,7 +19,7 @@
 
 ### Phase 7 progress — WsprryPi first
 
-The owner cancelled 7.7. Proceed from the 7.6 pilot to 7.8 cleanup and 7.9 review without extended screening.
+The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorization.md#phase-78-cleanup) are complete. The 7.9 decision remains open.
 
 - ✅ 7.1 Local coordinator simulation
 - ✅ 7.2 Read-only account discovery (Gate C)
@@ -46,7 +46,9 @@ The owner cancelled 7.7. Proceed from the 7.6 pilot to 7.8 cleanup and 7.9 revie
   - ✅ Added Mac discovery and review of the original filename pairs.
   - ✅ [Live verification, 16 December 2026 UTC](docs/phase-7-6.md#live-execution) · 64 KiB and 25 MiB bundles and both receipts matched on independent readback across separate attempts. Intermittent 403 responses remain unexplained.
   - ✅ Disabled the Worker, removed secret bindings, and revoked temporary credentials. Public intake and paid services remain off. CPU and pre-storage bounds remain unqualified.
-- ▧ 7.8 Under Gate I approval, remove the temporary Gate E deployment and reconcile the four synthetic Dropbox files (26,281,288 bytes). Preserve the disabled direct Worker and the beta issuer.
+- ✅ 7.8 Gate I cleanup · 16 December 2026 UTC
+  - ✅ Removed the temporary Gate E Worker after confirming both URLs were disabled and no custom routes were attached. Refreshed WsprryPi inventories showed only the restored `wsprrypi-support` Worker at `support.wsprrypi.net` and its `Inbox` namespace. Left the personal-account beta issuer untouched.
+  - ✅ Checked both filename pairs, file sizes, and synthetic issue identifiers. Each ciphertext SHA-256 matched its receipt. Dropbox confirmed four deletions (26,281,288 bytes). The synced qualification directory remains present and empty.
 - ▧ 7.9 WsprryPi evidence decision. A pass allows consideration of Phase 8 under separate Gate G approval.
 
 ### Option A — original offline baseline complete

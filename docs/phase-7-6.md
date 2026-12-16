@@ -17,13 +17,13 @@ The WsprryPi reader also pairs flat `/Incoming/<issue>-<uuid>.tar.gz.age` and .r
 | 65,536 bytes | 673 bytes | Both files matched |
 | 26,214,400 bytes | 679 bytes | Both files matched |
 
-Dropbox returned the expected content hash for each POST. The reader checked the common filename stem, size, Dropbox content hash, ordinary SHA-256, and exact bytes against each local original. The four objects total 26,281,288 bytes and remain in `/_Qualification/Incoming/` for authorized cleanup. Local test copies were removed.
+Dropbox returned the expected content hash for each POST. The reader checked the common filename stem, size, Dropbox content hash, ordinary SHA-256, and exact bytes against each local original. The four objects totalled 26,281,288 bytes in `/_Qualification/Incoming/` before [Gate I cleanup](phase-7-authorization.md#phase-78-cleanup). Local test copies were removed.
 
 The first attempt stopped before transfer. A subsequent attempt verified the canary before the next link request returned HTTP 403 with `Closed`. The final attempt confirmed the existing pair by hash and resumed only the large transfer. Two more explicit closed responses preceded successful issuance. The cause of the intermittent denials was not established. An authenticated probe of an unconfigured issue returned `Issue closed` once the protected handler answered. That signal did not guarantee readiness on every subsequent request. Retry only explicit pre-issuance denials within a bounded window. Reconcile ambiguous writes before any resend.
 
 Shutdown restored disabled mode. Cloudflare retained secret bindings when omitted from the deployment, so the operator explicitly removed ACCESS and WRITER and verified the resulting configuration. Unauthenticated requests returned 403. All temporary Dropbox grants and the temporary Cloudflare account token were revoked. No paid service or public intake was enabled.
 
-This verifies direct transport on Free across multiple attempts. Worker CPU percentiles, sustained performance, pre-storage byte enforcement, live Mac ingestion, decryption, and acceptance were outside this result. No beta cutover occurred. Phase 7.7 remains cancelled. Phase 7.8 requires Gate I approval.
+This verifies direct transport on Free across multiple attempts. Worker CPU percentiles, sustained performance, pre-storage byte enforcement, live Mac ingestion, decryption, and acceptance were outside this result. No beta cutover occurred. Phase 7.7 remains cancelled. Phase 7.8 cleanup is complete.
 
 ## Historical session pilot
 

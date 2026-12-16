@@ -265,7 +265,7 @@ On 16 December 2026 the operator verified all eleven prior deployments and both 
 
 All four responses carried no-store. The original ledger remained in place and the stop latch is engaged. The management API confirmed the URL and previews disabled. The temporary token was revoked and verified absent. The operator accounted for 77 actions, seven endpoint requests, and 66,966 programmatic HTTP bytes. Dashboard counts moved from 12 at preflight to 15 before activation and 20 after shutdown. Aggregate readings cannot establish individual invocation counts.
 
-Gate E functional checks passed. The run does not establish the cause of 1042, general route stability, upload behavior, or CPU qualification. No Dropbox access or Gate F work occurred. Preserve the disabled Worker, twelve versions, and namespace for separately authorized disposition. Do not reset the stop latch.
+Gate E functional checks passed. The run does not establish the cause of 1042, general route stability, upload behavior, or CPU qualification. No Dropbox access or Gate F work occurred. The disabled Worker, twelve versions, and namespace were retained at the end of Gate E. See [Phase 7.8](phase-7-authorization.md#phase-78-cleanup) for subsequent removal.
 
 ## Final local review
 
