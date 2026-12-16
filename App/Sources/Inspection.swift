@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import IntakeSecurity
+import DropboxIntegration
 import UniformTypeIdentifiers
 
 @MainActor @Observable
@@ -36,14 +37,17 @@ final class InspectionModel {
         load(panel.urls)
     }
 
-    func load(_ urls: [URL]) {
+    func load(_ urls: [URL], direct: (BetaReader, DirectCandidate)? = nil) {
         guard !busy else { return }
         clear()
         work = Task {
             defer { work = nil }
             do {
                 let result: InspectionReport
-                if urls.count == 1, urls[0].pathExtension.lowercased() == "zip" {
+                if let (reader, item) = direct {
+                    let copy = try await reader.snapshot(item)
+                    result = try await inspect(pi: true, direct: copy)
+                } else if urls.count == 1, urls[0].pathExtension.lowercased() == "zip" {
                     result = try await reviewer.legacyZIP(urls[0])
                 } else if urls.count == 2,
                           let cipher = urls.first(where: { $0.pathExtension == "age" }),
@@ -92,15 +96,17 @@ final class InspectionModel {
         guard choice == .alertFirstButtonReturn || choice == .alertSecondButtonReturn else {
             throw VerificationError.denied
         }
-        let pi = choice == .alertFirstButtonReturn
+        return try await inspect(pi: choice == .alertFirstButtonReturn, files: (file, receipt))
+    }
+
+    private func inspect(pi: Bool, files: (URL, URL)? = nil, direct: DirectSnapshot? = nil) async throws -> InspectionReport {
         let project = pi ? "WsprryPi" : "QRSSMac"
         let settings = UserDefaults.standard
         guard let path = settings.string(forKey: "InspectionAgePath"), path.hasPrefix("/"),
               let pin = settings.string(forKey: "InspectionAgeSHA256") else { throw VerificationError.executable }
         let age = try Age(executable: URL(fileURLWithPath: path), sha256: pin)
         let keys = Set(settings.stringArray(forKey: project + "InspectionKeys") ?? [])
-        return try await reviewer.encrypted(file, receipt: receipt, wsprrypi: pi, approvedKeys: keys,
-                                            age: age, identities: KeychainIdentities(environment: .development)) { id, key in
+        let approve: @Sendable (String, String) async -> Bool = { id, key in
             await MainActor.run {
                 guard !Task.isCancelled else { return false }
                 let alert = NSAlert()
@@ -111,6 +117,13 @@ final class InspectionModel {
                 return alert.runModal() == .alertSecondButtonReturn
             }
         }
+        if let direct {
+            return try await reviewer.direct(direct.cipher, receipt: direct.receipt, issue: direct.issue,
+                approvedKeys: keys, age: age, identities: KeychainIdentities(environment: .production), approve: approve)
+        }
+        guard let (file, receipt) = files else { throw VerificationError.binding }
+        return try await reviewer.encrypted(file, receipt: receipt, wsprrypi: pi, approvedKeys: keys,
+            age: age, identities: KeychainIdentities(environment: .development), approve: approve)
     }
 }
 

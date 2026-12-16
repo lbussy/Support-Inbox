@@ -370,3 +370,15 @@ func syntheticBrowserReturn() async throws {
     await #expect(throws: CancellationError.self) { _ = try await waiting.value }
     #expect(throws: SyncError.offline) { try deliver("state=wrong", ipv6: true) }
 }
+
+@Test func betaIncomingIdentity() async throws {
+    let http = Script(), vault = Memory()
+    vault.replace("fixture")
+    let binding = try ReaderBinding(project: .wsprrypi, environment: .intake, client: "fixture",
+                                    account: "sample", folderID: "id:expected")
+    let client = try Client(binding: binding, oauth: setup(http, vault), http: http)
+    await http.add([token, reply(200, #"{".tag":"folder","id":"id:expected","path_display":"/Incoming"}"#),
+                   reply(200, #"{".tag":"folder","id":"id:other","path_display":"/Incoming"}"#)])
+    try await client.verifyIncoming()
+    await #expect(throws: SyncError.changed) { try await client.verifyIncoming() }
+}

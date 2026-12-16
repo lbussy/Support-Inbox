@@ -1,6 +1,6 @@
 # Phase 8 — WsprryPi controlled beta
 
-Gate G covers local producer integration under the [approved exception](decisions/ADR-020.md#phase-79-wsprrypi-decision). The [WsprryPi producer commit](https://github.com/WsprryPi/WsprryPi/commit/ea7a4212ac59422e2810902ac0e552f9dd45c2b5) on `codex/support-inbox-phase8` is based on `fc350dc905d778e9cf136cf96cda929f648d39c5`. Its operator instructions live in `support/dropbox-issuer/README.md` and `docs/support-bundle-private-intake.md`. Keep the two repositories coordinated when reviewing this change.
+Gate G covers local producer integration under the [approved exception](decisions/ADR-020.md#phase-79-wsprrypi-decision). The [WsprryPi producer commit](https://github.com/WsprryPi/WsprryPi/commit/ea7a4212ac59422e2810902ac0e552f9dd45c2b5) merged into `devel` by fast-forward and is based on `fc350dc905d778e9cf136cf96cda929f648d39c5`. Its operator instructions live in `support/dropbox-issuer/README.md` and `docs/support-bundle-private-intake.md`. Keep the two repositories coordinated when reviewing this change.
 
 ## Delivery
 

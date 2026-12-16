@@ -4,7 +4,7 @@ Support Inbox is a native macOS menu bar utility for reviewing diagnostic submis
 
 ## Current status
 
-Open **Settings → Accounts** to try [read-only Dropbox discovery](docs/dropbox-integration.md) with local samples. No live account is connected. Downloaded pairs require independent verification.
+Open **Settings → Accounts** to try [read-only Dropbox discovery](docs/dropbox-integration.md) with local samples. The default build uses samples. The [controlled beta reader](docs/phase-8-1.md) requires separate configuration and approval. Downloaded pairs require independent verification.
 
 Use **Import Submission…** (⌘O) for [offline inspection](docs/development.md#inspect-a-local-submission). The separate window shows collection quality, inventory, and selected plain text. Legacy QRSSMac ZIPs remain unverified. Encrypted WsprryPi and QRSSMac pairs require local configuration and separate approval. The [verification package](docs/cryptographic-validation.md) distinguishes manual pairs from independently declared submissions.
 

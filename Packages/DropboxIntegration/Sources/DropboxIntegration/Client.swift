@@ -19,7 +19,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
-// No production instance is constructed in the development app.
+// Only the separately configured beta reader uses this transport. Samples stay offline.
 struct HTTPS: HTTP {
     func send(_ request: URLRequest, limit: Int) async throws -> Reply {
         guard let url = request.url, url.scheme == "https", request.httpMethod == "POST",
@@ -112,6 +112,16 @@ struct Client: Provider {
             }
         }
         throw SyncError.authorization
+    }
+
+    func verifyIncoming() async throws {
+        guard binding.project == .wsprrypi, binding.environment == .intake else { throw SyncError.invalid }
+        let body = try JSONEncoder().encode(["path": binding.environment.root])
+        let reply = try await call("get_metadata", body: body, limit: 65536)
+        let fields = try JSONSerialization.jsonObject(with: reply.body) as? [String: Any]
+        guard fields?[".tag"] as? String == "folder",
+              fields?["id"] as? String == binding.folderID,
+              fields?["path_display"] as? String == binding.environment.root else { throw SyncError.changed }
     }
 
     func page(root: String, cursor: String?) async throws -> Page {

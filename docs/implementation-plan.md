@@ -2137,6 +2137,24 @@ The WsprryPi controlled beta development prerequisite is met. Require explicit G
 
 ---
 
+## Phase 8.1 — WsprryPi controlled beta activation
+
+Complete WsprryPi cutover before taking up QRSSMac. Phase 8 reached WsprryPi devel at `ea7a4212ac59422e2810902ac0e552f9dd45c2b5`. The [activation decision](decisions/ADR-024.md) and [consolidated request](phase-8-1.md) distinguish local preparation from external work. The owner has authorized only local preparation.
+
+1. Inventory existing exposure, retained evidence, download dependencies, and rollback authority.
+2. Verify App Folder identity and obtain separate renewable grants for the writer and reader.
+3. Stage the reviewed disabled direct issuer on Workers Free with its existing durable state.
+4. Verify the support hostname, TLS, issue policy, and explicit HTTPS console origins.
+5. Connect the read-only Mac reader to the production Incoming folder and verify restart behavior.
+6. Coordinate supported beta clients, signed configuration, verified SSH downloads, and suspension of old issuance.
+7. Send exactly one synthetic browser pair and one synthetic SSH pair through the actual beta path. Verify both on the Mac.
+8. Open only approved time-limited issues if both pass and the owner accepts the operational exception.
+9. Track retirement separately. Preserve the original issuer until independently authorized.
+
+Acceptance requires the same issue, case, v1 receipt bytes, sizes, and hashes across each transfer, authenticated decryption by consent, successful archive inspection, no duplicate on restart, working local export and anonymous reporting, and a verified shutdown path. Keep unresolved pairs for manual review. Never classify a direct pair as independently declared. A failed check stops activation. No extended campaign, public enablement, or automatic deletion follows from this phase.
+
+---
+
 ## Phase 9 — QRSSMac producer integration
 
 - **Objective:** Add secure submission support while preserving ordinary diagnostic ZIP export.
@@ -2421,7 +2439,8 @@ Initial proposed records:
 | ADR-020 | WsprryPi-first qualification and beta cutover | [Selected, execution pending](decisions/ADR-020.md) |
 | ADR-021 | Cloudflare front end for GitHub-hosted APT releases | [Hosting split selected, routing proposed](decisions/ADR-021.md) |
 | ADR-022 | One Dropbox App Folder per project | [Isolation reviewed, live writes blocked](decisions/ADR-022.md) |
-| ADR-023 | Temporary WsprryPi qualification endpoint | [Token protection tested offline](decisions/ADR-023.md) |
+| ADR-023 | Temporary WsprryPi qualification endpoint | [Removed after qualification](decisions/ADR-023.md) |
+| ADR-024 | WsprryPi controlled beta activation | [Local preparation only](decisions/ADR-024.md) |
 
 ---
 

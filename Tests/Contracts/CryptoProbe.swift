@@ -201,6 +201,19 @@ struct Probe {
                 }
                 try require(result.origin == .localPair && result.duplicate == (i > 0))
             }
+            if project == .wsprrypi {
+                for issue in ["124", "123"] {
+                    do {
+                        let result = try await manual.direct(cipher, receipt: raw, issue: issue,
+                            approvedKeys: [selected], age: age, identities: source) { id, key in
+                                id == original.caseID && key == selected
+                            }
+                        try require(issue == "123" && result.origin == .localPair && result.duplicate)
+                    } catch VerificationError.binding {
+                        try require(issue == "124")
+                    }
+                }
+            }
         }
         var verified = false
         do {

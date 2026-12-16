@@ -81,6 +81,24 @@ public actor ManualInspection {
         return try await review(bytes, project: .qrssmac, receipt: nil, decrypt: nil)
     }
 
+    /// A flat Dropbox pair has an issue binding but no authenticated declaration.
+    public func direct(_ selected: Data, receipt bytes: Data, issue: String, approvedKeys: Set<String>,
+                       age: Age, identities: any Identities,
+                       approve: @Sendable (String, String) async -> Bool) async throws -> InspectionReport {
+        guard !busy else { throw ImportFailure.busy }
+        busy = true
+        defer { busy = false }
+        guard bytes.count <= 16384, selected.count <= Project.wsprrypi.encryptedLimit else {
+            throw VerificationError.binding
+        }
+        let parsed = try Receipt(bytes, project: .wsprrypi)
+        guard parsed.issue == "https://github.com/WsprryPi/WsprryPi/issues/" + issue else {
+            throw VerificationError.binding
+        }
+        guard approvedKeys.contains(parsed.key) else { throw VerificationError.unapprovedKey }
+        return try await inspectPair(selected, bytes, parsed, .wsprrypi, age, identities, approve)
+    }
+
     public func encrypted(_ url: URL, receipt: URL, wsprrypi: Bool, approvedKeys: Set<String>,
                           age: Age, identities: any Identities,
                           approve: @Sendable (String, String) async -> Bool) async throws -> InspectionReport {
@@ -98,6 +116,12 @@ public actor ManualInspection {
               names.contains(where: { receipt.lastPathComponent.utf8.elementsEqual($0.utf8) })
         else { throw VerificationError.binding }
         let selected = try read(url, maximum: parsed.encryptedSize)
+        return try await inspectPair(selected, bytes, parsed, project, age, identities, approve)
+    }
+
+    private func inspectPair(_ selected: Data, _ bytes: Data, _ parsed: Receipt, _ project: Project,
+                             _ age: Age, _ identities: any Identities,
+                             _ approve: @Sendable (String, String) async -> Bool) async throws -> InspectionReport {
         guard selected.count == parsed.encryptedSize, SHA256.hash(data: selected).hex == parsed.encryptedHash
         else { throw VerificationError.ciphertextHash }
         guard await approve(parsed.caseID, parsed.key) else { throw VerificationError.denied }

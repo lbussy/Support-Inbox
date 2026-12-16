@@ -37,6 +37,10 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         #endif
         let root = URL.applicationSupportDirectory.appendingPathComponent("Support Inbox Samples", isDirectory: true)
         let delegate = Application(inbox: Inbox(items: Samples.cases(), source: LocalSamples(root: root)), login: Login())
+        delegate.dropbox.openReview = { [weak delegate] reader, item in
+            delegate?.showInspection()
+            delegate?.inspector.load([], direct: (reader, item))
+        }
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }
@@ -68,6 +72,9 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             return
         }
         NSApp.setActivationPolicy(.accessory)
+        if !CommandLine.arguments.contains("--shell-check") {
+            dropbox.prepareBeta()
+        }
         installMenus()
         updateIcon()
         Task { await inbox.restoreHistory() }
@@ -101,6 +108,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     @objc private func wake() {
+        dropbox.resumeIfMonitoring()
         if !inbox.paused { dropbox.refresh() }
     }
 

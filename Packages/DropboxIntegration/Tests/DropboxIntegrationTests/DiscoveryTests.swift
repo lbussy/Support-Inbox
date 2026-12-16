@@ -330,6 +330,13 @@ private func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
                          hash: Fingerprint.calculate(bytes).dropbox, size: bytes.count)
         }
         let bundle = direct(".tar.gz.age"), sidecar = direct(".receipt.json")
+        try await fixture { otherRoot, damaged in
+            let reader = try Discovery(provider: damaged, store: Coordinator(root: otherRoot))
+            await damaged.damage()
+            await damaged.add([sidecar, bundle], "damaged")
+            #expect(await reader.sync(project) == .review)
+            #expect(try await reader.candidates().isEmpty)
+        }
         let source = try Discovery(provider: mock, store: Coordinator(root: root))
         await mock.add([sidecar], "r")
         #expect(await source.sync(project) == .current(downloaded: 0, unmatched: 1))
@@ -338,6 +345,19 @@ private func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
         await mock.add([sidecar, bundle], "again")
         #expect(await source.sync(project) == .review)
         #expect(await mock.downloads == 2)
+        let candidates = try await source.candidates()
+        let selected = try #require(candidates.first)
+        let copy = try await source.snapshot(selected)
+        #expect(copy.issue == "123")
+        #expect(copy.cipher == SampleProvider.bytes(bundle.path))
+        #expect(copy.receipt == SampleProvider.bytes(sidecar.path))
+        #expect(await mock.downloads == 2)
+        await mock.add([Entry(tag: "file", path: "/Incoming/unexpected")], "invalid")
+        #expect(await source.sync(project) == .review)
+        await #expect(throws: SyncError.changed) { try await source.candidates() }
+        await mock.add([Entry(tag: "deleted", path: sidecar.path)], "removed")
+        _ = await source.sync(project)
+        await #expect(throws: SyncError.changed) { try await source.snapshot(selected) }
         let binding = mock.binding
         let item = try bundle.object(.ciphertext, namespace: binding.namespace, maximum: project.encryptedLimit)
         #expect(binding.accepts(item))

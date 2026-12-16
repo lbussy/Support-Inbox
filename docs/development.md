@@ -24,6 +24,8 @@ The Debug check opens real windows, targets only its own windows for capture, an
 
 ## Check the Dropbox simulation
 
+Leave `WsprryPiBetaReader` unset during development. The [beta reader](phase-8-1.md#mac-reader-procedure) is a separate, opt-in connection. The Debug shell check bypasses live configuration and previews its controls using local state only.
+
 Open **Settings → Accounts** and select **Check Samples Now**. Expect one downloaded WsprryPi pair and one unmatched QRSSMac receipt. Repeat to check idempotence. Review the [client and storage boundaries](dropbox-integration.md) and [network-denied package tests](testing.md#dropbox-simulation). No login, account, or synced folder is required.
 
 ## Inspect a local submission

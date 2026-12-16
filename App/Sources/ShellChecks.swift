@@ -108,6 +108,10 @@ extension Application {
             accounts.makeKeyAndOrderFront(nil)
             try! await capture(accounts, "accounts", .aqua, size: NSSize(width: 510, height: 260))
             try! await capture(accounts, "accounts-dark", .darkAqua, size: NSSize(width: 550, height: 300))
+            delegate.dropbox.configured = true
+            try! await capture(accounts, "beta", .aqua, size: NSSize(width: 550, height: 350))
+            try! await capture(accounts, "beta-dark", .darkAqua, size: NSSize(width: 510, height: 340))
+            delegate.dropbox.configured = false
             accounts.close()
             let display = NSWindow(contentViewController: NSHostingController(rootView: StorageView(inbox: inbox)))
             display.isReleasedWhenClosed = false

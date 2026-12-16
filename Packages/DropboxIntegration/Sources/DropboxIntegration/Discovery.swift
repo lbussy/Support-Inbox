@@ -130,6 +130,8 @@ public actor Discovery {
     private let providers: [Project: any Provider]
     private let store: Coordinator
     private var busy = false
+    private var refreshed = false
+    private var completedDirect = Set<UUID>()
 
     init(provider: any Provider, store: Coordinator, environment: IntakeEnvironment = .intake) {
         self.environment = environment
@@ -160,6 +162,8 @@ public actor Discovery {
     public func sync(_ project: Project) async -> SyncStatus {
         guard !busy else { return .checking }
         busy = true
+        refreshed = false
+        completedDirect.removeAll()
         defer { busy = false }
         do {
             guard let provider = providers[project] else { throw SyncError.invalid }
@@ -237,10 +241,12 @@ public actor Discovery {
                             throw error
                         }
                     }
+                    if key.hasPrefix("direct:") { completedDirect.insert(pair.identity) }
                     downloaded += 1
                 } catch SyncError.invalid { review = true }
                   catch SyncError.changed { retry = true }
             }
+            refreshed = true
             if review { return .review }
             if retry { return .retry }
             return .current(downloaded: downloaded, unmatched: state.unmatched)
@@ -248,6 +254,55 @@ public actor Discovery {
           catch SyncError.offline { return .offline }
           catch SyncError.throttled { return .retry }
           catch { return .review }
+    }
+
+    func candidates() async throws -> [DirectCandidate] {
+        guard !busy, environment == .intake else { throw SyncError.busy }
+        guard refreshed else { throw SyncError.changed }
+        busy = true
+        defer { busy = false }
+        let (_, state) = try await load(.wsprrypi)
+        guard !state.more, !state.rebuilding else { throw SyncError.changed }
+        return state.pairs.keys.sorted().compactMap { key in
+            guard key.hasPrefix("direct:"), let pair = state.pairs[key], completedDirect.contains(pair.identity),
+                  let stem = directStem(pair.ciphertext.path, root: state.root, project: .wsprrypi),
+                  key == "direct:" + stem else { return nil }
+            return DirectCandidate(id: pair.identity, stem: stem)
+        }
+    }
+
+    func snapshot(_ candidate: DirectCandidate) async throws -> DirectSnapshot {
+        guard !busy, environment == .intake else { throw SyncError.busy }
+        guard refreshed else { throw SyncError.changed }
+        busy = true
+        defer { busy = false }
+        let (generation, state) = try await load(.wsprrypi)
+        guard !state.more, !state.rebuilding,
+              completedDirect.contains(candidate.id),
+              let pair = state.pairs["direct:" + candidate.stem], pair.identity == candidate.id,
+              pair.receipt.path == state.root + "/" + candidate.stem + ".receipt.json",
+              pair.ciphertext.path == state.root + "/" + candidate.stem + ".tar.gz.age"
+        else { throw SyncError.changed }
+        func read(_ receipt: Bool) async throws -> Data {
+            let object = try (receipt ? pair.receipt : pair.ciphertext).object(
+                receipt ? .receipt : .ciphertext, namespace: state.namespace,
+                maximum: receipt ? 16384 : Project.wsprrypi.encryptedLimit)
+            let file = try await store.openDownloaded(pair.item(.wsprrypi, receipt: receipt))
+            defer { try? file.close() }
+            var bytes = Data()
+            while let part = try file.read(upToCount: 65536), !part.isEmpty {
+                try Task.checkCancellation()
+                guard bytes.count + part.count <= object.size else { throw SyncError.limit }
+                bytes.append(part)
+            }
+            guard bytes.count == object.size, Fingerprint.calculate(bytes).dropbox == object.contentHash
+            else { throw SyncError.changed }
+            return bytes
+        }
+        let receipt = try await read(true)
+        let cipher = try await read(false)
+        guard try await store.dropboxPage(.wsprrypi).generation == generation else { throw SyncError.changed }
+        return DirectSnapshot(issue: candidate.issue, receipt: receipt, cipher: cipher)
     }
 
     /// Only a separate, authenticated authority can turn this evidence into a transport result.
@@ -266,5 +321,53 @@ public actor Discovery {
         let file = try pair.ciphertext.object(.ciphertext, namespace: state.namespace, maximum: project.encryptedLimit)
         guard raw.count == receipt.size, Fingerprint.calculate(raw).dropbox == receipt.contentHash else { throw SyncError.changed }
         return try (item, Evidence(item: item, raw: raw, receipt: receipt, ciphertext: file))
+    }
+}
+
+public struct DirectCandidate: Identifiable, Sendable {
+    public let id: UUID
+    let stem: String
+    public var issue: String { String(stem.prefix { $0 != "-" }) }
+}
+
+public struct DirectSnapshot: Sendable {
+    public let issue: String
+    public let receipt, cipher: Data
+}
+
+/// A separate, read-only development connection. No writer secrets or sample cursors.
+public struct BetaReader: Sendable {
+    private let client: Client
+    private let source: Discovery
+
+    public init(root: URL, app: String, account: String, incoming: String) throws {
+        guard incoming.hasPrefix("id:"), account.hasPrefix("dbid:") else { throw SyncError.invalid }
+        client = try Client.development(clientID: app, accountID: account, project: .wsprrypi,
+                                        environment: .intake, folderID: incoming)
+        let directory = root.appendingPathComponent("Support Inbox Beta " + client.binding.namespace)
+        source = try Discovery(provider: client, store: Coordinator(root: directory))
+    }
+
+    public var namespace: String { client.binding.namespace }
+
+    public func connect(_ present: @escaping @MainActor @Sendable (URL) throws -> Void) async throws {
+        try await client.oauth.authorizeLocally(present: present)
+    }
+
+    public func disconnect() async throws { try await client.oauth.disconnect() }
+
+    public func check() async throws -> (SyncStatus, [DirectCandidate]) {
+        try await client.verifyIncoming()
+        let status = await source.sync(.wsprrypi)
+        switch status {
+        case .current, .review:
+            try await client.verifyIncoming()
+            return (status, try await source.candidates())
+        default: return (status, [])
+        }
+    }
+
+    public func snapshot(_ item: DirectCandidate) async throws -> DirectSnapshot {
+        try await source.snapshot(item)
     }
 }

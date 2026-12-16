@@ -13,6 +13,7 @@
 | 6 | ✅ | Dropbox discovery and read-only intake |
 | 7 | ⏳ | Cloudflare upload coordination and storage qualification |
 | 8 | ✅ | WsprryPi producer integration (local Gate G) |
+| 8.1 | ⏳ | WsprryPi controlled beta activation · local preparation only |
 | 9 | ▧ | QRSSMac producer integration |
 | 10 | ▧ | Retention, cleanup, and maintenance |
 | 11 | ▧ | Release qualification |
@@ -57,6 +58,15 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ Reconcile the signed browser handoff and digest-pinned SSH package with the direct issuer.
 - ✅ Verify explicit issue upload consent, both client paths, manual fallback, signed configuration, and operator guidance locally.
 - ▧ Deployment, activation, tester communication, and retirement of the existing issuer remain outside Gate G.
+
+### Phase 8.1 — WsprryPi activation
+
+- ✅ Prepare the read-only Mac connection, direct pair inspection, and [consolidated activation request](docs/phase-8-1.md) locally.
+- ▧ 8.1.1–2 · Inventory both issuers and outstanding grants, check capacity, and establish separate Dropbox credentials.
+- ▧ 8.1.3–5 · Stage the disabled Worker, confirm the hostname and approved origins, and connect the Mac reader.
+- ▧ 8.1.6–7 · Coordinate compatible clients, stop old issuance, and verify one browser and one SSH submission.
+- ▧ 8.1.8 · Enable only approved beta issues after both checks pass.
+- ▧ 8.1.9 · Retire obsolete resources only with separate approval.
 
 ### Option A — original offline baseline complete
 

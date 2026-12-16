@@ -63,10 +63,11 @@ struct ReaderBinding: Sendable {
     let project: Project
     let environment: IntakeEnvironment
     let namespace: String
-    let client, account: String
+    let client, account, folderID: String
 
     init(project: Project, environment: IntakeEnvironment, client: String, account: String, folderID: String) throws {
         guard client.wire(128), account.wire(128), folderID.wire(256) else { throw SyncError.invalid }
+        self.folderID = folderID
         self.client = client
         self.account = account
         self.project = project
