@@ -1,6 +1,6 @@
 # Cloudflare coordinator and offline Worker
 
-**Offline only.** The Node model and the [experimental Worker](src/worker.mjs) share coordinator code. Each project has a separate SQLite ledger, credentials, and [bounded allocation](src/partition.mjs). The Worker runs under local workerd with private service bindings and a synthetic provider. There is no network listener, public route, live provider connection, or active deployment configuration. It cannot issue a Dropbox link. Public submission stays disabled. The [Phase 7 report](../../docs/upload-qualification.md) records the evidence and remaining gates.
+**Offline model.** See the [direct transport results](../../docs/phase-7-6.md#live-execution) for the separate deployed issuer. The Node model and the [experimental Worker](src/worker.mjs) share coordinator code. Each project has a separate SQLite ledger, credentials, and [bounded allocation](src/partition.mjs). The Worker runs under local workerd with private service bindings and a synthetic provider. There is no network listener, public route, live provider connection, or active deployment configuration. It cannot issue a Dropbox link. Public submission stays disabled. The [Phase 7 report](../../docs/upload-qualification.md) records the evidence and remaining gates.
 
 ## Run from the repository root
 
@@ -47,14 +47,14 @@ No live dashboard driver is bundled. The supervisor counts each dashboard intera
 
 See [storage accounting](../../docs/storage-abuse-prevention.md), [cost limits](../../docs/cloudflare-free-budget.md), and [the preserved research](../../Development/Qualification/README.md). Section 21 of the [plan](../../docs/implementation-plan.md) requires distinct approvals for account access, configuration, deployment, benchmarking, cleanup, and activation.
 
-## Phase 7.6 upload pilot
+## Phase 7.6 controlled beta
 
-The [pilot](../../docs/phase-7-6.md) is a separate outbound-capable candidate. Its checked-in template disables ingress and writes. Run only the isolated harness with the same local node_modules used for Gate E, Node 26, age, and age-keygen on PATH.
+For Phase 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over.
 
-```bash
-bash Services/Cloudflare/test-pilot.sh "$MODULES"
-```
+The [issuer](src/direct.mjs) adapts the [WsprryPi implementation](../../Development/Qualification/worker.mjs) under its [MIT license](../../Development/Qualification/LICENSE-WsprryPi.md). The [default template](candidate.template.json) is disabled with no routes or open issues.
 
-For a supervised run, [generate](pilot/fixtures.mjs) both fixtures in memory. Bind the two describe results by binding digest to CANARY and LARGE. Supply the verified account and registration digest ACCOUNT_APP, exact FOLDER ID, hostname LABEL, and UTC epoch milliseconds as strings FIRST (campaign start), START, and END. Use separate random hex ACCESS, OPERATOR, DRIVER, PROOF, SOURCE, and CAPACITY values. Provide only WRITER and base64 PKCS8 SIGNING on the Worker side and only READER and base64 SPKI PUBLIC on the driver side for those roles. Never save a populated configuration in Git.
+The existing client sends an empty POST to `/v1/issues/<number>/uploads`, then posts the encrypted bundle and receipt directly to the two returned Dropbox links. Check each returned Dropbox content hash. Never log link values. Links last up to 30 minutes and may outlive issue closure.
 
-Call runPilot(config, fixtures, hooks) from the supervising process. The capacity hook takes the namespace and returns namespace, measured (epoch milliseconds), and available (net free bytes). The checkpoint hook must return true only after evaluating each verified batch against live telemetry. The optional send hook wraps fetch for accounting. The local doubles cannot supply live observations. Management-plane provisioning, scope verification, telemetry collection, and independent shutdown remain operator responsibilities. Do not reuse the control-only Gate E launcher for uploads.
+In beta mode anyone who knows an open issue number can request links. Set MODE to beta only after approval. OPEN_ISSUES maps each decimal issue string to a positive integer limit and an ISO 8601 expires timestamp. Each request consumes one issue and daily allowance before contacting Dropbox. The default daily limit is eight. Use an App Folder WRITER secret or the beta refresh credentials DROPBOX_APP_KEY, DROPBOX_APP_SECRET, and DROPBOX_REFRESH_TOKEN. Qualification mode requires WRITER and a separate ACCESS bearer secret of 64 lowercase hex characters.
+
+Run `bash Services/Cloudflare/test-direct.sh "$MODULES"` from the checkout using the local Gate E node_modules directory and age tools. The offline test uses a mock provider. The earlier session uploader remains isolated in [its template](session.template.json) and [regression harness](test-pilot.sh).

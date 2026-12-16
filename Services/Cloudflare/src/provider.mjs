@@ -15,11 +15,13 @@ export function fileMetadata(meta, path) {
 // Private binding only. The binding owns transport credentials. Never follow
 // redirects or forward reporter headers. No global fetch fallback.
 export class Provider {
-  constructor(binding, writer, namespace, project, beforeWrite, pilotNamespace) {
+  constructor(binding, writer, namespace, project, beforeWrite, destinationNamespace, stage = 'pilot') {
     requireThat(digest(writer) && digest(namespace) && typeof binding?.fetch === 'function');
     requireThat(['wsprrypi', 'qrssmac'].includes(project) && typeof beforeWrite === 'function');
-    requireThat(pilotNamespace === undefined ? namespace === partition(project, "pilot").namespace :
-      project === "wsprrypi" && namespace === pilotNamespace);
+    requireThat(destinationNamespace === undefined ? namespace === partition(project, "pilot").namespace :
+      project === "wsprrypi" && namespace === destinationNamespace);
+    requireThat(stage === 'pilot' || (stage === 'intake' && destinationNamespace && project === 'wsprrypi'));
+    this.root = partition(project, stage).root;
     this.project = project;
     this.beforeWrite = beforeWrite;
     this.binding = binding;
@@ -54,7 +56,8 @@ export class Provider {
 
   #destination(path) {
     requireThat(typeof path === 'string' && path.length <= 512);
-    const match = /^\/_Qualification\/Incoming\/([a-f0-9]{32})\/(wsprrypi|qrssmac)-support-[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){2}-[a-f0-9]{32}\.(tar\.gz|zip)\.age(\.receipt\.json)?$/.exec(path);
+    requireThat(path.startsWith(this.root));
+    const match = /^([a-f0-9]{32})\/(wsprrypi|qrssmac)-support-[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){2}-[a-f0-9]{32}\.(tar\.gz|zip)\.age(\.receipt\.json)?$/.exec(path.slice(this.root.length));
     requireThat(match && match[2] === this.project && match[3] === (this.project === 'wsprrypi' ? 'tar.gz' : 'zip'));
     return { id: match[1], receipt: Boolean(match[4]) };
   }

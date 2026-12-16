@@ -4,6 +4,7 @@ const files = new Map();
 let session, offset, parts, calls = 0;
 export default {
   async fetch(request, env) {
+    const root = env.MODE === 'intake' ? '/Incoming' : '/_Qualification/Incoming';
     const auth = request.headers.get('authorization');
     const reader = auth === 'Bearer ' + env.READER;
     requireThat(++calls <= 250 && request.method === 'POST' && !request.headers.has('x-writer'));
@@ -11,7 +12,7 @@ export default {
     if (request.url === 'https://api.dropboxapi.com/2/files/get_metadata') {
       requireThat(reader || auth === 'Bearer ' + env.WRITER);
       const {path} = JSON.parse(data);
-      if (path === '/_Qualification/Incoming')
+      if (path === root)
         return Response.json({'.tag':'folder',id:env.FOLDER,path_display:path});
       return Response.json(files.get(path).meta);
     }
@@ -43,7 +44,7 @@ export default {
       session = null;
     }
     const {path,mode,strict_conflict,autorename} = args.commit ?? args;
-    requireThat(path.startsWith('/_Qualification/Incoming/') && !files.has(path) && mode === 'add' &&
+    requireThat(path.startsWith(root+'/') && !files.has(path) && mode === 'add' &&
       strict_conflict === true && autorename === false && files.size < 4);
     const body = op === 'upload' ? data : Buffer.concat(parts);
     parts = [];

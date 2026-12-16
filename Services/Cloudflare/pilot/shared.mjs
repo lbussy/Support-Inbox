@@ -2,20 +2,20 @@ import { digest, equal, mac, MiB, requireThat, sha } from '../src/contract.mjs';
 
 export const project = 'wsprrypi';
 export const sizes = [65536, 25 * MiB];
-export const root = '/_Qualification/Incoming';
+export function rootFor(config) {
+  requireThat(['qualification','intake'].includes(config.MODE));
+  return config.MODE === 'qualification' ? '/_Qualification/Incoming' : '/Incoming';
+}
 export const issue = 'https://github.com/WsprryPi/WsprryPi/issues/123';
 export const limit = 28 * MiB;
 export const options = () => ({ method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(12000) });
 
 export function namespace(config) {
   requireThat(digest(config.ACCOUNT_APP) && /^id:[A-Za-z0-9_-]{1,128}$/.test(config.FOLDER));
-  return sha(JSON.stringify(['f1', project, config.ACCOUNT_APP, config.FOLDER, root]));
+  return sha(JSON.stringify(['v1', project, config.MODE, config.ACCOUNT_APP, config.FOLDER, rootFor(config)]));
 }
 
-export function origin(config) {
-  requireThat(/^[a-z0-9][a-z0-9-]{0,62}$/.test(config.LABEL));
-  return 'https://wsprrypi-support-qualification.' + config.LABEL + '.workers.dev';
-}
+export const origin = () => 'https://support.wsprrypi.net';
 
 // The trusted operator supplies actual free bytes minus bounded nonpilot liabilities.
 // Never derive a fresh timestamp from an old observation.
@@ -41,6 +41,7 @@ export async function bytes(response, max) {
 }
 
 export async function folder(send, token, config) {
+  const root = rootFor(config);
   const response = await send('https://api.dropboxapi.com/2/files/get_metadata', {
     ...options(), headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
     body: JSON.stringify({ path: root }),

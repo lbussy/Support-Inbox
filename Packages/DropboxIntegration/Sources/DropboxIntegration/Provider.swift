@@ -42,6 +42,22 @@ struct Page: Codable, Sendable {
     let has_more: Bool
 }
 
+// Direct WsprryPi uploads use an issue number and an issuer-generated UUID.
+// Neither component is the artifact identifier inside the receipt.
+func directStem(_ path: String, root: String, project: Project) -> String? {
+    let prefix = root + "/"
+    guard project == .wsprrypi, path.hasPrefix(prefix), path.utf8.count <= 128 else { return nil }
+    let name = String(path.dropFirst(prefix.count))
+    guard let suffix = [".tar.gz.age", ".receipt.json"].first(where: { name.hasSuffix($0) }) else { return nil }
+    let stem = String(name.dropLast(suffix.count))
+    let fields = stem.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+    guard fields.count == 2, (1...10).contains(fields[0].count), fields[0].first != "0",
+          fields[0].utf8.allSatisfy({ (48...57).contains($0) }),
+          let uuid = UUID(uuidString: String(fields[1])),
+          fields[1] == uuid.uuidString.lowercased() else { return nil }
+    return stem
+}
+
 /// Trusted local configuration, never inferred from an API path or receipt.
 struct ReaderBinding: Sendable {
     let project: Project
@@ -62,6 +78,9 @@ struct ReaderBinding: Sendable {
 
     func accepts(_ object: ProviderObject) -> Bool {
         guard object.namespace == namespace else { return false }
+        if directStem(object.path, root: environment.root, project: project) != nil {
+            return object.path.hasSuffix(object.role == .receipt ? ".receipt.json" : ".tar.gz.age")
+        }
         let root = environment.root + "/"
         guard object.path.hasPrefix(root) else { return false }
         let parts = object.path.dropFirst(root.count).split(separator: "/", omittingEmptySubsequences: false)

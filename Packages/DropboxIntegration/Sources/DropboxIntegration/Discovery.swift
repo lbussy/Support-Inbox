@@ -53,7 +53,8 @@ private struct Inventory: Codable {
             case "file":
                 // Both applications list the same relative root. Reject foreign files
                 // before advancing the cursor, including on intermediate pages.
-                guard parts.count == 2, parts[1].hasPrefix(project.rawValue + "-support-"),
+                guard (parts.count == 2 && parts[1].hasPrefix(project.rawValue + "-support-")) ||
+                      directStem(path, root: root, project: project) != nil,
                       let id = entry.id, id.wire(256) else { throw SyncError.invalid }
                 if let previous = files.first(where: { $0.value.id == id }) { files[previous.key] = nil }
                 for k in files.keys.filter({ $0.hasPrefix(key + "/") }) { files[k] = nil }
@@ -71,6 +72,10 @@ private struct Inventory: Codable {
         invalid = false
         unmatched = 0
         for entry in files.values {
+            if let stem = directStem(entry.path, root: root, project: project) {
+                groups["direct:" + stem, default: []].append(entry)
+                continue
+            }
             let parts = entry.path.dropFirst(root.count + 1).split(separator: "/")
             guard parts.count == 2, entry.path.hasPrefix(root + "/"),
                   identifier(String(parts[0])) != nil else { invalid = true; continue }
@@ -87,6 +92,17 @@ private struct Inventory: Codable {
             else { invalid = true; continue }
             guard let r = receipts.first, let c = payloads.first else { unmatched += 1; continue }
             let stem = String(c.path.dropLast(suffix.count))
+            if folder.hasPrefix("direct:") {
+                guard r.id != c.id, r.path == stem + ".receipt.json" else { invalid = true; continue }
+                // Local storage handles only. No authenticated declaration accompanies a link.
+                if let old = pairs[folder], old.receipt == r && old.ciphertext == c {
+                    next[folder] = old
+                } else {
+                    next[folder] = Pair(receipt: r, ciphertext: c, generation: generation,
+                                        localReceipt: UUID(), identity: UUID(), artifact: UUID())
+                }
+                continue
+            }
             let prefix = root + "/" + folder + "/" + project.rawValue + "-support-"
             let logical = String(stem.dropFirst(prefix.count))
             guard let id = identifier(folder), let artifact = identifier(String(stem.suffix(32))),
@@ -188,6 +204,7 @@ public actor Discovery {
             var downloaded = 0, budget = 4, retry = false, review = state.invalid
             for key in state.pairs.keys.sorted() {
                 guard let pair = state.pairs[key] else { continue }
+                if key.hasPrefix("direct:") { review = true }
                 do {
                     for receipt in [true, false] {
                         try Task.checkCancellation()
@@ -238,7 +255,7 @@ public actor Discovery {
         guard !busy else { throw SyncError.busy }
         let (generation, state) = try await load(project)
         guard !state.more, !state.rebuilding,
-              let pair = state.pairs.values.first(where: { $0.identity == submission }) else { throw SyncError.changed }
+              let pair = state.pairs.first(where: { !$0.key.hasPrefix("direct:") && $0.value.identity == submission })?.value else { throw SyncError.changed }
         let item = pair.item(project, receipt: false)
         let handle = try await store.openDownloaded(pair.item(project, receipt: true))
         defer { try? handle.close() }

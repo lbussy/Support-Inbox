@@ -41,10 +41,12 @@ The owner cancelled 7.7. Proceed from the 7.6 pilot to 7.8 cleanup and 7.9 revie
   - ✅ 7.5.E1 · Gate C read-only account refresh.
   - ✅ 7.5.E2 · Gate B [local controls and manifest](docs/phase-7-5-e2.md) aligned with [temporary token-protected access](docs/decisions/ADR-023.md).
   - ✅ Gate E · [Revision 12 functional controls passed](docs/phase-7-5-e3.md#revision-12-outcome). Stop latch engaged. URL disabled and token revoked. Keep provider writes and Gate F disabled.
-- ⏳ 7.6 WsprryPi canary and 25 MiB pilot
-  - ✅ Gate B · [Upload Worker and pilot driver](docs/phase-7-6.md) passed offline checks.
-  - ▧ Gate F1 · Live pilot pending [consolidated authorization](docs/phase-7-6.md#consolidated-live-authorization-request) and preflight.
-- ▧ 7.8 Remove the experimental deployment and verify test cleanup under Gate I approval. Preserve the beta issuer.
+- ✅ 7.6 WsprryPi controlled direct upload pilot
+  - ✅ Restored [direct Dropbox links](docs/phase-7-6.md) locally and checked both synthetic sizes offline.
+  - ✅ Added Mac discovery and review of the original filename pairs.
+  - ✅ [Live verification, 16 December 2026 UTC](docs/phase-7-6.md#live-execution) · 64 KiB and 25 MiB bundles and both receipts matched on independent readback across separate attempts. Intermittent 403 responses remain unexplained.
+  - ✅ Disabled the Worker, removed secret bindings, and revoked temporary credentials. Public intake and paid services remain off. CPU and pre-storage bounds remain unqualified.
+- ▧ 7.8 Under Gate I approval, remove the temporary Gate E deployment and reconcile the four synthetic Dropbox files (26,281,288 bytes). Preserve the disabled direct Worker and the beta issuer.
 - ▧ 7.9 WsprryPi evidence decision. A pass allows consideration of Phase 8 under separate Gate G approval.
 
 ### Option A — original offline baseline complete
@@ -54,7 +56,7 @@ The owner cancelled 7.7. Proceed from the 7.6 pilot to 7.8 cleanup and 7.9 revie
 - ✅ Tested the former Worker, Mac discovery, and fixture layout on `/Project Support/<project>/Incoming/`. See the [new App Folder results](docs/option-a.md) for the current layout.
 - ✅ Validate aggregate reporting and run [offline regressions](docs/option-a.md). Verify the unsigned Debug build in Xcode.
 - ▧ Confirm the 200 MiB and 250 MiB allocations, 50 MiB reserve, provider floor, and traffic limits. Keep the deferred QRSSMac share unavailable.
-- ▧ Resolve the remaining Dropbox write prerequisites and obtain authorization for the 7.6 pilot.
+- ▧ Verify the Dropbox App Folder, temporary grants, and shared capacity before synthetic writes.
 
 ### Deferred and separately authorized work
 

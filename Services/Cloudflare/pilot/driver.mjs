@@ -1,6 +1,6 @@
 import { random, sha, digest, mac, contentHash, declaration, requireThat } from '../src/contract.mjs';
 import { verifyPair } from '../tests/verifier.mjs';
-import { issue, project, sizes, namespace, origin, root, folder, options, bytes, limit } from './shared.mjs';
+import { issue, project, sizes, namespace, origin, rootFor, folder, options, bytes, limit } from './shared.mjs';
 
 export function describe(data, receipt) {
   const hash = contentHash(data);
@@ -12,6 +12,8 @@ export function describe(data, receipt) {
 // The host supplies test-only fixtures, capacity readings, and a telemetry decision.
 // This module has no CLI, environment lookup, management access, or writer token.
 export async function runPilot(config, fixtures, { capacity, checkpoint, send = fetch }) {
+  requireThat(config.MODE === 'qualification');
+  const root = rootFor(config);
   const ns = namespace(config), endpoint = origin(config);
   requireThat(typeof capacity === 'function' && typeof checkpoint === 'function' &&
     typeof send === 'function' && config.PUBLIC && config.CANARY !== config.LARGE);
@@ -67,8 +69,8 @@ export async function runPilot(config, fixtures, { capacity, checkpoint, send = 
       requireThat(binding === (i ? config.LARGE : config.CANARY));
       await folder(read, config.READER, config);
       const nonce = random(), expires = Date.now() + 240000;
-      const proof = mac(config.PROOF, 'admit', ns, mac(config.SOURCE, config.SOURCE), binding, expires, nonce);
-      const admission = await command('admit', { hash, nonce, expires, proof }, receipt);
+      const proof = mac(config.PROOF, 'admit', ns, mac(config.SOURCE, config.ORIGIN_ID), binding, expires, nonce);
+      const admission = await command('admit', { source:config.ORIGIN_ID, hash, nonce, expires, proof }, receipt);
       const { id, grants, unit } = admission;
       requireThat(Object.keys(admission).length === 3 && Object.keys(grants).length === 2);
       requireThat(/^[a-f0-9]{32}$/.test(id) && unit === 262144 && digest(grants.transfer) && digest(grants.complete));
@@ -101,7 +103,6 @@ export async function runPilot(config, fixtures, { capacity, checkpoint, send = 
       await verifyPair(reader, config.PUBLIC, signed, pin, data, receipt);
       counts.verified++;
       requireThat(await checkpoint({ ...counts }) === true);
-      if (!i) requireThat((await command('advance', { id }, undefined, true)).ready === true);
     }
     requireThat(counts.units === 101 && counts.verified === 2);
   } finally {

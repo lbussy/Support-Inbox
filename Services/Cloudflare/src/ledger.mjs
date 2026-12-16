@@ -29,15 +29,17 @@ export class Ledger {
   get namespace() { return this.#part.namespace; }
   get environment() { return this.#part.environment; }
 
-  constructor(database, keys, policy, clock, pilotNamespace) {
+  constructor(database, keys, policy, clock, destinationNamespace) {
     requireThat([keys.proof, keys.source].every(digest) && keys.proof !== keys.source);
     this.#keys = keys;
     this.#policy = policy;
     this.#clock = clock;
     this.#part = partition(policy.project, policy.stage);
-    if (pilotNamespace !== undefined) {
-      requireThat(policy.project === "wsprrypi" && policy.stage === "pilot" && digest(pilotNamespace));
-      this.#part = Object.freeze({ ...this.#part, namespace: pilotNamespace });
+    if (destinationNamespace !== undefined) {
+      requireThat(policy.project === "wsprrypi" && ['pilot','intake'].includes(policy.stage) && digest(destinationNamespace));
+      this.#part = Object.freeze({ ...this.#part, namespace: destinationNamespace,
+        // Reserve the full 28 MiB qualification allocation even after a mode change.
+        initial: this.#part.initial - (policy.stage === 'intake' ? partition(policy.project, 'pilot').campaign : 0) });
     }
     this.#db = database;
     this.#db.exec('CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, data TEXT NOT NULL)');

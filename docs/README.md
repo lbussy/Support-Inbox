@@ -20,7 +20,7 @@ Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation
 - [WsprryPi Gate E preparation](phase-7-5-e2.md) records the E1 snapshot, temporary endpoint decision, and frozen offline controls.
 - [WsprryPi Gate E execution ticket](phase-7-5-e3.md) records transient 1042 responses, bounded readiness, successful live controls, shutdown, and credential removal.
 - [Option A offline results](option-a.md) cover separate project authorities, shared capacity, and qualification isolation.
-- [Phase 7.6](phase-7-6.md) covers the local pilot build and consolidated live request.
+- [Phase 7.6](phase-7-6.md) covers direct beta uploads and the stopped session pilot.
 - [Phase 7.3 Worker](phase-7-worker.md) records the sanitized Gate C snapshot, offline test manifest, and remaining decisions.
 - [Phase 7 evidence](upload-qualification.md) covers the bounded session model, local measurements, and unresolved gates.
 - [Cloudflare service boundary](../Services/Cloudflare/README.md) describes the offline launcher and deployment prohibition.

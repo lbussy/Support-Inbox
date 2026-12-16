@@ -10,7 +10,7 @@ modules=$(cd "${1:?Pass local node_modules}" && pwd -P)
 cp "$modules/@cloudflare/workerd-darwin-arm64/bin/workerd" workerd
 echo '760e30952bedc4fbe7e03ab8347b280e0fc04aaf5923201446425623ed996042  workerd' | shasum -a 256 -c -
 mkdir tests sqlite
-cp -R "$root"/{src,pilot,pilot.template.json} .
+cp -R "$root"/{src,pilot,session.template.json} .
 cp "$root"/tests/verifier.mjs tests/
 env -i PATH="$PATH" HOME="$work" TMPDIR="$work" XDG_CONFIG_HOME="$work" CI=true MODULES="$modules" WRANGLER_SEND_METRICS=false /usr/bin/sandbox-exec \
   -p '(version 1)(allow default)(deny network*)' /bin/bash -eu <<'OFFLINE'
@@ -19,13 +19,14 @@ import errno, socket
 with socket.socket() as sock:
     assert sock.connect_ex(("127.0.0.1", 1)) in (errno.EPERM, errno.EACCES)
 PY
-cp pilot.template.json wrangler.json
+cp session.template.json wrangler.json
+node --test pilot/monitor.test.mjs
 node "$MODULES/wrangler/bin/wrangler.js" deploy --dry-run --config wrangler.json --outdir out
-for mode in corrupt success; do
+for mode in corrupt success intake; do
   mkdir "$mode"
   (cd "$mode"
-   cp -R ../{src,pilot,tests,pilot.template.json} .
-   cp ../out/worker.js bundle.mjs
+   cp -R ../{src,pilot,tests,session.template.json} .
+   cp ../out/candidate.js bundle.mjs
    mkdir sqlite
    node pilot/build.mjs "$mode"
    ../workerd test config.capnp)

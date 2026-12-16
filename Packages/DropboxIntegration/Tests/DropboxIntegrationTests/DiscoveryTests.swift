@@ -319,3 +319,30 @@ private func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
     #expect(try total(2, 199, 251, qualification: false) == 2)
     #expect(try total(2, 200, 251, qualification: false) == nil)
 }
+
+@Test func legacyDirectPairIsDownloadedOnceForReview() async throws {
+    try await fixture { root, mock in
+        let stem = "/Incoming/123-12345678-abcd-4abc-b123-123456789abc"
+        func direct(_ suffix: String) -> Entry {
+            let path = stem + suffix
+            let bytes = SampleProvider.bytes(path)
+            return Entry(tag: "file", path: path, id: "id:" + suffix, revision: "ab",
+                         hash: Fingerprint.calculate(bytes).dropbox, size: bytes.count)
+        }
+        let bundle = direct(".tar.gz.age"), sidecar = direct(".receipt.json")
+        let source = try Discovery(provider: mock, store: Coordinator(root: root))
+        await mock.add([sidecar], "r")
+        #expect(await source.sync(project) == .current(downloaded: 0, unmatched: 1))
+        await mock.add([bundle], "b")
+        #expect(await source.sync(project) == .review)
+        await mock.add([sidecar, bundle], "again")
+        #expect(await source.sync(project) == .review)
+        #expect(await mock.downloads == 2)
+        let binding = mock.binding
+        let item = try bundle.object(.ciphertext, namespace: binding.namespace, maximum: project.encryptedLimit)
+        #expect(binding.accepts(item))
+        #expect(directStem(bundle.path, root: "/Incoming", project: .qrssmac) == nil)
+        #expect(directStem(bundle.path, root: "/_Qualification/Incoming", project: project) == nil)
+        #expect(directStem(stem + ".zip.age", root: "/Incoming", project: project) == nil)
+    }
+}

@@ -1,5 +1,7 @@
 # Read-only Dropbox intake
 
+The WsprryPi reader also pairs flat `/Incoming/<issue>-<uuid>.tar.gz.age` and .receipt.json siblings by their common stem. The qualification root is /_Qualification/Incoming/. The UUID identifies a pair, not the receipt artifact. These pairs lack an authenticated declaration and remain for manual review. All local size and integrity checks still apply.
+
 ## Selected target
 
 Bind each project to its own App Folder registration and the Mac to a separate read-only grant for that registration. Use the [destination contract](../Contracts/Common/declaration.md#dropbox-destination-binding) for API paths. Separate Keychain references, discovery stores, and cursors by account, project, registration, namespace, and environment. Require fresh callback registration and scope verification. The simulation uses independent synthetic provider bindings and the [local v2 namespace](../Contracts/Common/declaration.md#local-binding-version-2).

@@ -1,0 +1,34 @@
+{
+  "name": "wsprrypi-support",
+  "main": "src/candidate.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "send_metrics": false,
+  "observability": {
+    "enabled": false
+  },
+  "vars": {
+    "MODE": "disabled",
+    "WRITES": "disabled",
+    "ANONYMOUS": "disabled",
+    "ISSUES": "[]"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "INBOX",
+        "class_name": "Inbox"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Inbox"
+      ]
+    }
+  ]
+}

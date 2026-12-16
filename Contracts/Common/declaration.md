@@ -1,5 +1,7 @@
 # Trusted submission identity
 
+The WsprryPi reader also pairs flat `/Incoming/<issue>-<uuid>.tar.gz.age` and .receipt.json siblings by their common stem. The qualification root is /_Qualification/Incoming/. The UUID identifies a pair, not the receipt artifact. These pairs lack an authenticated declaration and remain for manual review. All local size and integrity checks still apply.
+
 This is a logical contract for new encrypted submissions. The final authenticated channel or signed serialization remains open in [ADR-011](../../docs/decisions/ADR-011.md). The coordinator is authoritative for what was admitted. It does not establish reporter identity, benign intent, or archive safety.
 
 ## Immutable declaration

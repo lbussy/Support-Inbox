@@ -1,3 +1,4 @@
+import { checkIntake } from './intake-check.mjs';
 import { runPilot } from './driver.mjs';
 import { origin, observation, namespace } from './shared.mjs';
 import { requireThat, mac } from '../src/contract.mjs';
@@ -6,6 +7,7 @@ export default {
   async test(ctrl, env) {
     const endpoint = origin(env);
     const fixtures = [0,1].map(i=>({data:Buffer.from(env['data'+i]),receipt:Buffer.from(env['receipt'+i])}));
+    if (env.MODE === 'intake') return checkIntake(env,fixtures[0]);
     const capacity = ns => ({namespace:ns,measured:Date.now(),available:1500*1048576});
     for (const [at,n] of [[Date.now()-61000,1500],[Date.now(),1301]]) {
       const free = String(n*1048576);
@@ -61,7 +63,7 @@ export default {
       return;
     }
     requireThat(env.FAIL === 'success' && stopped && admits === 2);
-    requireThat(result.requests === 111 && result.verified === 2 && result.units === 101 && result.readerCalls === 6);
+    requireThat(result.requests === 110 && result.verified === 2 && result.units === 101 && result.readerCalls === 6);
     console.log('Verified synthetic F1',JSON.stringify(result));
     requireThat((await env.TARGET.fetch(replay)).status === 403);
     const headers = {authorization:'Bearer '+env.ACCESS,'x-access':env.OPERATOR};
