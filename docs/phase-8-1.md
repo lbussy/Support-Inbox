@@ -2,7 +2,24 @@
 
 **16 December 2026 · Activation blocked. Issuance closed. No tester allowances approved.** [ADR-024](decisions/ADR-024.md) supplements the [Phase 8 producer result](phase-8.md). The authorization request below records the scope of the completed attempt. It does not authorize another run.
 
-## Execution log
+## Gate G result
+
+Support Inbox verified remote `devel` at [710aac7e1724bd66ac6db420fcfda3e7ca0787c2](https://github.com/WsprryPi/WsprryPi/commit/710aac7e1724bd66ac6db420fcfda3e7ca0787c2) and [29 successful CI jobs on attempt 2](https://github.com/WsprryPi/WsprryPi/actions/runs/49905705998/attempts/2). This revision includes case isolation (`322a631a`), shared uploads (`ec9c754d`), macOS compatibility (`8ab6a1e9`), and native management (`ff9dbd8f`). The last repair and merge share tree `52c160b4c3a936d35f8d9333f85d1bb19cf36be1`.
+
+Two local builds from the merged Git archive produced `support-fd050aa0e7ab5858bcb13141a4d825002050fd0008fff8128e406e27b1e38810.pyz` with SHA-256 matching the filename. Both passed ZIP integrity and embedded uploader comparisons. This candidate remains unpublished. The previous live SSH result covers the earlier package only.
+
+## Remaining activation checks
+
+1. Pin the Gate G revision and package above. Reuse prior Cloudflare and Dropbox evidence. Phase 7.7 stays cancelled. Coordinate operator instructions for HTTP LAN use and uncertain delivery.
+2. Obtain a new consolidated operational authorization before account access, installation, signing, publication, or live tests. Keep generation 4 disabled, the Worker closed, the Mac reader paused, all evidence retained, and the old issuer recoverable in the meantime. Reconcile current capacity, grants, prior links, counters, packages, private signing access, monitoring, recovery owner, limits, and shutdown. Preserve the original test pairs. Never reset issue #493 to get another allowance.
+3. Under that authorization, verify the running integrated revision in an isolated synthetic environment on the selected Pi. Verify the matched backend, Maintenance UI, collector, root-owned `support_upload.py`, Python 3 SSL support, CA certificates, age, and outbound HTTPS. Use the normal HTTP console from a separate workstation through the actual LAN service and proxy. The earlier loopback HTTPS setup cannot qualify this path. Verify local export, consecutive cases with retained files and distinct bytes, rejected requests, correct receipt and issue associations, and manual redirect without a manual upload. Exercise the rebuilt standalone SSH package against local doubles with running, stopped, broken, and absent installations. Simulate interrupted and ambiguous delivery and reconcile retained evidence by case before any retry.
+4. Coordinate any authorized signed successor and rollback, compatible client versions, and checksum-pinned SSH publication. Verify the hosted bytes and the Pi’s effective signed policy. Never enable old clients with the known isolation defect. Check the approved Mac build and grant reuse. Confirm the Worker, exact support host, quotas, destination, and closure before opening a single approved synthetic issue with unused allowance.
+5. Propose one browser-initiated Pi upload, one link pair, one ciphertext up to 25 MiB, and one receipt up to 16 KiB. Retain the earlier 30-minute link liability, no automatic retry, two-hour maximum window, 256 MiB operator budget, storage reserves, and zero incremental cost. The producer requested fresh live SSH coverage too. Include that option in the consolidated request with a second pair and revised limits. It requires explicit approval beyond the one-pair proposal. Close the allowance immediately and verify shutdown. Compare exact producer and Mac bytes, provider hashes, receipt identity, authenticated decryption, archive inventory, restart, and duplicate prevention.
+6. Stop and recover on any failed prerequisite or uncertain delivery. After successful verification, reconcile capacity, confirm read-only monitoring under owner approval, and record controlled beta readiness. Obtain explicit activation approval before enabling controlled beta intake. Keep tester allowances closed until individually authorized. Retirement remains separate.
+
+## Original execution log
+
+The following log, request, and execution order document the superseded browser test. Use the [remaining activation checks](#remaining-activation-checks) for future work.
 
 The owner authorized one controlled cutover, the private signed Mac install, persistent grants, and ongoing read-only monitoring. The operational authorization excluded source commits, pushes, APT changes, paid services, public intake, retirement, and tester allowances. Use [issue #493](https://github.com/WsprryPi/WsprryPi/issues/493) only. See the [operational results](#operational-results) for the final disposition.
 
@@ -17,7 +34,9 @@ The one-time quota grant verified sufficient headroom under the approved reserve
 
 The owner separately approved publication of only the signed manifest and signature in WsprryPi/support-intake, plus signed recovery if needed. The workstation may use an isolated HTTPS console with an SSH-forwarded API for verification. The private build failed a synthetic data-protection Keychain probe. The owner approved a signed-app login Keychain ACL and use of the existing restricted WsprryPi identity file at explicit decryption.
 
-## Consolidated authorization request
+## Historical authorization request
+
+The following request and execution order applied only to the first attempt. [ADR-025](decisions/ADR-025.md) supersedes the browser transport, origin enrollment, and repeat transfer requirements.
 
 > Authorize one WsprryPi controlled beta cutover under the limits below. Permit account inspection, the two App Folder grants, private Mac reader setup, one disabled Worker update and support hostname binding, compatible signed browser and SSH package publication, temporary suspension of old issue issuance, two synthetic transfers, and conditional activation of the named beta issues. Accept the direct-link risks for this limited beta. Stop and secure the candidate on failure. Preserve the old issuer and all evidence.
 
@@ -38,7 +57,7 @@ For initial tester operation propose at most five new pairs total across the app
 
 The hostname is internet reachable. Anyone knowing an open issue can consume its allowance. Rejected traffic can use Free quota. Neither the expected traffic nor the intended byte budget caps hostile writes. Residual exposure includes remaining Dropbox capacity, outstanding links after closure, and broader App Folder access if a writer credential leaks. Successful issuance CPU is unqualified and intermittent pilot 403 responses remain unexplained. Stop for unexpected issuance, repeated denials, account pressure, or monitoring loss. Do not reopen Phase 7.7.
 
-## Execution order after approval
+## Original execution order
 
 1. **8.1.1 · Gate C.** Verify current ownership, plan, resource headroom, routes, shutdown access, existing downloads, old issue commands, grants, outstanding links, and unmatched submissions by metadata. Record a sanitized inventory. Do not inspect private submissions. Verify the new Incoming folder is isolated from unrelated content before enabling the reader.
 2. **8.1.2 · Dropbox.** Use WsprryPi Support Intake only. Verify or, if absent, create the single local Dropbox directory `/Apps/Support Bundle Intake/WsprryPi/Incoming/` and verify its App Folder API identity at `/Incoming`. Keep qualification separate. Obtain independent renewable writer and reader grants. Check exact writer metadata-read and content-write scopes and reader metadata-read and content-read scopes. Recheck refresh and simultaneous access. Use a separate offline PKCE grant. Store only the writer app key and refresh token as protected Worker bindings. Verify refresh before enabling issuance. Keep reader refresh access in Keychain. A shared registration may couple revocation. Do not revoke another grant as a test.
@@ -80,10 +99,10 @@ The four files total 41,763 bytes. Both pairs consumed their issued links. Again
 
 ### Activation blocker and recovery
 
-A local-only check found a case isolation failure in WsprryPi. The manual handoff failed with HTTP 409. No third submission was uploaded. A network-isolated regression failed on the original and passed on a temporary repaired source copy. The build metadata generator warned that the exported source lacked Git history. The maintainer received the detailed repair handoff separately. No producer repair has been installed or merged.
+A local-only check found a case isolation failure in WsprryPi. The manual handoff failed with HTTP 409. No third submission was uploaded. A network-isolated regression failed on the original and passed on a temporary repaired source copy. The build metadata generator warned that the exported source lacked Git history. The maintainer received the detailed repair handoff separately. At rollback the repair was pending. See the [subsequent merge](#gate-g-result).
 
 The Worker returned 403 Closed with disabled mode and an empty issue list. The temporary WsprryPi credential was revoked and returned HTTP 401. The reader was paused and the persistent grants retained. The existing issuer and manual File Request were preserved. Generation 3 was staged privately and skipped because the manual path shared the defect. [Generation 4](https://github.com/WsprryPi/support-intake/commit/d3f5d2d59c4c20425a2d656b621edfefb06081c0) restores disabled intake without either upload destination. The publication verifier matched both files after cache propagation. The Pi rejected a transient mixed pair, then reported disabled generation 4. The temporary Firefox exception was removed and the isolated services were stopped. Keep intake closed and use local export only. Verify case isolation and the manual redirect with the repaired producer before reconsidering activation.
 
-## Pre-commit validation
+## Original reader pre-commit validation
 
 The revised reader rejects symlinks throughout the identity path at open time. Both Debug and Release passed six IntakeSecurity tests and 24 DropboxIntegration tests, including the separately enabled loopback callback. Synthetic coverage includes key selection, file permissions, hard links, symlinks, size bounds, and deleted or replaced folder roots. The offline Worker and producer compatibility suites passed. Both unsigned app builds passed. The Debug shell check passed with isolated caches after the installed app held the normal instance lock. Xcode reported deprecation warnings for the legacy login Keychain access-list APIs. The installed reader was not replaced, and no live upload or activation was repeated.

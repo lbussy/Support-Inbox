@@ -4,7 +4,7 @@ Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation
 
 - [WsprryPi APT handoff](development/wsprrypi-apt-handoff.md) covers Cloudflare ownership, GitHub distribution, and Dropbox boundaries.
 
-- [WsprryPi controlled beta activation](phase-8-1.md) covers Mac preparation, owner input, execution limits, and rollback.
+- [WsprryPi controlled beta activation](phase-8-1.md) covers the earlier rollback and remaining verification. See [ADR-025](decisions/ADR-025.md) and the [WsprryPi implementation handoff](development/wsprrypi-pi-upload-handoff.md).
 
 ## Design and risk
 

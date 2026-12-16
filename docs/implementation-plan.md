@@ -2139,17 +2139,13 @@ The WsprryPi controlled beta development prerequisite is met. Require explicit G
 
 ## Phase 8.1 — WsprryPi controlled beta activation
 
-Complete WsprryPi cutover before taking up QRSSMac. Phase 8 reached WsprryPi devel at `ea7a4212ac59422e2810902ac0e552f9dd45c2b5`. The [activation decision](decisions/ADR-024.md) and [consolidated request](phase-8-1.md) distinguish local preparation from external work. The authorized operational run on 16 December 2026 completed both transfers, then stopped on a [cross-case failure](phase-8-1.md#operational-results). Require independent case isolation and preservation of earlier evidence. Retain the disabled policy until the corrected producer passes the manual handoff check.
+The [first attempt](phase-8-1.md#operational-results) verified the original browser and standalone SSH deliveries. Activation stopped during manual fallback. The [repair merged into devel](https://github.com/WsprryPi/WsprryPi/commit/322a631a0bcfaca9a832651fe9d43bdc36c1dc24). Retain [ADR-024](decisions/ADR-024.md) recovery controls. Adopt [ADR-025](decisions/ADR-025.md) for the remaining work before QRSSMac.
 
-1. Inventory existing exposure, retained evidence, download dependencies, and rollback authority.
-2. Verify App Folder identity and obtain separate renewable grants for the writer and reader.
-3. Stage the reviewed disabled direct issuer on Workers Free with its existing durable state.
-4. Verify the support hostname, TLS, issue policy, and explicit HTTPS console origins.
-5. Connect the read-only Mac reader to the production Incoming folder and verify restart behavior.
-6. Coordinate supported beta clients, signed configuration, verified SSH downloads, and suspension of old issuance.
-7. Send exactly one synthetic browser pair and one synthetic SSH pair through the actual beta path. Verify both on the Mac.
-8. Open only approved time-limited issues if both pass and the owner accepts the operational exception.
-9. Track retirement separately. Preserve the original issuer until independently authorized.
+1. **8.1.1–5 · Preserve completed evidence.** Reuse verified grants, stored pairs, Mac checks, issuer, and existing storage protections. Keep monitoring paused and intake disabled pending renewed authority.
+2. **8.1.6 · Gate G complete.** Pin the [verified producer and package](phase-8-1.md#gate-g-result) for Gate J. Keep the LAN UI on HTTP. Send through the Pi using the same transfer module as the standalone SSH package. Preserve consent, exact reviewed bytes, anonymous handoff, and local export. Require HTTPS for external traffic. No tester certificates or station origin enrollment.
+3. **8.1.7 · Operational verification.** Follow the [remaining activation checks](phase-8-1.md#remaining-activation-checks) under separate authorization. Verify the merged producer, actual HTTP LAN path, rebuilt standalone client, consecutive case isolation, manual redirect, signed policy, and Mac reader. Propose one new synthetic browser-initiated Pi upload and verify shutdown. Request explicit approval for a second pair if testing the rebuilt SSH package live.
+4. **8.1.8 · Controlled beta.** Require all checks and fresh capacity reconciliation. Keep issue allowances closed until explicitly requested. Preserve the direct-link risk boundary and disabled public intake.
+5. **8.1.9 · Retirement.** Preserve the previous issuer and all evidence until separately authorized.
 
 Acceptance requires the same issue, case, v1 receipt bytes, sizes, and hashes across each transfer, authenticated decryption by consent, successful archive inspection, no duplicate on restart, working local export and anonymous reporting, and a verified shutdown path. Keep unresolved pairs for manual review. Never classify a direct pair as independently declared. A failed check stops activation. No extended campaign, public enablement, or automatic deletion follows from this phase.
 
@@ -2440,7 +2436,8 @@ Initial proposed records:
 | ADR-021 | Cloudflare front end for GitHub-hosted APT releases | [Hosting split selected, routing proposed](decisions/ADR-021.md) |
 | ADR-022 | One Dropbox App Folder per project | [Isolation reviewed, live writes blocked](decisions/ADR-022.md) |
 | ADR-023 | Temporary WsprryPi qualification endpoint | [Removed after qualification](decisions/ADR-023.md) |
-| ADR-024 | WsprryPi controlled beta activation | [Local preparation only](decisions/ADR-024.md) |
+| ADR-024 | WsprryPi controlled beta activation | [Activation pending](decisions/ADR-024.md) |
+| ADR-025 | Shared Pi-side upload transport | [Implemented in WsprryPi, Gate J pending](decisions/ADR-025.md) |
 
 ---
 

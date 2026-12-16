@@ -4,6 +4,8 @@ Gate G covers local producer integration under the [approved exception](decision
 
 ## Delivery
 
+This section records the original Phase 8 implementation. [ADR-025](decisions/ADR-025.md) selects the replacement HTTP LAN workflow for Phase 8.1. Intake remains closed.
+
 The browser requires a signed active manifest opting into the exact issuer at `https://support.wsprrypi.net`, an existing issue, browser cryptography and timeout support, and explicit consent. The [issuer](../Services/Cloudflare/README.md) requires an enrolled HTTPS console origin. The SSH package uses a digest pin and a separate build option to select the issuer. Manual File Request reporting, including anonymous reporting, and local exports remain available.
 
 Both clients use separate temporary links for the original age ciphertext and v1 receipt and check the returned Dropbox content hashes. Preserve local copies on uncertain delivery and reconcile before retrying. A transfer confirmation leaves acceptance to the maintainer.
