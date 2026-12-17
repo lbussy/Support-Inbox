@@ -29,7 +29,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-023 · Temporary WsprryPi qualification endpoint](ADR-023.md) | Temporary endpoint removed | 7 |
 | [ADR-024 · WsprryPi controlled beta activation](ADR-024.md) | Controlled beta active | 8.1 |
 | [ADR-025 · Shared Pi-side uploads](ADR-025.md) | Gate G complete, live deliveries verified, consent repair verified | 8.1 |
-| [ADR-026 · Six-digit invitations and protocol eligibility](ADR-026.md) | Gate J active, zero grants at activation | 8.1.8 |
+| [ADR-026 · Six-digit invitations and protocol eligibility](ADR-026.md) | Gate J active, zero issue allowances and no invitations at activation | 8.1.8 |
 
 ## Owner decisions and working assumptions
 

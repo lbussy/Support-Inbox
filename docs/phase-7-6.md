@@ -1,6 +1,6 @@
 # Phase 7.6 · WsprryPi direct uploads
 
-For Phase 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over.
+For Phase 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Unrestricted public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over.
 
 ## One deployable artifact
 

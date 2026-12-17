@@ -18,6 +18,6 @@ Both clients use separate temporary links for the original age ciphertext and v1
 
 ## Remaining boundaries
 
-No live browser CORS exchange, Pi hardware trial, production signature publication, or deployment occurred. Older strict clients may reject the optional signed field. Coordinate compatible versions, approved origins, issue allowances, and package verification before any cutover. Keep the existing beta issuer intact. Activation requires Gate J and retirement requires separate approval.
+Gate G covered local integration. The [subsequent controlled beta](phase-8-1.md#activation-result) uses Pi-side HTTPS from the ordinary HTTP LAN console and the standalone SSH client. The [legacy issuer URLs](phase-8-1.md#legacy-issuer-retirement) are offline.
 
-The [pilot](phase-7-6.md#live-execution) does not establish hostile-client storage bounds or Free CPU qualification. Public intake remains disabled. QRSSMac qualification remains open.
+The [pilot](phase-7-6.md#live-execution) does not establish hostile-client storage bounds or Free CPU qualification. Unrestricted public intake remains disabled. QRSSMac qualification remains open.

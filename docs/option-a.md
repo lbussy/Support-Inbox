@@ -1,12 +1,12 @@
 # Option A · Local qualification report
 
-For Phase 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over. Earlier session deployment instructions and digests below are historical.
+For Phase 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Unrestricted public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over. Earlier session deployment instructions and digests below are historical.
 
 The production candidate revision passed the four offline rehearsals with shared model source SHA-256 `5cfd003169c2d361e3a6535fd1325b0f7cf97e77b67978462f1b2c57d4658614`. This identifies the regression model only.
 
 The [Phase 7.6](phase-7-6.md) shared ledger and provider changes passed both project rehearsals with offline Worker source SHA-256 `c9f12b495ffe236b34904be8a682f80b8792c63fc635ba4bce2ba7d32a58fc7a`. This digest excludes the separate upload bundle.
 
-**15 December 2026 · Gate B only.** The [current plan](implementation-plan.md) and [ADR-019](decisions/ADR-019.md) replace the [Phase 7.3 single-ledger rehearsal](phase-7-worker.md) for future work. Each project runs the same code with a distinct identity and allocation. All results below use synthetic input and local storage. Public intake remains disabled.
+**15 December 2026 · Gate B only.** The [current plan](implementation-plan.md) and [ADR-019](decisions/ADR-019.md) replace the [Phase 7.3 single-ledger rehearsal](phase-7-worker.md) for future work. Each project runs the same code with a distinct identity and allocation. All results below use synthetic input and local storage. Unrestricted public intake remains disabled.
 
 The [ADR-022](decisions/ADR-022.md) rerun used Worker source SHA-256 `70a28b161fcbf966ee6b873288be71f5da83301edc99167aa490c6b9df28e162`. The historical digests below describe older layouts. The new pilot reproduced the same counts. No stored pairs, credentials, or cursors were migrated.
 

@@ -51,7 +51,7 @@ See [storage accounting](../../docs/storage-abuse-prevention.md), [cost limits](
 
 ## Phase 7.6 controlled beta
 
-For Phase 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over.
+For Phase 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Unrestricted public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over.
 
 The [issuer](src/direct.mjs) adapts the [WsprryPi implementation](../../Development/Qualification/worker.mjs) under its [MIT license](../../Development/Qualification/LICENSE-WsprryPi.md). The [default template](candidate.template.json) is disabled with no routes or open issues.
 

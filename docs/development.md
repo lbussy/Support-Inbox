@@ -77,7 +77,7 @@ To simulate delays or failures, supply a different `SampleSource` to the inbox i
 
 ### What a real producer still needs
 
-Start with the [producer comparison](existing-project-integration.md) and [contract index](../Contracts/README.md). Document the native export format, consent, manifest, and failure modes. Specify a versioned receipt, project-specific recipient, trusted declaration binding, byte ceilings, and safe archive rules. Generate synthetic valid, malformed, and cross-project examples and compare them with the producing implementation. Preserve local export throughout. The sample outcomes are display values and provide no verification. Public intake remains disabled pending [storage qualification](storage-abuse-prevention.md) and [Free-plan qualification](cloudflare-free-budget.md).
+Start with the [producer comparison](existing-project-integration.md) and [contract index](../Contracts/README.md). Document the native export format, consent, manifest, and failure modes. Specify a versioned receipt, project-specific recipient, trusted declaration binding, byte ceilings, and safe archive rules. Generate synthetic valid, malformed, and cross-project examples and compare them with the producing implementation. Preserve local export throughout. The sample outcomes are display values and provide no verification. Unrestricted public intake remains disabled pending [storage qualification](storage-abuse-prevention.md) and [Free-plan qualification](cloudflare-free-budget.md).
 
 ## Testing an encrypted producer
 

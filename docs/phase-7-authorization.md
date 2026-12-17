@@ -1,6 +1,6 @@
 # Phase 7 · Bounded execution and authorization plan
 
-For Phase 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over. Earlier session deployment instructions and digests below are historical.
+For Phase 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Unrestricted public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over. Earlier session deployment instructions and digests below are historical.
 
 The [Phase 7.6 live test](phase-7-6.md#live-execution) used separate authorization for two synthetic direct uploads and readback. That authorization is exhausted. The [Gate I cleanup](#phase-78-cleanup) preserved the disabled direct Worker. No beta cutover, public intake, or paid service was enabled.
 

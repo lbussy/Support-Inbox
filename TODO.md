@@ -13,14 +13,14 @@
 | 6 | ✅ | Dropbox discovery and read-only intake |
 | 7 | ⏳ | Cloudflare upload coordination and storage qualification |
 | 8 | ✅ | WsprryPi producer integration (local Gate G) |
-| 8.1 | ✅ | WsprryPi controlled beta activated with zero grants · retirement deferred |
+| 8.1 | ✅ | WsprryPi controlled beta activated with zero issue allowances and no invitations · legacy issuer URLs retired |
 | 9 | ▧ | QRSSMac producer integration |
 | 10 | ▧ | Retention, cleanup, and maintenance |
 | 11 | ▧ | Release qualification |
 
 ### Phase 7 progress — WsprryPi first
 
-The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorization.md#phase-78-cleanup) are complete. The [7.9 review](docs/decisions/ADR-020.md#phase-79-wsprrypi-decision) is complete. [Phase 8 local integration](docs/phase-8.md) is complete under Gate G. Intake remains disabled.
+The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorization.md#phase-78-cleanup) are complete. The [7.9 review](docs/decisions/ADR-020.md#phase-79-wsprrypi-decision) is complete. [Phase 8 local integration](docs/phase-8.md) is complete under Gate G. The [controlled beta](docs/phase-8-1.md#activation-result) is active. Unrestricted public intake remains disabled.
 
 - ✅ 7.1 Local coordinator simulation
 - ✅ 7.2 Read-only account discovery (Gate C)
@@ -57,7 +57,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 
 - ✅ Reconcile the signed browser handoff and digest-pinned SSH package with the direct issuer.
 - ✅ Verify explicit issue upload consent, both client paths, manual fallback, signed configuration, and operator guidance locally.
-- ▧ Deployment, activation, tester communication, and retirement of the existing issuer remain outside Gate G.
+- ▧ Update the separate WsprryPi operator manual and coordinate tester communication before distributing current commands. Tester access requires separate approval.
 
 ### Phase 8.1 — WsprryPi activation
 
@@ -81,7 +81,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
   - ✅ Gate J preflight · Confirmed capacity and the closed legacy File Request, staged signed recovery, verified all three hosted packages, and resumed five-minute read-only monitoring.
   - ✅ Verified generation 7, denial controls, and Cloudflare credential revocation. No PIN, upload link, or diagnostic transfer was issued.
   - ⏳ First disposable Dropbox capacity check returned HTTP 400. Immediate revocation is unconfirmed for that attempt. The successful retry was revoked. See [access reconciliation](docs/phase-8-1.md#activation-result).
-- ▧ 8.1.9 · Retire obsolete resources only with separate approval.
+- ✅ 8.1.9 · [Retired legacy issuer URLs](docs/phase-8-1.md#legacy-issuer-retirement). Verified shutdown, replacement packages, and signed policy. Preserved recovery state.
 
 ### Option A — original offline baseline complete
 
@@ -94,7 +94,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 
 ### Deferred and separately authorized work
 
-- ✅ [Controlled beta cutover](docs/phase-8-1.md#activation-result) completed without tester access. Retirement remains separate.
+- ✅ [Controlled beta cutover](docs/phase-8-1.md#activation-result) completed without tester access. Legacy endpoint retirement followed in 8.1.9.
 - ▧ Qualify QRSSMac after its account exists. Repeat Gate C and the independent provider campaign, then verify combined limits before closing Phase 7.
 - ▧ WsprryPi distribution work outside support qualification. Validate [Cloudflare HTTPS redirects to GitHub-hosted APT releases](docs/decisions/ADR-021.md) and keep signing separate.
 
