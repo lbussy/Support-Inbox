@@ -4,7 +4,7 @@ Support Inbox is a native macOS menu bar utility for reviewing diagnostic submis
 
 ## Current status
 
-**WsprryPi intake is closed.** Use local export only. [Both live verification transfers passed](docs/phase-8-1.md#gate-j-verification-attempt). The [browser consent repair](docs/phase-8-1.md#browser-consent-repair) passed review. [Activation preflight is blocked](docs/phase-8-1.md#activation-preflight).
+**[WsprryPi controlled beta is active](docs/phase-8-1.md#activation-result).** Activation granted no invitations or issue allowances. Use local export without an explicit grant. The [invitation workflow](docs/invitations.md) requires a protocol 2 client. The legacy Dropbox File Request is closed.
 
 Open **Settings → Accounts** to try [read-only Dropbox discovery](docs/dropbox-integration.md) with local samples. The default build uses samples. The [controlled beta reader](docs/phase-8-1.md) requires separate configuration and approval. Downloaded pairs require independent verification.
 
@@ -18,7 +18,7 @@ See the [documentation index](docs/README.md), [implementation plan](docs/implem
 
 ## Research handoff
 
-The single-request streaming experiment exceeded the Cloudflare Free CPU budget. The [bounded session simulation](docs/upload-qualification.md) passed local checks. Provider and Free-plan qualification remain open. This repository contains engineering notes and an offline development lab. No production intake service or application release is available.
+The single-request streaming experiment exceeded the Cloudflare Free CPU budget. The [bounded session simulation](docs/upload-qualification.md) passed local checks. Provider and Free-plan qualification remain open. This repository contains engineering notes and an offline development lab. The WsprryPi controlled beta uses direct Dropbox links under the [approved exception](docs/decisions/ADR-020.md). Unrestricted public intake remains disabled. There is no public application release.
 
 - [Producer contracts, security requirements, and recovery](docs/wsprrypi-qualification.md)
 - [Benchmark methodology, results, and qualification gates](docs/qualification-evidence.md)

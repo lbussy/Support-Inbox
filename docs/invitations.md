@@ -1,6 +1,6 @@
-# WsprryPi invitations · Local Gate B implementation
+# WsprryPi invitations · Controlled beta
 
-[ADR-026](decisions/ADR-026.md) defines the policy. This implementation has only run offline. Gate J remains paused. The deployed issuer, grants, previous File Request, signed production policy, installed applications, and station are outside this work.
+[ADR-026](decisions/ADR-026.md) defines the policy. [Gate J activation](phase-8-1.md#activation-result) verified the deployed denial controls and Mac monitoring. Live invitation delivery remains untested.
 
 ## Operator workflow
 
@@ -26,7 +26,7 @@ The generic denial is 403. Creation conflicts return 409. Excess attempts or exh
 
 ## Authority and accounting
 
-The [Worker](../Services/Cloudflare/src/direct.mjs) uses three distinct, independently random 256-bit secrets encoded as lowercase hex. `PIN_ADMIN` permits creation and revocation, `PIN_READER` permits status lookup, and `PIN_KEY` is used only on the Worker for domain-separated keyed verifiers. The Mac uses application-restricted login Keychain services `SupportInbox.development.dropbox.invitation.admin` and `SupportInbox.development.dropbox.invitation.status` under the existing reader namespace. No credentials were provisioned. Do not reuse Dropbox tokens, deploy secrets in a template, or log HTTP headers or bodies. Rotate the verifier only after reconciling outstanding invitations and the reuse history.
+The [Worker](../Services/Cloudflare/src/direct.mjs) uses three distinct, independently random 256-bit secrets encoded as lowercase hex. `PIN_ADMIN` permits creation and revocation, `PIN_READER` permits status lookup, and `PIN_KEY` is used only on the Worker for domain-separated keyed verifiers. The Mac uses application-restricted login Keychain services `SupportInbox.development.dropbox.invitation.admin` and `SupportInbox.development.dropbox.invitation.status` under the existing reader namespace. Gate J provisioned these credentials separately from the Dropbox reader. Do not reuse Dropbox tokens, deploy secrets in a template, or log HTTP headers or bodies. Rotate the verifier only after reconciling outstanding invitations and the reuse history.
 
 The [ledger](../Services/Cloudflare/src/invitations.mjs) uses the existing direct-beta Durable Object and issue/day counters. There is one active PIN, valid for 24 elapsed hours from creation or until the first successful redemption, whichever comes first. Revocation, shutdown, or superseding policy can block use earlier. Refuse creation before reserving capacity if the policy cannot cover a full day. A successful ledger redemption consumes the PIN even if delivery later fails. Five failed guesses per provider-derived network source or ten across the project block further guesses in a rolling 30-minute window. Failed guesses survive invitation replacement. Throttling can deny service to legitimate users. The PIN is a short possession code.
 
@@ -40,7 +40,7 @@ Redemption atomically consumes the PIN and records the binding before obtaining 
 
 The beta Worker requires `POLICY_GENERATION` and `POLICY_EXPIRES` (Unix milliseconds) alongside the reconciled budget and secrets. A newer observed generation invalidates older active invitations. The ledger rejects rollback. Shutdown blocks creation and redemption. Properly configured status and revocation can still access the same ledger. The repository template remains disabled without secrets or public routes.
 
-The existing empty issue POST cannot distinguish an old standalone client from a new client. Keep issue allowances closed pending producer compatibility evidence and an explicit decision about that residual risk. Do not treat protocol negotiation as caller authentication. Reconcile copied legacy Dropbox File Request URLs, capacity, production secrets, and signed recovery separately before any renewed Gate J decision.
+The existing empty issue POST cannot distinguish an old standalone client from a new client. Keep issue allowances closed pending an explicit decision about that residual risk. Do not treat protocol negotiation as caller authentication. The legacy request was confirmed closed during activation. Recheck capacity and outstanding liabilities before granting access.
 
 ## Offline verification
 
@@ -60,7 +60,7 @@ The local WsprryPi candidate on `codex/support-invitations-protocol` starts at `
 
 The Support Inbox policy checker accepted the exact synthetic Ed25519 fixtures at their test clock. Generation 32 requires protocol 2 with the pinned issuer and no File Request. Generation 33 disables both paths with minimum 1. Both use the example application baseline `3.2.0`. These fixtures do not establish production settings. The offline direct suite passed again with the reconstructed uploader. No wire change was needed.
 
-WsprryPi reported passing browser, SSH, and missing-age tests. Support Inbox did not independently repeat those producer suites. The following closeout supersedes the candidate pin. The separate SSH and station generation histories cannot identify prior generations seen only by the other client. Keep Gate J paused and both allowance types closed.
+WsprryPi reported passing browser, SSH, and missing-age tests. Support Inbox did not independently repeat those producer suites. The following closeout supersedes the candidate pin. The separate SSH and station generation histories cannot identify prior generations seen only by the other client. Both access paths remained closed through producer integration.
 
 ## Final Gate G evidence
 
@@ -68,9 +68,9 @@ On 17 December 2026 WsprryPi reported integrating [the invitation implementation
 
 Support Inbox verified both returned builds against SHA-256 `1a105486c4b9617bc58fb821674f03867a24a030c7bcf3d90370c4f0e169a11f`. Both passed ZIP integrity checks and contained marker `v2` and version `4.0.0-rc.2.2-devel+387897fd`. The merged and embedded uploaders match the [Gate B test pin](../Services/Cloudflare/test-direct.sh) `ec766589d482e09748e0d9df2e06e31d9eff2d66b3db7c878c11d3dbf840ff79`. The previous candidate digest is superseded. This reconciles the offline evidence without claiming live delivery.
 
-Publish only `support-1a105486c4b9617bc58fb821674f03867a24a030c7bcf3d90370c4f0e169a11f.pyz` after authorization. Verify hosted bytes before use. Both command forms verify the same digest before execution. Use an authorized issue number or `--invitation` alone with interactive PIN entry. Neither the example issue nor the placeholder host authorizes a destination.
+Publish only `support-1a105486c4b9617bc58fb821674f03867a24a030c7bcf3d90370c4f0e169a11f.pyz` after authorization. Gate J verified hosted bytes before use. Both command forms verify the same digest before execution. Use an authorized issue number or `--invitation` alone with interactive PIN entry. Neither the example issue nor the placeholder host authorizes a destination.
 
-Before tester rollout, separately update the WsprryPi operator manual at `docs/User_Interface/Maintenance/support_bundle.md` and `docs/Support/index.md` for paired uploads, consent, private PIN entry, both SSH forms, and uncertain delivery. Review screenshots and render Sphinx. See the [activation request](phase-8-1.md#remaining-activation-checks).
+Before tester rollout, separately update the WsprryPi operator manual at `docs/User_Interface/Maintenance/support_bundle.md` and `docs/Support/index.md` for paired uploads, consent, private PIN entry, both SSH forms, and uncertain delivery. Review screenshots and render Sphinx. See the [activation result](phase-8-1.md#activation-result).
 
 ## Long-lived policy
 

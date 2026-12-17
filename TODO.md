@@ -13,7 +13,7 @@
 | 6 | ✅ | Dropbox discovery and read-only intake |
 | 7 | ⏳ | Cloudflare upload coordination and storage qualification |
 | 8 | ✅ | WsprryPi producer integration (local Gate G) |
-| 8.1 | ⏳ | WsprryPi controlled beta activation · live deliveries verified, consent repair verified |
+| 8.1 | ✅ | WsprryPi controlled beta activated with zero grants · retirement deferred |
 | 9 | ▧ | QRSSMac producer integration |
 | 10 | ▧ | Retention, cleanup, and maintenance |
 | 11 | ▧ | Release qualification |
@@ -71,14 +71,16 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ [Select shared Pi-side delivery](docs/decisions/ADR-025.md) with the normal HTTP LAN console.
 - ✅ 8.1.6 · [Shared uploader merged at 710aac7e](docs/phase-8-1.md#gate-g-result). CI passed 29/29 and two local package builds matched.
 - ✅ 8.1.7 · [Both live paths verified](docs/phase-8-1.md#gate-j-verification-attempt), including case separation, restart, and closure. Anonymous fallback reached the manual redirect without uploading. [Browser consent repair verified](docs/phase-8-1.md#browser-consent-repair).
-- ⏳ 8.1.8 · [Gate J paused](docs/phase-8-1.md#remaining-activation-checks) · Zero issue allowances and zero active invitations.
+- ✅ 8.1.8 · [Gate J activation](docs/phase-8-1.md#activation-result) · Zero issue allowances and zero active invitations.
   - ✅ Select [six-digit anonymous invitations and protocol eligibility](docs/decisions/ADR-026.md).
   - ✅ [WsprryPi local candidate](docs/invitations.md#producer-return) · Reviewed the producer handoff and verified both SSH command forms, the synthetic protocol and recovery policies, and Worker compatibility offline.
   - ✅ Support Inbox · [Gate B local implementation](docs/invitations.md) covers invitation management, atomic redemption, shared quotas, anonymous pairing, protocol checks, and synthetic uploader interoperability.
   - ✅ [Gate G integrated](docs/invitations.md#final-gate-g-evidence) · devel `387897fd`, 29/29 CI jobs, both final packages verified, and shared uploader matched Gate B.
   - ✅ Gate B · [24-hour single-use PINs and 2099 policy](docs/invitations.md#long-lived-policy) verified offline with the merged console validator and packaged SSH verifier. Signing changes and key rotation are on demand.
   - ▧ Before tester rollout, coordinate the separate operator manual, screenshots, and Sphinx build. Resolve legacy caller risk before granting issue access.
-  - ▧ Reconcile legacy File Request access, signed recovery, protocol 1 exclusion, protocol 2 acceptance, package pin, and capacity. Obtain renewed Gate J approval with zero active PINs and zero issue allowances.
+  - ✅ Gate J preflight · Confirmed capacity and the closed legacy File Request, staged signed recovery, verified all three hosted packages, and resumed five-minute read-only monitoring.
+  - ✅ Verified generation 7, denial controls, and Cloudflare credential revocation. No PIN, upload link, or diagnostic transfer was issued.
+  - ⏳ First disposable Dropbox capacity check returned HTTP 400. Immediate revocation is unconfirmed for that attempt. The successful retry was revoked. See [access reconciliation](docs/phase-8-1.md#activation-result).
 - ▧ 8.1.9 · Retire obsolete resources only with separate approval.
 
 ### Option A — original offline baseline complete
@@ -92,7 +94,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 
 ### Deferred and separately authorized work
 
-- ▧ [Beta cutover](docs/decisions/ADR-020.md) after qualification. Update browser configuration and pinned SSH commands, preserve receipt v1 and local export, and obtain activation and retirement approvals separately.
+- ✅ [Controlled beta cutover](docs/phase-8-1.md#activation-result) completed without tester access. Retirement remains separate.
 - ▧ Qualify QRSSMac after its account exists. Repeat Gate C and the independent provider campaign, then verify combined limits before closing Phase 7.
 - ▧ WsprryPi distribution work outside support qualification. Validate [Cloudflare HTTPS redirects to GitHub-hosted APT releases](docs/decisions/ADR-021.md) and keep signing separate.
 

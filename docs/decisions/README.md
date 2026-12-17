@@ -27,9 +27,9 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-021 · Cloudflare front end for GitHub-hosted APT releases](ADR-021.md) | Hosting split selected, routing proposed | Separate WsprryPi distribution work |
 | [ADR-022 · One Dropbox App Folder per project](ADR-022.md) | Isolation reviewed, live writes blocked | 7 |
 | [ADR-023 · Temporary WsprryPi qualification endpoint](ADR-023.md) | Temporary endpoint removed | 7 |
-| [ADR-024 · WsprryPi controlled beta activation](ADR-024.md) | Recovery verified, activation pending | 8.1 |
+| [ADR-024 · WsprryPi controlled beta activation](ADR-024.md) | Controlled beta active | 8.1 |
 | [ADR-025 · Shared Pi-side uploads](ADR-025.md) | Gate G complete, live deliveries verified, consent repair verified | 8.1 |
-| [ADR-026 · Six-digit invitations and protocol eligibility](ADR-026.md) | Gate B and Gate G complete, Gate J paused | 8.1.8 |
+| [ADR-026 · Six-digit invitations and protocol eligibility](ADR-026.md) | Gate J active, zero grants at activation | 8.1.8 |
 
 ## Owner decisions and working assumptions
 
