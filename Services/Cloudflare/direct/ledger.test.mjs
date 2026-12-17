@@ -2,7 +2,7 @@
 // database reopen. workerd separately exercises the serialized RPC boundary.
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { configured, currentGrant, operation, reserve, transition, pairBytes } from "../src/invitations.mjs";
+import { configured, currentGrant, operation, reserve, transition } from "../src/invitations.mjs";
 
 const file = "sqlite/invitation-test.sqlite";
 let db = new DatabaseSync(file);
@@ -11,10 +11,10 @@ const sql = {exec(query, ...args) {
   return {toArray: () => rows};
 }};
 const settings = {CLIENT_PROTOCOL:"2", POLICY_GENERATION:"7", POLICY_EXPIRES:"12345", PIN_ADMIN:"a".repeat(64), PIN_READER:"b".repeat(64),
-  PIN_KEY:"c".repeat(64),PAIR_BUDGET_BYTES:String(3*pairBytes)};
+  PIN_KEY:"c".repeat(64)};
 assert(configured(settings));
 for (const invalid of [{CLIENT_PROTOCOL:"1"},{CLIENT_PROTOCOL:undefined},{PIN_READER:settings.PIN_ADMIN},
-  {PAIR_BUDGET_BYTES:"0"},{PAIR_BUDGET_BYTES:String(201*1024*1024)}]) {
+  {POLICY_GENERATION:"0"}]) {
   assert(!configured({...settings,...invalid}));
 }
 
@@ -30,11 +30,12 @@ for (const change of [{pin:1},{pin:"１２３４５６"},{pin:"000001 "},{case_i
 let now = Date.UTC(2026,11,16,23,55);
 const policyEnd = Date.parse("2099-12-31T23:59:59Z");
 const day = 86_400_000;
-const run = op => transition(sql,op,now,2,3*pairBytes,7,policyEnd);
+const run = op => transition(sql,op,now,7,policyEnd);
 const create = {action:"create",id,verifier:op.verifier};
+db.exec("CREATE TABLE counts (name TEXT PRIMARY KEY, used INTEGER NOT NULL); INSERT INTO counts VALUES ('reserved:pairs',7),('day:2026-12-16',2)");
 assert.equal(run(create).status,201);
-assert(reserve(sql,2,now,"123",2,3*pairBytes));
-assert(!reserve(sql,2,now,"123",2,3*pairBytes));
+assert(reserve(sql,"123",1));
+assert(!reserve(sql,"123",1));
 db.close();
 db = new DatabaseSync(file);
 now += day-1;
@@ -46,7 +47,7 @@ assert.equal(run({...create,id:crypto.randomUUID()}).status,409);
 const next = await parse({...valid,pin:"002000"});
 const nextID = crypto.randomUUID();
 assert.equal(run({...create,id:nextID,verifier:next.verifier}).status,201);
-assert(!reserve(sql,2,now,"123",2,3*pairBytes));
+assert(!reserve(sql,"123",1));
 const issued = now;
 now += day-1;
 const consumed = run(next);
@@ -58,9 +59,18 @@ db.close();
 db = new DatabaseSync(file);
 assert.equal(run(next).status,403);
 assert.equal(run({action:"revoke",id:nextID}).data.state,"consumed");
-assert.equal(db.prepare("SELECT used FROM counts WHERE name='reserved:pairs'").get().used,3);
+assert.equal(db.prepare("SELECT used FROM counts WHERE name='reserved:pairs'").get().used,7);
+assert.equal(db.prepare("SELECT used FROM counts WHERE name='day:2026-12-16'").get().used,2);
+for (let n=0;n<10;n++) {
+  const fresh = {...create,id:crypto.randomUUID(),verifier:crypto.randomUUID()};
+  assert.equal(run(fresh).status,201);
+  assert.equal(run({action:"revoke",id:fresh.id}).data.state,"revoked");
+}
+assert(!reserve(sql,"123",1));
+assert(reserve(sql,"124",1));
+assert.equal(db.prepare("SELECT used FROM counts WHERE name='reserved:pairs'").get().used,7);
 db.close();
-console.log("Invitation protocol, expiry, shared budgets, restart and rollover passed");
+console.log("Invitation protocol, expiry, legacy counter preservation, restart and rollover passed");
 
 // A pre-upgrade PIN must keep its stored 30-minute deadline after a restart.
 const legacyFile = "sqlite/legacy-invitation.sqlite";
@@ -79,8 +89,8 @@ db.close();
 
 // The guess limiter has its own rolling window independent of the PIN.
 db = new DatabaseSync(":memory:");
-assert.equal(transition(sql,create,now,1,pairBytes,7,now+day-1).status,403);
-assert.equal(transition(sql,create,now,1,pairBytes,7,now+day).data.expires,now+day);
+assert.equal(transition(sql,create,now,7,now+day-1).status,403);
+assert.equal(transition(sql,create,now,7,now+day).data.expires,now+day);
 for (let i=0;i<5;i++) assert.equal(run(next).status,403);
 now += 1_799_999;
 assert.equal(run(op).status,429);
@@ -124,10 +134,10 @@ assert.equal(recoverAfter(far.generation).MODE,"disabled");
 assert.throws(()=>recoverAfter(recovery.generation));
 db = new DatabaseSync(":memory:");
 assert.equal(run(create).status,201);
-assert.equal(transition(sql,{action:"status",id},now,2,3*pairBytes,8,now+1000).data.state,"revoked");
+assert.equal(transition(sql,{action:"status",id},now,8,now+1000).data.state,"revoked");
 assert.equal(run(op).status,403);
 assert(!currentGrant(sql,7,now+1000,now));
 assert(currentGrant(sql,8,now+1000,now));
-assert.equal(transition(sql,op,now,2,3*pairBytes,8,now).status,403);
+assert.equal(transition(sql,op,now,8,now).status,403);
 db.close();
 console.log("Signed protocol 2, disabled recovery, expiry and rollback checks passed");

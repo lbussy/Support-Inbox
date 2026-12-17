@@ -1,5 +1,9 @@
 # Support Inbox TODO
 
+**17 December 2026 · Owner decision for support submissions.** Do not check Dropbox account space, request a temporary quota grant, or require a fresh storage reading before opening intake, issuing invitations, or accepting submissions. This supersedes earlier preflight and admission instructions. Keep project limits and existing access controls. If Dropbox rejects a write, report the failure and preserve the local export.
+
+**WsprryPi controlled beta update.** The deployed Worker no longer applies daily or cumulative submission limits to invitation or issue requests. Keep the historical counters, per-issue allowances, single-use PINs, expiry, guess limits, and per-artifact checks. Earlier references to daily slots and pair reservations describe previous policy. Generation 9 uses protocol 2 with a nonrestrictive required SemVer field (`0.0.0-0`). Keep issue access closed until the shared producer and Worker enforce protocol 2 for issue requests (Option B).
+
 ▧ Open · ⏳ In progress · ✅ Complete
 
 | Phase | Status | Work |
@@ -36,7 +40,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
     - ✅ Verified the new WsprryPi App Folder registration, callback, branding, and relocation.
     - ✅ Verified exact writer and reader scopes and concurrent metadata access. No tokens retained.
     - ✅ Created `_Qualification/Incoming/` locally. Fresh reader and writer grants returned the same Dropbox folder ID.
-  - ✅ 7.4.5 [Assessed access isolation and mixed-account risks](docs/phase-7-authorization.md#phase-745-isolation-assessment). Require fresh capacity evidence, bounded beta and unrelated usage, and owner review of writer access before live testing.
+  - ✅ 7.4.5 [Assessed access isolation and mixed-account risks](docs/phase-7-authorization.md#phase-745-isolation-assessment). The assessment originally required fresh capacity evidence, bounded beta and unrelated usage, and owner review of writer access before live testing.
 - ✅ 7.5 WsprryPi preparation and isolated deployment
   - ✅ Gate B · [Single-project adapter and offline regression review](docs/option-a.md#phase-75-wsprrypi-only-rehearsal).
   - ✅ 7.5.E1 · Gate C read-only account refresh.
@@ -74,14 +78,16 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ 8.1.8 · [Gate J activation](docs/phase-8-1.md#activation-result) · Zero issue allowances and zero active invitations.
   - ✅ Select [six-digit anonymous invitations and protocol eligibility](docs/decisions/ADR-026.md).
   - ✅ [WsprryPi local candidate](docs/invitations.md#producer-return) · Reviewed the producer handoff and verified both SSH command forms, the synthetic protocol and recovery policies, and Worker compatibility offline.
-  - ✅ Support Inbox · [Gate B local implementation](docs/invitations.md) covers invitation management, atomic redemption, shared quotas, anonymous pairing, protocol checks, and synthetic uploader interoperability.
+  - ✅ Support Inbox · [Gate B local implementation](docs/invitations.md) covers invitation management, atomic redemption, guess throttling, anonymous pairing, protocol checks, and synthetic uploader interoperability.
   - ✅ [Gate G integrated](docs/invitations.md#final-gate-g-evidence) · devel `387897fd`, 29/29 CI jobs, both final packages verified, and shared uploader matched Gate B.
   - ✅ Gate B · [24-hour single-use PINs and 2099 policy](docs/invitations.md#long-lived-policy) verified offline with the merged console validator and packaged SSH verifier. Signing changes and key rotation are on demand.
   - ▧ Before tester rollout, coordinate the separate operator manual, screenshots, and Sphinx build. Resolve legacy caller risk before granting issue access.
   - ✅ Gate J preflight · Confirmed capacity and the closed legacy File Request, staged signed recovery, verified all three hosted packages, and resumed five-minute read-only monitoring.
-  - ✅ Verified generation 7, denial controls, and Cloudflare credential revocation. No PIN, upload link, or diagnostic transfer was issued.
-  - ⏳ First disposable Dropbox capacity check returned HTTP 400. Immediate revocation is unconfirmed for that attempt. The successful retry was revoked. See [access reconciliation](docs/phase-8-1.md#activation-result).
+  - ✅ Verified generation 7, denial controls, and Cloudflare credential revocation. No PIN, upload link, or diagnostic transfer was issued during generation 7 activation.
+  - Historical record only, no retry. First disposable Dropbox capacity check returned HTTP 400. Immediate revocation is unconfirmed for that attempt. The successful retry was revoked. See [access reconciliation](docs/phase-8-1.md#activation-result).
 - ✅ 8.1.9 · [Retired legacy issuer URLs](docs/phase-8-1.md#legacy-issuer-retirement). Verified shutdown, replacement packages, and signed policy. Preserved recovery state.
+- ✅ [Live rc.2.3 invitation](docs/phase-8-1.md#live-invitation-verification) · Removed beta count ceilings, verified one anonymous delivery, and completed authenticated inspection.
+- ▧ Option B · Keep issue allowances closed until protocol 2 issue requests are implemented and verified on both sides.
 
 ### Option A — original offline baseline complete
 

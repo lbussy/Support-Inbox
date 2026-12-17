@@ -20,15 +20,19 @@ const modules = names => names.map(n => '(name="'+n+'.mjs",esModule=embed "'+n+'
 const expires = new Date(Date.now()+300000).toISOString();
 const issues = JSON.stringify(JSON.stringify({123:{limit:2,expires},124:{limit:1,expires:'2000-01-01'},125:{limit:1,expires}}));
 const token = random(), access = random(), admin = random(), reader = random();
+// Beta must ignore stale one-pair limits. The PIN fixture omits both
+// obsolete bindings, while qualification retains its two-request cap.
 const services = ['disabled','qualification','beta','pin'].map(mode=>`
 (name="${mode}",worker=(${flags},modules=[${modules(['issuer'])}],
  durableObjectNamespaces=[(className="Inbox",uniqueKey="direct-${mode}",enableSql=true)],
  durableObjectStorage=(localDisk="files"),bindings=[
  (name="INBOX",durableObjectNamespace="Inbox"),(name="MODE",text="${mode==="pin"?"beta":mode}"),
  (name="BROWSER_ORIGINS",json=${JSON.stringify(JSON.stringify(["https://pi.test"]))}),
- (name="OPEN_ISSUES",json=${issues}),(name="DAILY_LIMIT",text="${mode === 'pin' ? 4 : 2}"),
+ (name="OPEN_ISSUES",json=${issues}),
+ ${mode === 'qualification' ? '(name="DAILY_LIMIT",text="2"),' : ''}
+ ${mode === 'beta' ? '(name="DAILY_LIMIT",text="1"),(name="PAIR_BUDGET_BYTES",text="26230784"),' : ''}
  ${['beta','pin','disabled'].includes(mode) ? `(name="CLIENT_PROTOCOL",text="2"),(name="POLICY_GENERATION",text="7"),
- (name="POLICY_EXPIRES",text="${Date.parse("2099-12-31T23:59:59Z")}"),(name="PAIR_BUDGET_BYTES",text="78692352"),
+ (name="POLICY_EXPIRES",text="${Date.parse("2099-12-31T23:59:59Z")}"),
  (name="PIN_READER",text="${reader}"),(name="PIN_ADMIN",text="${admin}"),(name="PIN_KEY",text="${random()}"),` : ''}
  ${mode === 'beta' || mode === 'pin' ? '(name="DROPBOX_APP_KEY",text="synthetic"),(name="DROPBOX_REFRESH_TOKEN",text="test-refresh")' :
    `(name="ACCESS",text="${access}"),(name="WRITER",text="${token}")`}]))`);

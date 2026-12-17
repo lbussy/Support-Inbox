@@ -130,7 +130,9 @@ async function invitations(env) {
   requireThat(failure.status===503 && !(await failure.text()).includes("https://"));
   requireThat((await redeem(partial.pin)).status===403);
   requireThat((await (await call("status",lost)).json()).state==="consumed");
-  requireThat((await call("create",{id:crypto.randomUUID()})).status === 429);
+  const replacement = await call("create",{id:crypto.randomUUID()});
+  requireThat(replacement.status === 201);
+  await replacement.arrayBuffer();
   for (let i=0;i<2;i++) requireThat((await redeem(pin)).status===403);
   requireThat((await redeem(pin)).status===429);
   for (let i=0;i<5;i++) requireThat((await call("redeem",{...fields,pin},false,"192.0.2.2")).status===403);

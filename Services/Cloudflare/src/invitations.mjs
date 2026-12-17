@@ -1,6 +1,5 @@
 // WsprryPi controlled beta. The SQL adapter runs each transition synchronously
 // in the same transaction and namespace as the original issue counters.
-export const pairBytes = 25 * 1024 * 1024 + 16384;
 const pinLifetimeMs = 24 * 60 * 60 * 1000;
 const attemptWindowMs = 30 * 60 * 1000;
 const one = (sql, query, ...args) => sql.exec(query, ...args).toArray()[0];
@@ -28,9 +27,7 @@ export function configured(env) {
   return env.CLIENT_PROTOCOL === "2" &&
     [env.POLICY_GENERATION,env.POLICY_EXPIRES].every(
       value => /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value))) && [env.PIN_KEY, env.PIN_ADMIN, env.PIN_READER].every(
-    x => typeof x === "string" && secret.test(x)) && new Set([env.PIN_KEY, env.PIN_ADMIN, env.PIN_READER]).size === 3 &&
-    Number.isSafeInteger(Number(env.PAIR_BUDGET_BYTES)) &&
-    Number(env.PAIR_BUDGET_BYTES) >= pairBytes && Number(env.PAIR_BUDGET_BYTES) <= 200 * 1024 * 1024;
+    x => typeof x === "string" && secret.test(x)) && new Set([env.PIN_KEY, env.PIN_ADMIN, env.PIN_READER]).size === 3;
 }
 
 // The wire format is a flat object of ASCII strings. Never let JSON.parse
@@ -80,13 +77,16 @@ export async function operation(request, env, action) {
   return {action, id:data.id, verifier:await keyed(env.PIN_KEY,"pin",pin), pin};
 }
 
-export function reserve(sql, daily, now, issue, limit, budget) {
-  const day = "day:" + new Date(now).toISOString().slice(0,10);
-  const keys = [[day,daily]];
-  if (issue) keys.push(["issue:" + issue,limit]);
-  if (budget !== undefined) keys.push(["reserved:pairs",Math.floor(budget / pairBytes)]);
+// Only the isolated qualification namespace has a daily test allowance.
+// Leave historical beta day and reserved:pairs rows untouched.
+export function reserve(sql, issue, limit, testDaily, now) {
+  const keys = [["issue:" + issue,limit]];
   sql.exec("CREATE TABLE IF NOT EXISTS counts (name TEXT PRIMARY KEY, used INTEGER NOT NULL)");
-  sql.exec("DELETE FROM counts WHERE name LIKE 'day:%' AND name <> ?", day);
+  if (testDaily !== undefined) {
+    const day = "day:" + new Date(now).toISOString().slice(0,10);
+    keys.push([day,testDaily]);
+    sql.exec("DELETE FROM counts WHERE name LIKE 'day:%' AND name <> ?", day);
+  }
   for (const [key,max] of keys) {
     if (!Number.isSafeInteger(max) || max < 1 ||
         (one(sql,"SELECT used FROM counts WHERE name=?",key)?.used ?? 0) >= max) return false;
@@ -112,7 +112,7 @@ export function currentGrant(sql, generation, deadline, now) {
     one(sql,"SELECT generation FROM policy WHERE singleton=1")?.generation === generation;
 }
 
-export function transition(sql, op, now, daily, budget, generation, deadline) {
+export function transition(sql, op, now, generation, deadline) {
   if (!acceptGeneration(sql,generation)) return {status:403};
   if (["create","redeem"].includes(op.action) && !(deadline > now)) return {status:403};
   sql.exec("CREATE TABLE IF NOT EXISTS invitations (id TEXT PRIMARY KEY, verifier TEXT UNIQUE, expires INTEGER, state TEXT, case_id TEXT, artifact_id TEXT, generation INTEGER, stem TEXT UNIQUE)");
@@ -124,7 +124,6 @@ export function transition(sql, op, now, daily, budget, generation, deadline) {
       return {status:409};
     const expires = now + pinLifetimeMs;
     if (expires > deadline) return {status:403};
-    if (!reserve(sql,daily,now,null,null,budget)) return {status:429};
     sql.exec("INSERT INTO invitations VALUES (?,?,?,'active',NULL,NULL,?,NULL)",op.id,op.verifier,expires,generation);
     return {status:201, data:{id:op.id,expires}};
   }

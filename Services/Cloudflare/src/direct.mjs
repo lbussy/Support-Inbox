@@ -5,19 +5,20 @@ import { DurableObject } from "cloudflare:workers";
 import { acceptGeneration, configured, currentGrant, operation, reserve, transition } from "./invitations.mjs";
 
 export class Inbox extends DurableObject {
-  reserve(issue, limit, dailyLimit, budget, generation, deadline) {
+  // Keep RPC positions compatible with in-flight calls during deployment.
+  reserve(issue, limit, dailyLimit, beta, generation, deadline) {
     return this.ctx.storage.transactionSync(() =>
-      (budget === undefined || (deadline > Date.now() && acceptGeneration(this.ctx.storage.sql, generation))) &&
-      reserve(this.ctx.storage.sql, dailyLimit, Date.now(), issue, limit, budget));
+      (beta === undefined || (deadline > Date.now() && acceptGeneration(this.ctx.storage.sql, generation))) &&
+      reserve(this.ctx.storage.sql, issue, limit, beta === undefined ? dailyLimit : undefined, Date.now()));
   }
 
   current(generation, deadline) {
     return currentGrant(this.ctx.storage.sql, generation, deadline, Date.now());
   }
 
-  invitation(op, daily, budget, generation, deadline) {
+  invitation(op, _daily, _budget, generation, deadline) {
     return this.ctx.storage.transactionSync(() =>
-      transition(this.ctx.storage.sql, op, Date.now(), daily, budget, generation, deadline));
+      transition(this.ctx.storage.sql, op, Date.now(), generation, deadline));
   }
 }
 
@@ -83,12 +84,11 @@ export default {
       return reply(403, "Closed");
     }
     try {
-      const daily = Number(env.DAILY_LIMIT);
-      if (!Number.isSafeInteger(daily) || daily < 1 || daily > 1000) return reply(503,"Invalid quota");
+      const daily = test ? Number(env.DAILY_LIMIT) : undefined;
+      if (test && (!Number.isSafeInteger(daily) || daily < 1 || daily > 1000)) return reply(503,"Invalid quota");
       const quotas = env.INBOX.get(env.INBOX.idFromName(test ? "direct-qualification" : "direct-beta"));
       const upgraded = !test;
       if (upgraded && !configured(env)) return reply(503,"Policy unavailable");
-      const budget = upgraded ? Number(env.PAIR_BUDGET_BYTES) : undefined;
       const generation = Number(env.POLICY_GENERATION);
       const deadline = Number(env.POLICY_EXPIRES);
       if (upgraded && !maintenance && deadline <= Date.now()) return reply(403,"Closed");
@@ -100,7 +100,7 @@ export default {
         const input = await operation(request, env, action);
         if (!input) return reply(403,"Denied");
         const {pin, ...op} = input;
-        const result = await quotas.invitation(op, daily, budget, generation, deadline);
+        const result = await quotas.invitation(op, undefined, undefined, generation, deadline);
         if (result.status >= 400) return reply(result.status,"Denied");
         if (action !== "redeem") {
           return Response.json({...result.data, pin}, {status:result.status,headers:{"Cache-Control":"no-store"}});
@@ -121,7 +121,7 @@ export default {
         }
         if (!Number.isSafeInteger(policy.limit) || policy.limit < 1 || policy.limit > 1000)
           return reply(503,"Invalid quota");
-        if (!await quotas.reserve(issue, policy.limit, daily, budget, generation, deadline)) return reply(429,"Upload allowance exhausted");
+        if (!await quotas.reserve(issue, policy.limit, daily, test ? undefined : true, generation, deadline)) return reply(429,"Upload allowance exhausted");
         stem = issue + "-" + crypto.randomUUID();
       }
       // Both provider operations can span a deadline or a signed policy change.
