@@ -14,6 +14,12 @@ import IntakeCore
     func disable() async throws { status = .notRegistered }
 }
 
+private struct OfflineInvitations: InvitationOperator {
+    let namespace = "offline-shell"
+    func issueInvitation(_ id: UUID) async throws -> String { throw CancellationError() }
+    func invitationState(_ id: UUID, revoke: Bool) async throws -> String { throw CancellationError() }
+}
+
 extension Application {
     static func runChecks(_ app: NSApplication) {
         DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
@@ -113,6 +119,14 @@ extension Application {
             try! await capture(accounts, "beta-dark", .darkAqua, size: NSSize(width: 510, height: 340))
             delegate.dropbox.configured = false
             accounts.close()
+            let invitations = NSWindow(contentViewController: NSHostingController(rootView:
+                Form { InvitationSection(reader: OfflineInvitations()) }.formStyle(.grouped)))
+            invitations.isReleasedWhenClosed = false
+            invitations.title = "Accounts"
+            invitations.makeKeyAndOrderFront(nil)
+            try! await capture(invitations, "invitations", .aqua, size: NSSize(width: 510, height: 245))
+            try! await capture(invitations, "invitations-dark", .darkAqua, size: NSSize(width: 550, height: 245))
+            invitations.close()
             let display = NSWindow(contentViewController: NSHostingController(rootView: StorageView(inbox: inbox)))
             display.isReleasedWhenClosed = false
             display.title = "Storage"

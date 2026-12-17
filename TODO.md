@@ -73,8 +73,9 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ 8.1.7 · [Both live paths verified](docs/phase-8-1.md#gate-j-verification-attempt), including case separation, restart, and closure. Anonymous fallback reached the manual redirect without uploading. [Browser consent repair verified](docs/phase-8-1.md#browser-consent-repair).
 - ⏳ 8.1.8 · [Gate J preflight blocked](docs/phase-8-1.md#activation-preflight) on protocol eligibility and anonymous handoff. Keep issuance closed with zero allowances.
   - ✅ Select [six-digit anonymous invitations and protocol eligibility](docs/decisions/ADR-026.md).
-  - ⏳ [WsprryPi handoff](docs/development/wsprrypi-invitation-handoff.md) · Producer work in progress, verification pending. Scope includes browser and standalone PIN submission, signed `minimum_client_protocol: 2` with unchanged application version, and package regression checks.
-  - ▧ Support Inbox · Implement invitation management, atomic redemption, quotas, anonymous pair discovery, and offline interoperability tests.
+  - ✅ [WsprryPi local candidate](docs/invitations.md#producer-return) · Reviewed the producer handoff and verified both SSH command forms, the synthetic protocol and recovery policies, and Worker compatibility offline.
+  - ✅ Support Inbox · [Gate B local implementation](docs/invitations.md) covers invitation management, atomic redemption, shared quotas, anonymous pairing, protocol checks, and synthetic uploader interoperability.
+  - ▧ Confirm merged devel revision and CI, rebuild and repin the embedded-version SSH package, rerun compatibility checks, and reconcile legacy issue callers. Track the WsprryPi operator manual updates before rollout.
   - ▧ Reconcile legacy File Request access, signed recovery, protocol 1 exclusion, protocol 2 acceptance, package pin, and capacity. Obtain renewed Gate J approval with zero active PINs and zero issue allowances.
 - ▧ 8.1.9 · Retire obsolete resources only with separate approval.
 

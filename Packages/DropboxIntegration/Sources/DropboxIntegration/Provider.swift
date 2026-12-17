@@ -42,7 +42,7 @@ struct Page: Codable, Sendable {
     let has_more: Bool
 }
 
-// Direct WsprryPi uploads use an issue number and an issuer-generated UUID.
+// Direct WsprryPi uploads use an issue number or the anonymous marker and an issuer-generated UUID.
 // Neither component is the artifact identifier inside the receipt.
 func directStem(_ path: String, root: String, project: Project) -> String? {
     let prefix = root + "/"
@@ -51,8 +51,10 @@ func directStem(_ path: String, root: String, project: Project) -> String? {
     guard let suffix = [".tar.gz.age", ".receipt.json"].first(where: { name.hasSuffix($0) }) else { return nil }
     let stem = String(name.dropLast(suffix.count))
     let fields = stem.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
-    guard fields.count == 2, (1...10).contains(fields[0].count), fields[0].first != "0",
-          fields[0].utf8.allSatisfy({ (48...57).contains($0) }),
+    guard fields.count == 2 else { return nil }
+    let issue = (1...10).contains(fields[0].count) && fields[0].first != "0" &&
+        fields[0].utf8.allSatisfy { (48...57).contains($0) }
+    guard issue || fields[0] == "anonymous",
           let uuid = UUID(uuidString: String(fields[1])),
           fields[1] == uuid.uuidString.lowercased() else { return nil }
     return stem

@@ -1,0 +1,95 @@
+import Foundation
+import IntakeSecurity
+
+// Only an authenticated status response may correlate a Dropbox stem with a
+// redemption. The record does not authenticate either file's contents.
+struct InvitationRecord: Decodable, Sendable {
+    let id: String
+    let expires: Int64
+    let state: String
+    let case_id, artifact_id, stem: String?
+
+    func validate(_ pair: DirectSnapshot, for expected: String) throws {
+        guard stem == expected, state == "consumed", pair.issue == nil,
+              let case_id, let artifact_id else { throw SyncError.invalid }
+        try InvitationBinding.check(pair.receipt, caseID: case_id, artifact: artifact_id)
+    }
+}
+
+struct InvitationClient: Sendable {
+    let http: any HTTP
+    let secrets: any Secrets
+
+    private func request(_ action: String, _ id: String, byStem: Bool = false) async throws -> Data {
+        guard let uuid = UUID(uuidString: id), uuid.uuidString.lowercased() == id,
+              let token = try secrets.read(), token.utf8.count == 64,
+              token.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
+              let url = URL(string: "https://support.wsprrypi.net/v1/invitations/" + action)
+        else { throw SyncError.authorization }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode([byStem ? "stem" : "id": id])
+        let reply = try await http.send(req, limit: 512)
+        if action == "create" && reply.status == 409 { throw SyncError.busy }
+        guard reply.status == (action == "create" ? 201 : 200), reply.body.count <= 512
+        else { throw SyncError.invalid }
+        return reply.body
+    }
+
+    func status(_ id: String) async throws -> InvitationRecord {
+        let row = try JSONDecoder().decode(InvitationRecord.self, from: await request("status", id))
+        guard row.id == id else { throw SyncError.invalid }
+        return row
+    }
+
+    func redemption(_ stem: String) async throws -> InvitationRecord {
+        let bytes = try await request("status", stem, byStem: true)
+        let row = try JSONDecoder().decode(InvitationRecord.self, from: bytes)
+        guard row.stem == stem, row.state == "consumed" else { throw SyncError.invalid }
+        return row
+    }
+
+    func create(_ id: String) async throws -> String {
+        struct Issued: Decodable { let id, pin: String }
+        let grant = try JSONDecoder().decode(Issued.self, from: await request("create", id))
+        guard grant.id == id, grant.pin.utf8.count == 6, grant.pin.utf8.allSatisfy({ (48...57).contains($0) })
+        else { throw SyncError.invalid }
+        return grant.pin
+    }
+
+    func revoke(_ id: String) async throws -> InvitationRecord {
+        let row = try JSONDecoder().decode(InvitationRecord.self, from: await request("revoke", id))
+        guard row.id == id, row.state != "active" else { throw SyncError.invalid }
+        return row
+    }
+}
+
+// The Mac reader never needs the Dropbox writer or the PIN verifier key.
+extension BetaReader {
+    private func invitationClient(_ role: String) -> InvitationClient {
+        InvitationClient(http: HTTPS(invitations: true),
+            secrets: Keychain(app: "invitation." + role, account: namespace, loginOnly: true))
+    }
+
+    public func issueInvitation(_ id: UUID) async throws -> String {
+        try await invitationClient("admin").create(id.uuidString.lowercased())
+    }
+
+    public func invitationState(_ id: UUID, revoke: Bool) async throws -> String {
+        let key = id.uuidString.lowercased()
+        let row: InvitationRecord
+        if revoke { row = try await invitationClient("admin").revoke(key) }
+        else { row = try await invitationClient("status").status(key) }
+        switch row.state {
+        case "active":
+            let expiry = Date(timeIntervalSince1970: Double(row.expires) / 1000)
+            return "Active until " + expiry.formatted()
+        case "revoked": return "Revoked"
+        case "expired": return "Expired"
+        case "consumed": return "Redeemed. Check both files before issuing another PIN."
+        default: throw SyncError.invalid
+        }
+    }
+}

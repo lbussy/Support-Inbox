@@ -327,11 +327,14 @@ public actor Discovery {
 public struct DirectCandidate: Identifiable, Sendable {
     public let id: UUID
     let stem: String
-    public var issue: String { String(stem.prefix { $0 != "-" }) }
+    public var invitationStem: String? {
+        stem.hasPrefix("anonymous-") ? String(stem.dropFirst("anonymous-".count)) : nil
+    }
+    public var issue: String? { invitationStem == nil ? String(stem.prefix { $0 != "-" }) : nil }
 }
 
 public struct DirectSnapshot: Sendable {
-    public let issue: String
+    public let issue: String?
     public let receipt, cipher: Data
 }
 
@@ -369,6 +372,12 @@ public struct BetaReader: Sendable {
     }
 
     public func snapshot(_ item: DirectCandidate) async throws -> DirectSnapshot {
-        try await source.snapshot(item)
+        guard let id = item.invitationStem else { return try await source.snapshot(item) }
+        let ledger = InvitationClient(http: HTTPS(invitations: true),
+            secrets: Keychain(app: "invitation.status", account: namespace, loginOnly: true))
+        let row = try await ledger.redemption(id)
+        let pair = try await source.snapshot(item)
+        try row.validate(pair, for: id)
+        return pair
     }
 }

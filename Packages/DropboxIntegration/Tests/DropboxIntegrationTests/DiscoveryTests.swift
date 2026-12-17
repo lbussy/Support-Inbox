@@ -320,9 +320,9 @@ private func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
     #expect(try total(2, 200, 251, qualification: false) == nil)
 }
 
-@Test func legacyDirectPairIsDownloadedOnceForReview() async throws {
+@Test(arguments: ["123", "anonymous"]) func directPairIsDownloadedOnceForReview(prefix: String) async throws {
     try await fixture { root, mock in
-        let stem = "/Incoming/123-12345678-abcd-4abc-b123-123456789abc"
+        let stem = "/Incoming/\(prefix)-12345678-abcd-4abc-b123-123456789abc"
         func direct(_ suffix: String) -> Entry {
             let path = stem + suffix
             let bytes = SampleProvider.bytes(path)
@@ -348,7 +348,9 @@ private func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
         let candidates = try await source.candidates()
         let selected = try #require(candidates.first)
         let copy = try await source.snapshot(selected)
-        #expect(copy.issue == "123")
+        #expect(copy.issue == (prefix == "123" ? "123" : nil))
+        #expect(selected.invitationStem == (prefix == "123" ? nil : "12345678-abcd-4abc-b123-123456789abc"))
+        await #expect(throws: SyncError.changed) { try await source.evidence(project: project, submission: selected.id) }
         #expect(copy.cipher == SampleProvider.bytes(bundle.path))
         #expect(copy.receipt == SampleProvider.bytes(sidecar.path))
         #expect(await mock.downloads == 2)

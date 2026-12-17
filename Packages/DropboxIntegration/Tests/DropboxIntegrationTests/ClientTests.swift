@@ -401,3 +401,50 @@ func syntheticBrowserReturn() async throws {
     #expect(mixed.entries.map(\.path) == ["/Incoming/child"])
     #expect(mixed.cursor == "five" && mixed.has_more)
 }
+
+@Test func invitationManagementAndReceiptBinding() async throws {
+    let script = Script(), secrets = Memory()
+    let client = InvitationClient(http: script, secrets: secrets)
+    let id = UUID().uuidString.lowercased(), artifact = String(repeating: "a", count: 32)
+    let stem = UUID().uuidString.lowercased()
+    let caseID = "0123-4567-89AB"
+    await #expect(throws: SyncError.authorization) { try await client.create(id) }
+    secrets.replace(String(repeating: "a", count: 64))
+    let status = """
+    {"id":"\(id)","expires":123,"stem":"\(stem)","state":"consumed","case_id":"\(caseID)","artifact_id":"\(artifact)"}
+    """
+    await script.add([reply(201, #"{"id":"\#(id)","pin":"012345"}"#),
+                      reply(200,status), reply(200,status), reply(200,status), reply(503,"")])
+    #expect(try await client.create(id) == "012345")
+    let row = try await client.redemption(stem)
+    #expect(try await client.revoke(id).state == "consumed")
+    let mismatched = UUID().uuidString.lowercased()
+    await #expect(throws: SyncError.invalid) { try await client.status(mismatched) }
+    await #expect(throws: SyncError.invalid) { try await client.create(id) }
+    let calls = await script.requests
+    #expect(calls.count == 5)
+    for (index, req) in calls.enumerated() {
+        #expect(req.url?.host == "support.wsprrypi.net")
+        #expect(req.httpMethod == "POST")
+        let expected = index == 1 ? ["stem":stem] : ["id":index == 3 ? mismatched : id]
+        #expect(try JSONDecoder().decode([String:String].self, from: req.httpBody!) == expected)
+    }
+    let hash = String(repeating: "0", count: 64)
+    let json = """
+    {"schema_version":1,"project_id":"wsprrypi","case_id":"\(caseID)","artifact_id":"\(artifact)",
+    "encrypted_sha256":"\(hash)","archive_sha256":"\(hash)","encrypted_size":10,"archive_size":5,
+    "encrypted_filename":"wsprrypi-support-\(caseID)-\(artifact).tar.gz.age",
+    "archive_filename":"source.tar.gz","created_at_utc":"2026-12-17T00:00:00Z",
+    "bundle_encryption_key_id":"wsprrypi-bundle-2026-01","issue_url":null,"upload_state":"encrypted_artifact_downloaded"}
+    """
+    func pair(_ receipt: String) -> DirectSnapshot {
+        DirectSnapshot(issue:nil, receipt:Data(receipt.utf8), cipher:Data())
+    }
+    try row.validate(pair(json), for:stem)
+    #expect(throws: SyncError.invalid) { try row.validate(pair(json), for:"other") }
+    for wrong in [json.replacingOccurrences(of: caseID, with: "AAAA-BBBB-CCCC"),
+                  json.replacingOccurrences(of: artifact, with: String(repeating:"b",count:32)),
+                  json.replacingOccurrences(of: "null", with: #""https://github.com/WsprryPi/WsprryPi/issues/123""#)] {
+        #expect(throws: VerificationError.binding) { try row.validate(pair(wrong), for:stem) }
+    }
+}

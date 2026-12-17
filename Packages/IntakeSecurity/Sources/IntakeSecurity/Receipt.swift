@@ -138,3 +138,11 @@ struct Receipt {
         return (1...[31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][n[1]-1]).contains(n[2])
     }
 }
+
+public enum InvitationBinding {
+    public static func check(_ bytes: Data, caseID: String, artifact: String) throws {
+        let receipt = try Receipt(bytes, project: .wsprrypi)
+        guard receipt.issue == nil, receipt.caseID == caseID, receipt.artifact == artifact
+        else { throw VerificationError.binding }
+    }
+}

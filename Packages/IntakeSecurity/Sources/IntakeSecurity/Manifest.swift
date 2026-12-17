@@ -133,7 +133,7 @@ extension ArchiveReader {
                   (1...512).contains(context["contact"]?.text?.unicodeScalars.count ?? 0) else { throw bad }
         default: throw bad
         }
-        if let issue = receipt.issue, issue != context["issue_url"]?.text { throw InspectionFailure.correlation }
+        if receipt.issue != context["issue_url"]?.text { throw InspectionFailure.correlation }
         var inventory = files
         inventory.removeValue(forKey: manifestName)
         for row in list {

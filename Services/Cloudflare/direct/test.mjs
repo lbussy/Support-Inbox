@@ -1,6 +1,25 @@
 import { contentHash, requireThat } from '../src/contract.mjs';
 export default {
   async test(ctrl,env) {
+
+    for (const service of [env.disabled,env.qualification]) {
+      for (const action of ["create","redeem"]) {
+        const denied = await buffered(service.fetch("https://support.wsprrypi.net/v1/invitations/"+action,
+          {method:"POST",headers:{Authorization:"Bearer "+env.ACCESS}}));
+        requireThat(denied.status===403);
+      }
+    }
+    // Disabled recovery can inspect the beta ledger without reopening issuance.
+    for (const [action,credential,code] of [
+      ["create",env.ADMIN,403],["redeem",env.ADMIN,403],["status",env.READER,404],
+      ["status",env.ADMIN,403],["revoke",env.READER,403],["revoke",env.ADMIN,404]
+    ]) {
+      const response = await buffered(env.disabled.fetch("https://support.wsprrypi.net/v1/invitations/"+action, {
+        method:"POST", headers:{"Content-Type":"application/json", Authorization:"Bearer "+credential},
+        body:JSON.stringify({id:crypto.randomUUID()})
+      }));
+      requireThat(response.status === code);
+    }
     const issue = (service, id=123, headers={}, body) =>
       service.fetch('https://support.wsprrypi.net/v1/issues/'+id+'/uploads',{method:'POST',headers,body});
     // A missing issue distinguishes authorized qualification from a closed route
@@ -40,13 +59,84 @@ export default {
       const denial = await issue(env.beta,123,{Origin});
       requireThat(denial.status===403 && !denial.headers.has('Access-Control-Allow-Origin'));
     }
+
     const fromConsole = await issue(env.beta,123,{Origin:"https://pi.test"});
     requireThat(fromConsole.headers.get("Access-Control-Allow-Origin")==="https://pi.test" &&
       !fromConsole.headers.has("Access-Control-Allow-Credentials"));
     const pair = await fromConsole.json();
     const result = await fetch(pair.receipt,{method:'POST',headers:{'content-type':'application/octet-stream'},body:env.receipt0});
     requireThat((await result.json()).testPath.startsWith('/Incoming/'));
+
     const concurrent = await Promise.all([issue(env.beta),issue(env.beta)]);
     requireThat(concurrent.map(x=>x.status).sort().join()==='200,429');
+    for (const response of concurrent) await response.arrayBuffer();
+    console.log("Issue quota checks complete");
+    await invitations(env);
   },
 };
+
+async function invitations(env) {
+  const call = async (action, data, admin = true, source = "192.0.2.1") =>
+    buffered(env.pin.fetch("https://support.wsprrypi.net/v1/invitations/" + action, {
+      method:"POST", body:typeof data === "string" ? data : JSON.stringify(data),
+      headers:{"Content-Type":"application/json","CF-Connecting-IP":source,
+        ...(admin ? {Authorization:"Bearer " + (action === "status" || admin === "reader" ? env.READER : env.ADMIN)} : {})}
+    }));
+  const first = {id:crypto.randomUUID()}, second = {id:crypto.randomUUID()};
+  const fields = {case_id:"ABCD-0123-4567",artifact_id:"b".repeat(32)};
+  const redeem = pin => call("redeem",{...fields,pin},false);
+  requireThat((await call("create",first,false)).status === 403);
+  requireThat((await call("create",first,"reader")).status === 403);
+  const created = await call("create",first);
+  requireThat(created.status === 201 && created.headers.get("cache-control")==="no-store");
+  const {pin} = await created.json();
+  requireThat(/^\d{6}$/.test(pin));
+  requireThat((await call("create",second)).status === 409);
+  requireThat((await call("revoke",first)).ok);
+  requireThat((await redeem(pin)).status === 403);
+  requireThat((await call("create",first)).status === 409);
+  const active = await (await call("create",second)).json();
+  requireThat(active.pin && active.pin !== pin);
+  const raw = env.WIRE ? new TextDecoder().decode(env.WIRE).replace('"000001"', JSON.stringify(active.pin))
+    : JSON.stringify({...fields,pin:active.pin});
+  for (const body of [raw.replace("{",'{"pin":"000000",'),raw+" ".repeat(513),
+      {...fields,pin:123456},{...fields,pin:active.pin,issue_url:null},{...fields,pin:"12345"}]) {
+    requireThat((await call("redeem",body,false)).status === 403);
+  }
+  for (const headers of [{}, {Origin:"https://pi.test","CF-Connecting-IP":"192.0.2.1"}]) {
+    const denied = await buffered(env.pin.fetch("https://support.wsprrypi.net/v1/invitations/redeem", {
+      method:"POST",headers:{"Content-Type":"application/json",...headers},body:raw
+    }));
+    requireThat(denied.status === 403);
+  }
+  const responses = await Promise.all([call("redeem",raw,false),call("redeem",raw,false)]);
+  requireThat(responses.map(x=>x.status).sort().join()==="200,403");
+  const record = await (await call("status",second)).json();
+  requireThat(record.stem && record.stem !== second.id && record.id === second.id);
+  const links = await responses.find(x=>x.ok).json();
+  for (const [key,suffix] of [["bundle",".tar.gz.age"],["receipt",".receipt.json"]]) {
+    const result = await fetch(links[key],{method:"POST",body:"fixture",headers:{"Content-Type":"application/octet-stream"}});
+    requireThat((await result.json()).testPath==="/Incoming/anonymous-"+record.stem+suffix);
+  }
+  requireThat((await call("status",second,false)).status === 403);
+  const row = await (await call("status",{stem:record.stem})).json();
+  requireThat(row.state==="consumed" && row.case_id===fields.case_id && row.artifact_id===fields.artifact_id &&
+    !("pin" in row) && !("verifier" in row));
+  const lost = {id:crypto.randomUUID()};
+  const partial = await (await call("create",lost)).json();
+  const failure = await redeem(partial.pin);
+  requireThat(failure.status===503 && !(await failure.text()).includes("https://"));
+  requireThat((await redeem(partial.pin)).status===403);
+  requireThat((await (await call("status",lost)).json()).state==="consumed");
+  requireThat((await call("create",{id:crypto.randomUUID()})).status === 429);
+  for (let i=0;i<2;i++) requireThat((await redeem(pin)).status===403);
+  requireThat((await redeem(pin)).status===429);
+  for (let i=0;i<5;i++) requireThat((await call("redeem",{...fields,pin},false,"192.0.2.2")).status===403);
+  requireThat((await call("redeem",{...fields,pin},false,"192.0.2.3")).status===429);
+  console.log("Invitation lifecycle, replay, authentication, limits and pairing passed");
+}
+
+async function buffered(pending) {
+  const response = await pending;
+  return new Response(await response.arrayBuffer(), {status:response.status,headers:response.headers});
+}

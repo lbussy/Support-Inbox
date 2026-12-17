@@ -81,8 +81,8 @@ public actor ManualInspection {
         return try await review(bytes, project: .qrssmac, receipt: nil, decrypt: nil)
     }
 
-    /// A flat Dropbox pair has an issue binding but no authenticated declaration.
-    public func direct(_ selected: Data, receipt bytes: Data, issue: String, approvedKeys: Set<String>,
+    /// A flat Dropbox pair has an issue or invitation binding but no authenticated declaration.
+    public func direct(_ selected: Data, receipt bytes: Data, issue: String?, approvedKeys: Set<String>,
                        age: Age, identities: any Identities,
                        approve: @Sendable (String, String) async -> Bool) async throws -> InspectionReport {
         guard !busy else { throw ImportFailure.busy }
@@ -92,7 +92,7 @@ public actor ManualInspection {
             throw VerificationError.binding
         }
         let parsed = try Receipt(bytes, project: .wsprrypi)
-        guard parsed.issue == "https://github.com/WsprryPi/WsprryPi/issues/" + issue else {
+        guard parsed.issue == issue.map({ "https://github.com/WsprryPi/WsprryPi/issues/" + $0 }) else {
             throw VerificationError.binding
         }
         guard approvedKeys.contains(parsed.key) else { throw VerificationError.unapprovedKey }

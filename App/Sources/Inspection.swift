@@ -77,6 +77,8 @@ final class InspectionModel {
                 message = "Check the installed age executable and its approved SHA-256."
             } catch VerificationError.limit {
                 message = "The file exceeds the project limit. Check the selected export."
+            } catch is SyncError where direct?.1.invitationStem != nil {
+                message = "Cannot match this anonymous pair. Check the invitation record and refresh Dropbox."
             } catch is VerificationError {
                 message = "Verification stopped. Check the matching receipt, file, and project before retrying."
             } catch {

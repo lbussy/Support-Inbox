@@ -1,6 +1,7 @@
 import { requireThat, random, contentHash } from '../src/contract.mjs';
 const pending = new Map();
 const destinations = new Set();
+let anonymousReceipts = 0;
 export default {
   async fetch(request,env) {
     requireThat(request.method === 'POST');
@@ -13,9 +14,12 @@ export default {
       requireThat(request.headers.get('Authorization') === 'Bearer '+env.WRITER);
       const {duration,commit_info:c} = await request.json();
       requireThat(duration === 1800 && c.mode === 'add' && c.strict_conflict && !c.autorename);
-      requireThat(/^\/(?:_Qualification\/)?Incoming\/123-[a-f0-9-]{36}\.(tar\.gz\.age|receipt\.json)$/.test(c.path));
+      requireThat(/^\/(?:_Qualification\/)?Incoming\/(?:123|anonymous)-[a-f0-9-]{36}\.(tar\.gz\.age|receipt\.json)$/.test(c.path));
       requireThat(!destinations.has(c.path));
       destinations.add(c.path);
+      if (c.path.startsWith("/Incoming/anonymous-") && c.path.endsWith(".receipt.json") && ++anonymousReceipts === 2) {
+        return new Response(null, {status:503});
+      }
       const link = 'https://content.dropboxapi.com/apitul/'+random();
       pending.set(link,c.path);
       return Response.json({link});

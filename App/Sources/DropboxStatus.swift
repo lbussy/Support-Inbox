@@ -17,7 +17,7 @@ final class DropboxStatus {
     var betaMessage = "Choose Check Now to reuse an existing grant."
     var configured = false
     var unavailable = false
-    private var reader: BetaReader?
+    private(set) var reader: BetaReader?
     private var betaTask: Task<Void, Never>?
     private var timer: Task<Void, Never>?
     private(set) var candidates = [DirectCandidate]()
@@ -166,7 +166,8 @@ struct DropboxAccounts: View {
                             }
                     }.disabled(status.working || status.unavailable)
                     ForEach(status.candidates) { item in
-                        Button("Inspect issue #\(item.issue) · \(item.id.uuidString.prefix(8))") { status.review(item) }
+                        let label = item.issue.map { "Inspect issue #" + $0 } ?? "Inspect anonymous pair"
+                        Button("\(label) · \(item.id.uuidString.prefix(8))") { status.review(item) }
                     }
                 } header: {
                     Label("WsprryPi beta · Read only", systemImage: "tray.and.arrow.down")
@@ -174,6 +175,9 @@ struct DropboxAccounts: View {
                     Text(status.unavailable ? "Monitoring is off." : status.monitoring ? "Checking every five minutes. Monitoring resumes at launch until paused." :
                         "Connect or check to start monitoring, including after restart.")
                 }
+            }
+            if let reader = status.reader, UserDefaults.standard.bool(forKey: "WsprryPiInvitationManagement") {
+                InvitationSection(reader: reader)
             }
             Section {
                 row("WsprryPi", status.pi)
@@ -213,6 +217,93 @@ struct DropboxAccounts: View {
                 } else {
                     Label("\(downloaded) downloaded", systemImage: "arrow.down.circle")
                 }
+            }
+        }
+    }
+}
+
+protocol InvitationOperator: Sendable {
+    var namespace: String { get }
+    func issueInvitation(_ id: UUID) async throws -> String
+    func invitationState(_ id: UUID, revoke: Bool) async throws -> String
+}
+
+extension BetaReader: InvitationOperator {}
+
+struct InvitationSection: View {
+    let reader: any InvitationOperator
+    @State private var message = "One encrypted pair per invitation."
+    @State private var working = false
+    @State private var confirm = false
+    @State private var visible = false
+    @State private var last: UUID?
+    @State private var confirmRevoke = false
+
+    private var storageKey: String { "LastInvitation." + reader.namespace }
+
+    var body: some View {
+        Section {
+            Text(message)
+            HStack {
+                Button("Create PIN…") { confirm = true }
+                    .confirmationDialog("Create a single-use PIN for up to 30 minutes?", isPresented: $confirm) {
+                        Button("Create PIN") { perform(create: true) }
+                    } message: {
+                        Text("This reserves one upload. Share the PIN privately. It appears once.")
+                    }
+                Button("Check Status") { perform() }.disabled(last == nil)
+                Button("Revoke PIN…") { confirmRevoke = true }
+                    .disabled(last == nil)
+                    .confirmationDialog("Revoke the last PIN?", isPresented: $confirmRevoke) {
+                        Button("Revoke PIN", role: .destructive) { perform(revoke: true) }
+                    }
+            }.disabled(working)
+        } header: {
+            Label("WsprryPi invitations", systemImage: "ticket")
+        } footer: {
+            Text("Status and revocation apply to the last invitation created on this Mac. Revocation cannot cancel links already issued.")
+        }
+        .onAppear {
+            visible = true
+            last = UserDefaults.standard.string(forKey: storageKey).flatMap(UUID.init(uuidString:))
+        }
+        .onDisappear { visible = false }
+    }
+
+    private func perform(create: Bool = false, revoke: Bool = false) {
+        guard !working, let id = create ? UUID() : last else { return }
+        working = true
+        let previous = last
+        if create {
+            last = id
+            UserDefaults.standard.set(id.uuidString, forKey: storageKey)
+        }
+        Task { @MainActor in
+            defer { working = false }
+            do {
+                if create {
+                    let pin = try await reader.issueInvitation(id)
+                    message = "PIN issued. If you missed it, revoke it before requesting another."
+                    guard visible, NSApp.isActive else { return }
+                    let alert = NSAlert()
+                    alert.messageText = "WsprryPi invitation"
+                    alert.informativeText = "Share this PIN privately. It works once for up to 30 minutes. Check Status for the expiry time."
+                    let field = NSTextField(labelWithString: pin)
+                    field.font = .monospacedDigitSystemFont(ofSize: 26, weight: .medium)
+                    field.sizeToFit()
+                    alert.accessoryView = field
+                    alert.addButton(withTitle: "Done")
+                    alert.runModal()
+                    field.stringValue = ""
+                } else {
+                    message = try await reader.invitationState(id, revoke: revoke)
+                }
+            } catch SyncError.busy {
+                last = previous
+                UserDefaults.standard.set(previous?.uuidString, forKey: storageKey)
+                message = "An invitation is already active. Check its status before creating another."
+            } catch {
+                message = "Could not confirm the request. Check access and status before retrying."
             }
         }
     }

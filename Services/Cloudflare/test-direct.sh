@@ -12,6 +12,10 @@ echo '760e30952bedc4fbe7e03ab8347b280e0fc04aaf5923201446425623ed996042  workerd'
 mkdir tests sqlite
 cp -R "$root"/{src,pilot,direct,candidate.template.json} .
 cp "$root"/tests/verifier.mjs tests/
+if [[ -n "${2:-}" ]]; then
+    cp "$2" producer.py
+    echo 'ec766589d482e09748e0d9df2e06e31d9eff2d66b3db7c878c11d3dbf840ff79  producer.py' | shasum -a 256 -c -
+fi
 env -i PATH="$PATH" HOME="$work" TMPDIR="$work" XDG_CONFIG_HOME="$work" CI=true MODULES="$modules" WRANGLER_SEND_METRICS=false /usr/bin/sandbox-exec \
   -p '(version 1)(allow default)(deny network*)' /bin/bash -eu <<'OFFLINE'
 python3 -I - <<'PY'
@@ -22,6 +26,8 @@ PY
 cp candidate.template.json wrangler.json
 node "$MODULES/wrangler/bin/wrangler.js" deploy --dry-run --config wrangler.json --outdir out
 cp out/direct.js issuer.mjs
+if [[ -f producer.py ]]; then python3 -I -B direct/producer.py; fi
+node direct/ledger.test.mjs
 node direct/build.mjs
 ./workerd test config.capnp
 OFFLINE

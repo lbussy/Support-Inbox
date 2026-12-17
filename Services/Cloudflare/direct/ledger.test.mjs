@@ -1,0 +1,91 @@
+// Exercise the exact SQL transitions with a deterministic clock and a real
+// database reopen. workerd separately exercises the serialized RPC boundary.
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { configured, currentGrant, operation, reserve, transition, pairBytes } from "../src/invitations.mjs";
+
+const file = "sqlite/invitation-test.sqlite";
+let db = new DatabaseSync(file);
+const sql = {exec(query, ...args) {
+  const rows = db.prepare(query).all(...args);
+  return {toArray: () => rows};
+}};
+const settings = {CLIENT_PROTOCOL:"2", POLICY_GENERATION:"7", POLICY_EXPIRES:"12345", PIN_ADMIN:"a".repeat(64), PIN_READER:"b".repeat(64),
+  PIN_KEY:"c".repeat(64),PAIR_BUDGET_BYTES:String(3*pairBytes)};
+assert(configured(settings));
+for (const invalid of [{CLIENT_PROTOCOL:"1"},{CLIENT_PROTOCOL:undefined},{PIN_READER:settings.PIN_ADMIN},
+  {PAIR_BUDGET_BYTES:"0"},{PAIR_BUDGET_BYTES:String(201*1024*1024)}]) {
+  assert(!configured({...settings,...invalid}));
+}
+
+const id = crypto.randomUUID();
+const valid = {pin:"000001",case_id:"0123-ABCD-4567",artifact_id:"a".repeat(32)};
+const parse = data => operation(new Request("https://support.wsprrypi.net/v1/invitations/redeem",
+  {method:"POST",headers:{"CF-Connecting-IP":"192.0.2.1","Content-Type":"application/json"},
+   body:JSON.stringify(data)}),settings,"redeem");
+const op = await parse(valid);
+assert(op.verifier && !("pin" in op));
+for (const change of [{pin:1},{pin:"１２３４５６"},{pin:"000001 "},{case_id:"IIII-LLLL-UUUU"},
+  {artifact_id:"a".repeat(31)},{extra:true}]) assert.equal(await parse({...valid,...change}),undefined);
+let now = Date.UTC(2026,11,16,23,55);
+const run = op => transition(sql,op,now,2,3*pairBytes,7,now+3600000);
+const create = {action:"create",id,verifier:op.verifier};
+assert.equal(run(create).status,201);
+assert(reserve(sql,2,now,"123",2,3*pairBytes));
+assert(!reserve(sql,2,now,"123",2,3*pairBytes));
+db.close();
+db = new DatabaseSync(file);
+now += 1800000;
+assert.equal(run(op).status,403);
+assert.equal(run({action:"status",id}).data.state,"expired");
+assert.equal(run({...create,id:crypto.randomUUID()}).status,409);
+const next = await parse({...valid,pin:"002000"});
+const nextID = crypto.randomUUID();
+assert.equal(run({...create,id:nextID,verifier:next.verifier}).status,201);
+assert(!reserve(sql,2,now,"123",2,3*pairBytes));
+const consumed = run(next);
+assert.equal(consumed.status,200);
+assert.equal(consumed.expires,now+1800000);
+assert(currentGrant(sql,7,consumed.expires,consumed.expires-1));
+assert(!currentGrant(sql,7,consumed.expires,consumed.expires));
+db.close();
+db = new DatabaseSync(file);
+assert.equal(run(next).status,403);
+assert.equal(run({action:"revoke",id:nextID}).data.state,"consumed");
+assert.equal(db.prepare("SELECT used FROM counts WHERE name='reserved:pairs'").get().used,3);
+db.close();
+console.log("Invitation protocol, expiry, shared budgets, restart and rollover passed");
+
+import {generateKeyPairSync, sign} from "node:crypto";
+import {policyBindings} from "./policy.mjs";
+const {privateKey,publicKey} = generateKeyPairSync("ed25519");
+const trust = {publicKey,keyID:"wsprrypi-intake-2026-01",bundleID:"wsprrypi-bundle-2026-01",
+  mode:"beta",baseline:"4.0.0-rc.2.2-devel"};
+const json = value => Buffer.from(JSON.stringify(value,null,2)+"\n");
+const policy = {schema_version:1, project_id:"wsprrypi",generation:7, published_at:"2026-12-17T00:00:00Z",
+  expires_at:"2026-12-17T10:00:00Z",status:"active",minimum_client_protocol:2,
+  minimum_upload_version:trust.baseline,release_url:"https://github.com/WsprryPi/WsprryPi/releases",
+  issue_upload_origin:"https://support.wsprrypi.net",user_message:null,bundle_encryption_key_id:trust.bundleID};
+const envelope = bytes => json({schema_version:1,algorithm:"Ed25519",key_id:trust.keyID,
+  signature:sign(null,bytes,privateKey).toString("base64url")});
+const check = (item, keys=trust) => policyBindings(json(item),envelope(json(item)),keys,now,6);
+assert.equal(check(policy).POLICY_GENERATION,"7");
+for (const invalid of [1,3,null,"2",true,undefined,0,-1]) {
+  assert.throws(()=>check({...policy,minimum_client_protocol:invalid}));
+}
+for (const change of [{request_url:null},{generation:6},{project_id:"qrssmac"},{issue_upload_origin:"https://other.invalid"},
+  {expires_at:policy.published_at},{minimum_upload_version:"4.0.0-rc.3.gatej.1"}]) {
+  assert.throws(()=>check({...policy,...change}));
+}
+assert.throws(()=>policyBindings(json({...policy,generation:8}),envelope(json(policy)),trust,now,6));
+const recovery = {...policy,generation:8,status:"disabled",minimum_client_protocol:1,issue_upload_origin:undefined};
+assert.equal(check(recovery,{...trust,mode:"disabled"}).MODE,"disabled");
+db = new DatabaseSync(":memory:");
+assert.equal(run(create).status,201);
+assert.equal(transition(sql,{action:"status",id},now,2,3*pairBytes,8,now+1000).data.state,"revoked");
+assert.equal(run(op).status,403);
+assert(!currentGrant(sql,7,now+1000,now));
+assert(currentGrant(sql,8,now+1000,now));
+assert.equal(transition(sql,op,now,2,3*pairBytes,8,now).status,403);
+db.close();
+console.log("Signed protocol 2, disabled recovery, expiry and rollback checks passed");

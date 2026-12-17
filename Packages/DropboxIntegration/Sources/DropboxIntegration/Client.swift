@@ -21,12 +21,16 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 
 // Only the separately configured beta reader uses this transport. Samples stay offline.
 struct HTTPS: HTTP {
+    var invitations = false
     func send(_ request: URLRequest, limit: Int) async throws -> Reply {
         guard let url = request.url, url.scheme == "https", request.httpMethod == "POST",
               url.port == nil, url.user == nil, url.password == nil, url.query == nil,
-              (url.host == "api.dropboxapi.com" && ["/oauth2/token", "/2/files/list_folder",
+              url.fragment == nil,
+              invitations ? (url.host == "support.wsprrypi.net" &&
+                ["/v1/invitations/create", "/v1/invitations/status", "/v1/invitations/revoke"].contains(url.path)) :
+              ((url.host == "api.dropboxapi.com" && ["/oauth2/token", "/2/files/list_folder",
                 "/2/files/list_folder/continue", "/2/files/get_metadata"].contains(url.path)) ||
-              (url.host == "content.dropboxapi.com" && url.path == "/2/files/download")
+              (url.host == "content.dropboxapi.com" && url.path == "/2/files/download"))
         else { throw SyncError.invalid }
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
@@ -39,7 +43,7 @@ struct HTTPS: HTTP {
         do {
             let (bytes, response) = try await session.bytes(for: request)
             guard let http = response as? HTTPURLResponse, response.url == url else { throw SyncError.invalid }
-            let ceiling = http.statusCode == 200 ? limit : 16384
+            let ceiling = [200, 201].contains(http.statusCode) ? limit : 16384
             guard response.expectedContentLength <= ceiling else { throw SyncError.limit }
             var data = Data()
             for try await byte in bytes {

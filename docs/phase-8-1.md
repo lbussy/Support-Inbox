@@ -57,6 +57,10 @@ On 17 December 2026 UTC, Gate J stopped before live configuration changes. Remot
 
 No station operation, credential creation, upload, or monitoring change occurred. Cloudflare and Dropbox live checks, fresh capacity reconciliation, publication, and reader verification remain pending. The earlier successful deliveries remain valid.
 
+## Gate B invitation implementation
+
+[Local invitation management and redemption](invitations.md) now cover the Mac operator, Worker ledger, and anonymous reader path. Offline checks exercised signed protocol 2 and disabled recovery, existing issue quotas, concurrent redemption, provider failure, restart, and case binding. The [local producer return](invitations.md#producer-return) passed offline package, policy, and transfer compatibility checks. Final producer integration remains pending. No remote configuration or account changes occurred.
+
 ## Remaining activation checks
 
 **8.1.8 · Prior Gate J limits.** The attempt stopped at preflight. Obtain renewed authorization after the invitation and protocol work. Require zero active invitations as well as zero issue allowances. Prior scope follows. One two-hour window with owner recovery coverage, zero incremental cost, up to 256 MiB of operator traffic, zero tester allowances, and no uploads. Check WsprryPi Cloudflare Free status, shutdown access, existing Dropbox App Folder grants, and exact capacity against the [reserve model](#limits-and-exposure). Preserve counters, prior pairs, and the previous issuer. Use existing sessions and scoped temporary credentials only as needed. Revoke temporary access afterward.

@@ -2,22 +2,22 @@
 // Adapted from WsprryPi. See ../../../Development/Qualification/LICENSE-WsprryPi.md
 import { DurableObject } from "cloudflare:workers";
 
+import { acceptGeneration, configured, currentGrant, operation, reserve, transition } from "./invitations.mjs";
+
 export class Inbox extends DurableObject {
-  reserve(issue, limit, dailyLimit, day) {
-    const sql = this.ctx.storage.sql;
-    return this.ctx.storage.transactionSync(() => {
-      sql.exec("CREATE TABLE IF NOT EXISTS counts (name TEXT PRIMARY KEY, used INTEGER NOT NULL)");
-      sql.exec("DELETE FROM counts WHERE name LIKE 'day:%' AND name <> ?", day);
-      const keys = [[issue, limit], [day, dailyLimit]];
-      for (const [key, max] of keys) {
-        const row = sql.exec("SELECT used FROM counts WHERE name = ?", key).toArray()[0];
-        if ((row?.used ?? 0) >= max) return false;
-      }
-      for (const [key] of keys) {
-        sql.exec("INSERT INTO counts VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET used = used + 1", key);
-      }
-      return true;
-    });
+  reserve(issue, limit, dailyLimit, budget, generation, deadline) {
+    return this.ctx.storage.transactionSync(() =>
+      (budget === undefined || (deadline > Date.now() && acceptGeneration(this.ctx.storage.sql, generation))) &&
+      reserve(this.ctx.storage.sql, dailyLimit, Date.now(), issue, limit, budget));
+  }
+
+  current(generation, deadline) {
+    return currentGrant(this.ctx.storage.sql, generation, deadline, Date.now());
+  }
+
+  invitation(op, daily, budget, generation, deadline) {
+    return this.ctx.storage.transactionSync(() =>
+      transition(this.ctx.storage.sql, op, Date.now(), daily, budget, generation, deadline));
   }
 }
 
@@ -65,10 +65,14 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const match = /^\/v1\/issues\/([1-9][0-9]{0,9})\/uploads$/.exec(url.pathname);
-    if (!match || url.search || url.origin !== "https://support.wsprrypi.net") return reply(404, "Unknown route");
+    const action = /^\/v1\/invitations\/(create|status|revoke|redeem)$/.exec(url.pathname)?.[1];
+    if ((!match && !action) || url.search || url.origin !== "https://support.wsprrypi.net") return reply(404, "Unknown route");
     if (request.method !== "POST") return reply(405, "POST required");
     const test = env.MODE === "qualification";
-    if (!test && env.MODE !== "beta") return reply(403, "Closed");
+    // Readback and revocation may continue during shutdown with the dedicated
+    // bindings. Neither action can reserve a slot or reach Dropbox.
+    const maintenance = env.MODE === "disabled" && ["status","revoke"].includes(action);
+    if (!test && env.MODE !== "beta" && !maintenance) return reply(403, "Closed");
     if (test && (!/^[a-f0-9]{64}$/.test(env.ACCESS) ||
         request.headers.get("Authorization") !== "Bearer " + env.ACCESS)) return reply(403, "Closed");
     // SSH sends no Origin. Browser requests must come from an explicitly
@@ -79,35 +83,60 @@ export default {
       return reply(403, "Closed");
     }
     try {
-      const issue = match[1];
-      const policy = env.OPEN_ISSUES?.[issue];
-      const expires = Date.parse(policy?.expires);
-      if (!Number.isFinite(expires) || expires <= Date.now()) return reply(403, "Issue closed");
-      if (request.body) {
-        const reader = request.body.getReader();
-        if (!(await reader.read()).done) {
-          await reader.cancel();
-          return reply(400, "Empty request required");
-        }
-      }
       const daily = Number(env.DAILY_LIMIT);
-      if (![daily, policy.limit].every(n => Number.isSafeInteger(n) && n > 0 && n <= 1000)) {
-        return reply(503, "Invalid quota");
+      if (!Number.isSafeInteger(daily) || daily < 1 || daily > 1000) return reply(503,"Invalid quota");
+      const quotas = env.INBOX.get(env.INBOX.idFromName(test ? "direct-qualification" : "direct-beta"));
+      const upgraded = !test;
+      if (upgraded && !configured(env)) return reply(503,"Policy unavailable");
+      const budget = upgraded ? Number(env.PAIR_BUDGET_BYTES) : undefined;
+      const generation = Number(env.POLICY_GENERATION);
+      const deadline = Number(env.POLICY_EXPIRES);
+      if (upgraded && !maintenance && deadline <= Date.now()) return reply(403,"Closed");
+      if (upgraded && !maintenance && (!env.DROPBOX_APP_KEY || !env.DROPBOX_REFRESH_TOKEN))
+        return reply(503,"Unavailable");
+      let stem, expires;
+      if (action) {
+        if (!upgraded || origin !== null) return reply(403,"Closed");
+        const input = await operation(request, env, action);
+        if (!input) return reply(403,"Denied");
+        const {pin, ...op} = input;
+        const result = await quotas.invitation(op, daily, budget, generation, deadline);
+        if (result.status >= 400) return reply(result.status,"Denied");
+        if (action !== "redeem") {
+          return Response.json({...result.data, pin}, {status:result.status,headers:{"Cache-Control":"no-store"}});
+        }
+        stem = "anonymous-" + result.stem;
+        expires = result.expires;
+      } else {
+        const issue = match[1];
+        const policy = env.OPEN_ISSUES?.[issue];
+        expires = Date.parse(policy?.expires);
+        if (!Number.isFinite(expires) || expires <= Date.now()) return reply(403,"Issue closed");
+        if (request.body) {
+          const reader = request.body.getReader();
+          if (!(await reader.read()).done) {
+            await reader.cancel();
+            return reply(400,"Empty request required");
+          }
+        }
+        if (!Number.isSafeInteger(policy.limit) || policy.limit < 1 || policy.limit > 1000)
+          return reply(503,"Invalid quota");
+        if (!await quotas.reserve(issue, policy.limit, daily, budget, generation, deadline)) return reply(429,"Upload allowance exhausted");
+        stem = issue + "-" + crypto.randomUUID();
       }
-      const quotas = env.INBOX.get(env.INBOX.idFromName("direct-" + env.MODE));
-      const day = "day:" + new Date().toISOString().slice(0, 10);
-      if (!await quotas.reserve("issue:" + issue, policy.limit, daily, day)) {
-        return reply(429, "Upload allowance exhausted");
-      }
+      // Both provider operations can span a deadline or a signed policy change.
+      // After consumption, leave the charge intact and report uncertainty.
+      const cutoff = test ? expires : Math.min(deadline, expires);
+      const current = async () => (test || await quotas.current(generation, cutoff)) && Date.now() < cutoff;
       const token = await writer(env);
-      if (expires <= Date.now()) return reply(403, "Issue closed");
+      if (!await current()) return reply(503, "Issuer unavailable");
       const folder = test ? "/_Qualification/Incoming/" : "/Incoming/";
-      const prefix = folder + issue + "-" + crypto.randomUUID();
+      const prefix = folder + stem;
       const [bundle, receipt] = await Promise.all([
         uploadLink(token, prefix + ".tar.gz.age"),
         uploadLink(token, prefix + ".receipt.json"),
       ]);
-      if (bundle === receipt) throw new Error("Duplicate destination");
+      if (bundle === receipt || !await current()) return reply(503, "Issuer unavailable");
       const headers = new Headers({ "Cache-Control": "no-store", Vary: "Origin" });
       if (origin !== null) headers.set("Access-Control-Allow-Origin", origin);
       return Response.json({ bundle, receipt }, { headers });
