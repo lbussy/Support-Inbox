@@ -2,7 +2,7 @@
 
 **17 December 2026 · Owner decision for support submissions.** Do not check Dropbox account space, request a temporary quota grant, or require a fresh storage reading before opening intake, issuing invitations, or accepting submissions. This supersedes earlier preflight and admission instructions. Keep project limits and existing access controls. If Dropbox rejects a write, report the failure and preserve the local export.
 
-**WsprryPi controlled beta update.** The deployed Worker no longer applies daily or cumulative submission limits to invitation or issue requests. Keep the historical counters, per-issue allowances, single-use PINs, expiry, guess limits, and per-artifact checks. Earlier references to daily slots and pair reservations describe previous policy. Generation 9 uses protocol 2 with a nonrestrictive required SemVer field (`0.0.0-0`). Keep issue access closed until the shared producer and Worker enforce protocol 2 for issue requests (Option B).
+**WsprryPi controlled beta update.** The deployed Worker no longer applies daily or cumulative submission limits to invitation or issue requests. Keep the historical counters, per-issue allowances, single-use PINs, expiry, guess limits, and per-artifact checks. Earlier references to daily slots and pair reservations describe previous policy. Generation 9 uses protocol 2 with a nonrestrictive required SemVer field (`0.0.0-0`). Option B is deferred until the next suitable WsprryPi release. Invitation reporting remains available. Issue allowances stay closed.
 
 > This plan incorporates the owner's selection of Option A for application-specific Cloudflare accounts, fixed storage partitions, and [one Dropbox App Folder per project](decisions/ADR-022.md). Its authorization status, checkout assumptions, and Section 27 prompt describe the initial handoff. See the [roadmap](../ROADMAP.md), [current execution prompt](development/implementation-prompt.md), and [preservation inventory](qualification-inventory.md) for present status and replacements for the historical worktree. Source paths are relative to the named repository. No phase is authorized by this document.
 
@@ -2154,6 +2154,14 @@ The [first attempt](phase-8-1.md#operational-results) verified the original brow
 [Post-activation verification](phase-8-1.md#live-invitation-verification) passed with rc.2.3, generation 9, and one synthetic invitation delivery. Issue access remains closed pending Option B.
 
 Acceptance requires the same issue association or absence of an issue, case, v1 receipt bytes, sizes, and hashes across each transfer, authenticated decryption by consent, successful archive inspection, no duplicate on restart, working local export and anonymous reporting, and a verified shutdown path. Keep unresolved pairs for manual review. Never classify a direct pair as independently declared. A failed check stops activation. No extended campaign, public enablement, or automatic deletion follows from this phase.
+
+### Option B
+
+**Backlog · Deferred until the next suitable WsprryPi release.** Coordinate the exact request format for `POST /v1/issues/{issue}/uploads` with the WsprryPi shared uploader and rebuilt standalone SSH package. No dedicated release is required. Keep the existing invitation workflow operational.
+
+When authorized, require an explicit protocol 2 declaration in the Worker. Reject empty, malformed, missing, or unsupported declarations before consuming an issue allowance or requesting Dropbox links. Preserve issue authorization, expiry, and per-issue limits. The protocol declaration establishes compatibility only. Do not add an application release check.
+
+Verify legacy rejection, valid HTTP LAN and standalone SSH submissions, and unchanged invitation redemption. Keep issue allowances closed until coordinated verification succeeds and the owner separately approves access.
 
 ---
 
