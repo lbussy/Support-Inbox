@@ -28,7 +28,7 @@ const services = ['disabled','qualification','beta','pin'].map(mode=>`
  (name="BROWSER_ORIGINS",json=${JSON.stringify(JSON.stringify(["https://pi.test"]))}),
  (name="OPEN_ISSUES",json=${issues}),(name="DAILY_LIMIT",text="${mode === 'pin' ? 4 : 2}"),
  ${['beta','pin','disabled'].includes(mode) ? `(name="CLIENT_PROTOCOL",text="2"),(name="POLICY_GENERATION",text="7"),
- (name="POLICY_EXPIRES",text="${Date.now()+300000}"),(name="PAIR_BUDGET_BYTES",text="78692352"),
+ (name="POLICY_EXPIRES",text="${Date.parse("2099-12-31T23:59:59Z")}"),(name="PAIR_BUDGET_BYTES",text="78692352"),
  (name="PIN_READER",text="${reader}"),(name="PIN_ADMIN",text="${admin}"),(name="PIN_KEY",text="${random()}"),` : ''}
  ${mode === 'beta' || mode === 'pin' ? '(name="DROPBOX_APP_KEY",text="synthetic"),(name="DROPBOX_REFRESH_TOKEN",text="test-refresh")' :
    `(name="ACCESS",text="${access}"),(name="WRITER",text="${token}")`}]))`);

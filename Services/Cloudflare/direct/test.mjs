@@ -87,9 +87,11 @@ async function invitations(env) {
   const redeem = pin => call("redeem",{...fields,pin},false);
   requireThat((await call("create",first,false)).status === 403);
   requireThat((await call("create",first,"reader")).status === 403);
+  const before = Date.now();
   const created = await call("create",first);
   requireThat(created.status === 201 && created.headers.get("cache-control")==="no-store");
-  const {pin} = await created.json();
+  const {pin,expires} = await created.json();
+  requireThat(expires >= before + 86_400_000 && expires <= Date.now() + 86_400_000);
   requireThat(/^\d{6}$/.test(pin));
   requireThat((await call("create",second)).status === 409);
   requireThat((await call("revoke",first)).ok);

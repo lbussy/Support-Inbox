@@ -28,14 +28,18 @@ assert(op.verifier && !("pin" in op));
 for (const change of [{pin:1},{pin:"１２３４５６"},{pin:"000001 "},{case_id:"IIII-LLLL-UUUU"},
   {artifact_id:"a".repeat(31)},{extra:true}]) assert.equal(await parse({...valid,...change}),undefined);
 let now = Date.UTC(2026,11,16,23,55);
-const run = op => transition(sql,op,now,2,3*pairBytes,7,now+3600000);
+const policyEnd = Date.parse("2099-12-31T23:59:59Z");
+const day = 86_400_000;
+const run = op => transition(sql,op,now,2,3*pairBytes,7,policyEnd);
 const create = {action:"create",id,verifier:op.verifier};
 assert.equal(run(create).status,201);
 assert(reserve(sql,2,now,"123",2,3*pairBytes));
 assert(!reserve(sql,2,now,"123",2,3*pairBytes));
 db.close();
 db = new DatabaseSync(file);
-now += 1800000;
+now += day-1;
+assert.equal(run({action:"status",id}).data.state,"active");
+now++;
 assert.equal(run(op).status,403);
 assert.equal(run({action:"status",id}).data.state,"expired");
 assert.equal(run({...create,id:crypto.randomUUID()}).status,409);
@@ -43,9 +47,11 @@ const next = await parse({...valid,pin:"002000"});
 const nextID = crypto.randomUUID();
 assert.equal(run({...create,id:nextID,verifier:next.verifier}).status,201);
 assert(!reserve(sql,2,now,"123",2,3*pairBytes));
+const issued = now;
+now += day-1;
 const consumed = run(next);
 assert.equal(consumed.status,200);
-assert.equal(consumed.expires,now+1800000);
+assert.equal(consumed.expires,issued+day);
 assert(currentGrant(sql,7,consumed.expires,consumed.expires-1));
 assert(!currentGrant(sql,7,consumed.expires,consumed.expires));
 db.close();
@@ -56,8 +62,36 @@ assert.equal(db.prepare("SELECT used FROM counts WHERE name='reserved:pairs'").g
 db.close();
 console.log("Invitation protocol, expiry, shared budgets, restart and rollover passed");
 
+// A pre-upgrade PIN must keep its stored 30-minute deadline after a restart.
+const legacyFile = "sqlite/legacy-invitation.sqlite";
+db = new DatabaseSync(legacyFile);
+assert.equal(run(create).status,201);
+const legacyExpiry = now + 1_800_000;
+db.prepare("UPDATE invitations SET expires=? WHERE id=?").run(legacyExpiry,id);
+db.close();
+db = new DatabaseSync(legacyFile);
+now = legacyExpiry-1;
+assert.equal(run({action:"status",id}).data.expires,legacyExpiry);
+now++;
+assert.equal(run(op).status,403);
+assert.equal(run({action:"status",id}).data.state,"expired");
+db.close();
+
+// The guess limiter has its own rolling window independent of the PIN.
+db = new DatabaseSync(":memory:");
+assert.equal(transition(sql,create,now,1,pairBytes,7,now+day-1).status,403);
+assert.equal(transition(sql,create,now,1,pairBytes,7,now+day).data.expires,now+day);
+for (let i=0;i<5;i++) assert.equal(run(next).status,403);
+now += 1_799_999;
+assert.equal(run(op).status,429);
+now++;
+assert.equal(run(op).status,200);
+assert.equal(run(op).status,403);
+db.close();
+
 import {generateKeyPairSync, sign} from "node:crypto";
 import {policyBindings} from "./policy.mjs";
+now = Date.UTC(2026,11,17,1);
 const {privateKey,publicKey} = generateKeyPairSync("ed25519");
 const trust = {publicKey,keyID:"wsprrypi-intake-2026-01",bundleID:"wsprrypi-bundle-2026-01",
   mode:"beta",baseline:"4.0.0-rc.2.2-devel"};
@@ -70,6 +104,11 @@ const envelope = bytes => json({schema_version:1,algorithm:"Ed25519",key_id:trus
   signature:sign(null,bytes,privateKey).toString("base64url")});
 const check = (item, keys=trust) => policyBindings(json(item),envelope(json(item)),keys,now,6);
 assert.equal(check(policy).POLICY_GENERATION,"7");
+const far = {...policy,expires_at:"2099-12-31T23:59:59Z"};
+const verifyAt = t => policyBindings(json(far),envelope(json(far)),trust,t,6);
+assert.equal(verifyAt(now).POLICY_EXPIRES,"4102444799000");
+assert(configured({...settings,...verifyAt(policyEnd-1)}));
+assert.throws(()=>verifyAt(policyEnd));
 for (const invalid of [1,3,null,"2",true,undefined,0,-1]) {
   assert.throws(()=>check({...policy,minimum_client_protocol:invalid}));
 }
@@ -79,7 +118,10 @@ for (const change of [{request_url:null},{generation:6},{project_id:"qrssmac"},{
 }
 assert.throws(()=>policyBindings(json({...policy,generation:8}),envelope(json(policy)),trust,now,6));
 const recovery = {...policy,generation:8,status:"disabled",minimum_client_protocol:1,issue_upload_origin:undefined};
-assert.equal(check(recovery,{...trust,mode:"disabled"}).MODE,"disabled");
+const recoverAfter = previous => policyBindings(json(recovery),envelope(json(recovery)),
+  {...trust,mode:"disabled"},now,previous);
+assert.equal(recoverAfter(far.generation).MODE,"disabled");
+assert.throws(()=>recoverAfter(recovery.generation));
 db = new DatabaseSync(":memory:");
 assert.equal(run(create).status,201);
 assert.equal(transition(sql,{action:"status",id},now,2,3*pairBytes,8,now+1000).data.state,"revoked");

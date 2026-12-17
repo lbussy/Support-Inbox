@@ -1,7 +1,8 @@
 // WsprryPi controlled beta. The SQL adapter runs each transition synchronously
 // in the same transaction and namespace as the original issue counters.
 export const pairBytes = 25 * 1024 * 1024 + 16384;
-const windowMs = 30 * 60 * 1000;
+const pinLifetimeMs = 24 * 60 * 60 * 1000;
+const attemptWindowMs = 30 * 60 * 1000;
 const one = (sql, query, ...args) => sql.exec(query, ...args).toArray()[0];
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const secret = /^[a-f0-9]{64}$/;
@@ -121,14 +122,15 @@ export function transition(sql, op, now, daily, budget, generation, deadline) {
     // Retain spent verifiers and reservation charges until maintenance reconciles them.
     if (one(sql,"SELECT 1 FROM invitations WHERE id=? OR verifier=? OR state='active'",op.id,op.verifier))
       return {status:409};
+    const expires = now + pinLifetimeMs;
+    if (expires > deadline) return {status:403};
     if (!reserve(sql,daily,now,null,null,budget)) return {status:429};
-    const expires = Math.min(now + windowMs,deadline);
     sql.exec("INSERT INTO invitations VALUES (?,?,?,'active',NULL,NULL,?,NULL)",op.id,op.verifier,expires,generation);
     return {status:201, data:{id:op.id,expires}};
   }
   if (op.action === "redeem") {
     sql.exec("CREATE TABLE IF NOT EXISTS failures (source TEXT, stamp INTEGER)");
-    sql.exec("DELETE FROM failures WHERE stamp<=?",now-windowMs);
+    sql.exec("DELETE FROM failures WHERE stamp<=?",now-attemptWindowMs);
     const {total,local} = one(sql,"SELECT count(*) total, sum(source=?) local FROM failures",op.source);
     if (total >= 10 || local >= 5) return {status:429};
     const stem = crypto.randomUUID();

@@ -246,7 +246,7 @@ struct InvitationSection: View {
             Text(message)
             HStack {
                 Button("Create PIN…") { confirm = true }
-                    .confirmationDialog("Create a single-use PIN for up to 30 minutes?", isPresented: $confirm) {
+                    .confirmationDialog("Create a single-use PIN valid for 24 hours?", isPresented: $confirm) {
                         Button("Create PIN") { perform(create: true) }
                     } message: {
                         Text("This reserves one upload. Share the PIN privately. It appears once.")
@@ -287,7 +287,7 @@ struct InvitationSection: View {
                     guard visible, NSApp.isActive else { return }
                     let alert = NSAlert()
                     alert.messageText = "WsprryPi invitation"
-                    alert.informativeText = "Share this PIN privately. It works once for up to 30 minutes. Check Status for the expiry time."
+                    alert.informativeText = "Share this PIN privately. It expires in 24 hours or on first redemption. Check Status for the expiry time."
                     let field = NSTextField(labelWithString: pin)
                     field.font = .monospacedDigitSystemFont(ofSize: 26, weight: .medium)
                     field.sizeToFit()
