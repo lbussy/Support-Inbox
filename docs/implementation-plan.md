@@ -2143,7 +2143,7 @@ The [first attempt](phase-8-1.md#operational-results) verified the original brow
 
 1. **8.1.1–5 · Preserve completed evidence.** Reuse verified grants, stored pairs, Mac checks, issuer, and existing storage protections. Keep monitoring paused and intake disabled pending renewed authority.
 2. **8.1.6 · Gate G complete.** Pin the [verified producer and package](phase-8-1.md#gate-g-result) for Gate J. Keep the LAN UI on HTTP. Send through the Pi using the same transfer module as the standalone SSH package. Preserve consent, exact reviewed bytes, anonymous handoff, and local export. Require HTTPS for external traffic. No tester certificates or station origin enrollment.
-3. **8.1.7 · Operational verification.** Follow the [remaining activation checks](phase-8-1.md#remaining-activation-checks) under separate authorization. Verify the merged producer, actual HTTP LAN path, rebuilt standalone client, consecutive case isolation, manual redirect, signed policy, and Mac reader. Propose one new synthetic browser-initiated Pi upload and verify shutdown. Request explicit approval for a second pair if testing the rebuilt SSH package live.
+3. **8.1.7 · Operational verification.** [Both synthetic deliveries passed](phase-8-1.md#gate-j-verification-attempt). The anonymous manual redirect succeeded without an upload. Address the [Firefox review-state finding](phase-8-1.md#open-review-finding) locally before considering activation. Preserve counters, retained pairs, and previous issuer access.
 4. **8.1.8 · Controlled beta.** Require all checks and fresh capacity reconciliation. Keep issue allowances closed until explicitly requested. Preserve the direct-link risk boundary and disabled public intake.
 5. **8.1.9 · Retirement.** Preserve the previous issuer and all evidence until separately authorized.
 
@@ -2437,7 +2437,7 @@ Initial proposed records:
 | ADR-022 | One Dropbox App Folder per project | [Isolation reviewed, live writes blocked](decisions/ADR-022.md) |
 | ADR-023 | Temporary WsprryPi qualification endpoint | [Removed after qualification](decisions/ADR-023.md) |
 | ADR-024 | WsprryPi controlled beta activation | [Activation pending](decisions/ADR-024.md) |
-| ADR-025 | Shared Pi-side upload transport | [Implemented in WsprryPi, Gate J pending](decisions/ADR-025.md) |
+| ADR-025 | Shared Pi-side upload transport | [Implemented in WsprryPi, live deliveries verified, review finding open](decisions/ADR-025.md) |
 
 ---
 

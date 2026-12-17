@@ -4,7 +4,7 @@ Support Inbox is a native macOS menu bar utility for reviewing diagnostic submis
 
 ## Current status
 
-**WsprryPi intake is closed.** Use local export only. [Activation is blocked](docs/phase-8-1.md#operational-results) pending operational verification of the [merged shared uploader](docs/phase-8-1.md#gate-g-result). Do not send diagnostic files through the beta workflow.
+**WsprryPi intake is closed.** Use local export only. [Both live verification transfers passed](docs/phase-8-1.md#gate-j-verification-attempt). A [browser review finding](docs/phase-8-1.md#open-review-finding) remains open before activation.
 
 Open **Settings → Accounts** to try [read-only Dropbox discovery](docs/dropbox-integration.md) with local samples. The default build uses samples. The [controlled beta reader](docs/phase-8-1.md) requires separate configuration and approval. Downloaded pairs require independent verification.
 

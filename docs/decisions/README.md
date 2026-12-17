@@ -28,7 +28,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-022 · One Dropbox App Folder per project](ADR-022.md) | Isolation reviewed, live writes blocked | 7 |
 | [ADR-023 · Temporary WsprryPi qualification endpoint](ADR-023.md) | Temporary endpoint removed | 7 |
 | [ADR-024 · WsprryPi controlled beta activation](ADR-024.md) | Recovery verified, activation pending | 8.1 |
-| [ADR-025 · Shared Pi-side uploads](ADR-025.md) | Gate G complete, Gate J pending | 8.1 |
+| [ADR-025 · Shared Pi-side uploads](ADR-025.md) | Gate G complete, live deliveries verified, review finding open | 8.1 |
 
 ## Owner decisions and working assumptions
 

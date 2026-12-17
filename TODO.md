@@ -13,7 +13,7 @@
 | 6 | ✅ | Dropbox discovery and read-only intake |
 | 7 | ⏳ | Cloudflare upload coordination and storage qualification |
 | 8 | ✅ | WsprryPi producer integration (local Gate G) |
-| 8.1 | ⏳ | WsprryPi controlled beta activation · Gate G complete, Gate J pending |
+| 8.1 | ⏳ | WsprryPi controlled beta activation · live deliveries verified, review finding open |
 | 9 | ▧ | QRSSMac producer integration |
 | 10 | ▧ | Retention, cleanup, and maintenance |
 | 11 | ▧ | Release qualification |
@@ -70,8 +70,8 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ [Case isolation repair merged into devel](https://github.com/WsprryPi/WsprryPi/commit/322a631a0bcfaca9a832651fe9d43bdc36c1dc24). Local producer regressions reported passing.
 - ✅ [Select shared Pi-side delivery](docs/decisions/ADR-025.md) with the normal HTTP LAN console.
 - ✅ 8.1.6 · [Shared uploader merged at 710aac7e](docs/phase-8-1.md#gate-g-result). CI passed 29/29 and two local package builds matched.
-- ▧ 8.1.7 · Obtain fresh authorization for [operational checks](docs/phase-8-1.md#remaining-activation-checks). Confirm live SSH scope for the rebuilt package. Verify consecutive cases, manual redirect, one browser-initiated Pi upload over the normal LAN workflow, Mac inspection, and closure.
-- ▧ 8.1.8 · Keep all allowances closed until case isolation and manual fallback pass and activation is reauthorized.
+- ⏳ 8.1.7 · [Both live paths verified](docs/phase-8-1.md#gate-j-verification-attempt), including case separation, restart, and closure. Anonymous fallback reached the manual redirect without uploading. [Firefox review state](docs/phase-8-1.md#open-review-finding) requires local correction and retest.
+- ▧ 8.1.8 · Keep intake closed until review consent passes, capacity is reconciled, and activation is explicitly authorized.
 - ▧ 8.1.9 · Retire obsolete resources only with separate approval.
 
 ### Option A — original offline baseline complete
