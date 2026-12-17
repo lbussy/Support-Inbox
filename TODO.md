@@ -17,7 +17,7 @@
 | 6 | ✅ | Dropbox discovery and read-only intake |
 | 7 | ⏳ | Cloudflare upload coordination and storage qualification |
 | 8 | ✅ | WsprryPi producer integration (local Gate G) |
-| 8.1 | ✅ | WsprryPi controlled beta activated with zero issue allowances and no invitations · legacy issuer URLs retired |
+| 8.1 | ✅ | WsprryPi controlled beta active · live invitation verified · legacy issuer URLs retired |
 | 9 | ▧ | QRSSMac producer integration |
 | 10 | ▧ | Retention, cleanup, and maintenance |
 | 11 | ▧ | Release qualification |
@@ -30,7 +30,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ 7.2 Read-only account discovery (Gate C)
 - ✅ 7.3 [Offline experimental Worker and verification harness](docs/phase-7-worker.md) (Gate B)
 - ✅ Option A [WsprryPi Gate C review](docs/phase-7-authorization.md#wsprrypi-gate-c-snapshot). Active zone in the project account, beta issuer in the personal account.
-- ✅ 7.4 WsprryPi Dropbox configuration and assessment (Gate D). Live writes remain blocked.
+- ✅ 7.4 WsprryPi Dropbox configuration and assessment (Gate D). Gate D excluded live writes. [Gate J later verified delivery](docs/phase-8-1.md#live-invitation-verification).
   - ✅ 7.4.1 Inspect existing registrations
   - ✅ 7.4.2 Verified `files.content.read` and `files.metadata.read` on WsprryPi Support Intake. Tested the [localhost callback](docs/dropbox-integration.md#local-oauth-callback) locally and verified its registration after reload. These checks apply only to the prior Full Dropbox registration.
   - ✅ 7.4.3 Created and [verified locally](docs/phase-7-authorization.md#phase-743-folder-verification) the empty Dropbox directory `/Project Support/_Qualification/WsprryPi/Incoming/` under Gate D.
@@ -45,7 +45,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
   - ✅ Gate B · [Single-project adapter and offline regression review](docs/option-a.md#phase-75-wsprrypi-only-rehearsal).
   - ✅ 7.5.E1 · Gate C read-only account refresh.
   - ✅ 7.5.E2 · Gate B [local controls and manifest](docs/phase-7-5-e2.md) aligned with [temporary token-protected access](docs/decisions/ADR-023.md).
-  - ✅ Gate E · [Revision 12 functional controls passed](docs/phase-7-5-e3.md#revision-12-outcome). Stop latch engaged. URL disabled and token revoked. Keep provider writes and Gate F disabled.
+  - ✅ Gate E · [Revision 12 functional controls passed](docs/phase-7-5-e3.md#revision-12-outcome). Stop latch engaged. URL disabled and token revoked. Gate E excluded provider writes and Gate F.
 - ✅ 7.6 WsprryPi controlled direct upload pilot
   - ✅ Restored [direct Dropbox links](docs/phase-7-6.md) locally and checked both synthetic sizes offline.
   - ✅ Added Mac discovery and review of the original filename pairs.
@@ -55,13 +55,13 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
   - ✅ Removed the temporary Gate E Worker after confirming both URLs were disabled and no custom routes were attached. Refreshed WsprryPi inventories showed only the restored `wsprrypi-support` Worker at `support.wsprrypi.net` and its `Inbox` namespace. Left the personal-account beta issuer untouched.
   - ✅ Checked both filename pairs, file sizes, and synthetic issue identifiers. Each ciphertext SHA-256 matched its receipt. Dropbox confirmed four deletions (26,281,288 bytes). The synced qualification directory remains present and empty.
 - ✅ 7.9 WsprryPi evidence review complete · **Controlled beta development exception approved.** Both live pairs passed. Direct links lack pre-storage byte enforcement, and direct issuance CPU remains unverified.
-  - ✅ The functional pilot satisfies the evidence prerequisite for browser and SSH development only. Retain manual review and local export. Activation and issuer retirement require separate approvals.
+  - ✅ The functional pilot satisfies the evidence prerequisite for browser and SSH development only. Retain manual review and local export. Separate approvals subsequently covered activation and legacy URL retirement.
 
 ### Phase 8 progress — WsprryPi controlled beta
 
 - ✅ Reconcile the signed browser handoff and digest-pinned SSH package with the direct issuer.
 - ✅ Verify explicit issue upload consent, both client paths, manual fallback, signed configuration, and operator guidance locally.
-- ▧ Update the separate WsprryPi operator manual and coordinate tester communication before distributing current commands. Tester access requires separate approval.
+- ✅ Operator manual merged into devel through [WsprryPi-Docs PR #39](https://github.com/WsprryPi/WsprryPi-Docs/pull/39). The support overview and Maintenance guide cover private invitations and issue-based delivery.
 
 ### Phase 8.1 — WsprryPi activation
 
@@ -81,7 +81,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
   - ✅ Support Inbox · [Gate B local implementation](docs/invitations.md) covers invitation management, atomic redemption, guess throttling, anonymous pairing, protocol checks, and synthetic uploader interoperability.
   - ✅ [Gate G integrated](docs/invitations.md#final-gate-g-evidence) · devel `387897fd`, 29/29 CI jobs, both final packages verified, and shared uploader matched Gate B.
   - ✅ Gate B · [24-hour single-use PINs and 2099 policy](docs/invitations.md#long-lived-policy) verified offline with the merged console validator and packaged SSH verifier. Signing changes and key rotation are on demand.
-  - ▧ Before tester rollout, coordinate the separate operator manual, screenshots, and Sphinx build.
+  - ▧ Coordinate tester communication separately before distributing commands. Use invitations for current submissions. Issue allowances remain closed pending Option B and owner approval.
   - ✅ Gate J preflight · Confirmed capacity and the closed legacy File Request, staged signed recovery, verified all three hosted packages, and resumed five-minute read-only monitoring.
   - ✅ Verified generation 7, denial controls, and Cloudflare credential revocation. No PIN, upload link, or diagnostic transfer was issued during generation 7 activation.
   - Historical record only, no retry. First disposable Dropbox capacity check returned HTTP 400. Immediate revocation is unconfirmed for that attempt. The successful retry was revoked. See [access reconciliation](docs/phase-8-1.md#activation-result).
@@ -95,15 +95,15 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ Run one coordinator codebase with separate local Workers, credentials, and SQLite ledgers. Test concurrent grants, receipt-inclusive ceilings, stale headroom, reallocation, and rollback.
 - ✅ Tested the former Worker, Mac discovery, and fixture layout on `/Project Support/<project>/Incoming/`. See the [new App Folder results](docs/option-a.md) for the current layout.
 - ✅ Validate aggregate reporting and run [offline regressions](docs/option-a.md). Verify the unsigned Debug build in Xcode.
-- ▧ Confirm the 200 MiB and 250 MiB allocations, 50 MiB reserve, provider floor, and traffic limits. Keep the deferred QRSSMac share unavailable.
-- ▧ Verify the Dropbox App Folder, temporary grants, and shared capacity before synthetic writes.
+- ✅ Reconciled the [historical storage model](docs/implementation-plan.md#66-storage-reservation-accounting). The proposed partitions and account floor are not WsprryPi beta admission checks. Preserve local exports and report rejected writes.
+- ✅ Verified the WsprryPi App Folder, separate writer and reader access, and [live delivery](docs/phase-8-1.md#live-invitation-verification). No Dropbox space lookup or quota grant is required.
 
 ### Deferred and separately authorized work
 
 - ✅ [Controlled beta cutover](docs/phase-8-1.md#activation-result) completed without tester access. Legacy endpoint retirement followed in 8.1.9.
-- ▧ Qualify QRSSMac after its account exists. Repeat Gate C and the independent provider campaign, then verify combined limits before closing Phase 7.
+- ▧ QRSSMac qualification and combined operation remain deferred. Verify project isolation and applicable limits before closing Phase 7.
 - ▧ WsprryPi distribution work outside support qualification. Validate [Cloudflare HTTPS redirects to GitHub-hosted APT releases](docs/decisions/ADR-021.md) and keep signing separate.
 
-See [the selected architecture](docs/implementation-plan.md#5-system-architecture) and [reservation rules](docs/implementation-plan.md#66-storage-reservation-accounting). [Provider and Free-plan qualification](docs/upload-qualification.md) remain open. Public intake is disabled.
+See [the selected architecture](docs/implementation-plan.md#5-system-architecture) and [storage policy](docs/implementation-plan.md#66-storage-reservation-accounting). [Provider and Free-plan qualification](docs/upload-qualification.md) remain open for unrestricted public intake, which stays disabled.
 
 [Roadmap](ROADMAP.md) · [Implementation plan](docs/implementation-plan.md)
