@@ -1,6 +1,6 @@
 # Phase 8.1 · WsprryPi controlled beta
 
-**17 December 2026 · Both Gate J transfers verified. Activation blocked. Issuance closed. No tester allowances approved.** [ADR-025](decisions/ADR-025.md) governs the shared Pi-side uploader and supersedes the browser transport in [ADR-024](decisions/ADR-024.md). See the [Phase 8 producer result](phase-8.md). The historical authorization request below applies only to the first attempt. It does not authorize another run.
+**17 December 2026 · Phase 8.1.7 complete. Activation awaiting authorization. Issuance closed. No tester allowances approved.** [ADR-025](decisions/ADR-025.md) governs the shared Pi-side uploader and supersedes the browser transport in [ADR-024](decisions/ADR-024.md). See the [Phase 8 producer result](phase-8.md). The historical authorization request below applies only to the first attempt. It does not authorize another run.
 
 ## Gate G result
 
@@ -37,15 +37,21 @@ After propagation, both public files matched the exact staged generation 6 bytes
 
 Use the console only on a trusted LAN. Review the current case before approving the exact downloaded bytes. If a transfer is interrupted or its response is uncertain, preserve the case ID, local ciphertext, and receipt. Do not retry, request fresh links, or switch to manual upload until the maintainer reconciles both provider objects and the remaining issue allowance. A successful transfer still requires maintainer review.
 
-### Open review finding
+### Browser consent repair
 
 Firefox restored the reviewed-candidate checkbox on reload. After downloading a new candidate, the approval button was enabled before the operator checked that case. Clearing the box disabled approval. This occurred on both the second and third browser cases. The verification session cleared the checkbox and explicitly reconfirmed review before continuing the second case. Encryption required separate consent. No automatic approval, encryption, or submission was observed.
 
-To close Phase 8.1.7, require a WsprryPi repair and local regression evidence that approval stays disabled until fresh review of the current candidate after job changes, reloads, and page restoration. Retain the previous case and exercise issue-associated, anonymous, and subsequent issue-associated jobs in sequence. Verify the new case requires fresh review and that encryption, direct send, and manual handoff remain independently gated. Recheck this locally without another live upload. Do not activate intake under this authorization.
+Support Inbox verified the [devel merge](https://github.com/WsprryPi/WsprryPi/commit/d47703312f27a863b384218bcfe3268a030f11ae) against GitHub and confirmed [29 of 29 successful jobs](https://github.com/WsprryPi/WsprryPi/actions/runs/49942044962). The merge and [tested repair](https://github.com/WsprryPi/WsprryPi/commit/77433bd4488dd76c30e042cc318d839703dbcca3) share tree `da4a2dc5e0b2597c7d55e8ada29a4b35e89c0d43`. Review of all ten changed paths confirmed unchanged backend, shared uploader, and package inputs. An independent offline rebuild passed ZIP integrity and matched the Gate G SHA-256 above.
+
+The UI binds acknowledgments to the active job in memory and rechecks them in action handlers. The producer reported reproducing the original failure and passing Firefox and Chromium tests for fresh download and review, reload and history restoration, retained issue → anonymous → issue cases, delayed responses, revocation, and independent encryption, direct send, and manual handoff. Firefox headless keyboard automation remained limited. Firefox pointer and Chromium keyboard checks passed. The producer also reported a high-severity npm advisory requiring separate dependency assessment. Confirm applicability before rollout.
+
+Phase 8.1.7 closed on the reviewed regression evidence and earlier live deliveries. Support Inbox did not repeat browser automation, deploy the repaired console, or repeat uploads.
 
 ## Remaining activation checks
 
-Resolve the [review finding](#open-review-finding) before requesting activation. Retain the Gate G and Gate J evidence. Do not reuse spent allowances, reset counters, or repeat live transfers without authorization. Reconcile capacity, grants, client compatibility, the signed policy, and shutdown access before a separate owner decision. Keep the previous issuer recoverable and all tester allowances closed. Retirement remains separate.
+**8.1.8 · Proposed Gate J scope only.** Request one two-hour window with owner recovery coverage, zero incremental cost, up to 256 MiB of operator traffic, zero tester allowances, and no uploads. Check WsprryPi Cloudflare Free status, shutdown access, existing Dropbox App Folder grants, and exact capacity against the [reserve model](#limits-and-exposure). Preserve counters, prior pairs, and the previous issuer. Use existing sessions and scoped temporary credentials only as needed. Revoke temporary access afterward.
+
+Verify the repaired UI and compatible version floor before publication. Confirm older affected clients cannot qualify and the signed policy cannot unintentionally open anonymous uploads. Prepare signed recovery first. Limit Git publication to the manifest and detached signature in WsprryPi/support-intake. Verify served bytes, policy, empty issue list, denied issuance, and read-only Mac monitoring. Stop on drift, unknown capacity, unexpected traffic or access, or cost. Disable issuance and publish signed recovery if needed. Confirm closure and pause monitoring on failure. Keep the station stopped. No APT changes, public intake, automatic deletion, or retirement.
 
 ## Original execution log
 
