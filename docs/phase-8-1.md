@@ -1,6 +1,6 @@
 # Phase 8.1 · WsprryPi controlled beta
 
-**17 December 2026 · Phase 8.1.7 complete. Activation awaiting authorization. Issuance closed. No tester allowances approved.** [ADR-025](decisions/ADR-025.md) governs the shared Pi-side uploader and supersedes the browser transport in [ADR-024](decisions/ADR-024.md). See the [Phase 8 producer result](phase-8.md). The historical authorization request below applies only to the first attempt. It does not authorize another run.
+**17 December 2026 · Phase 8.1.7 complete. Gate J paused after preflight. Renew authorization before activation. Issuance closed. No tester allowances approved.** [ADR-025](decisions/ADR-025.md) governs the shared Pi-side uploader and supersedes the browser transport in [ADR-024](decisions/ADR-024.md). See the [Phase 8 producer result](phase-8.md). The historical authorization request below applies only to the first attempt. It does not authorize another run.
 
 ## Gate G result
 
@@ -47,11 +47,21 @@ The UI binds acknowledgments to the active job in memory and rechecks them in ac
 
 Phase 8.1.7 closed on the reviewed regression evidence and earlier live deliveries. Support Inbox did not repeat browser automation, deploy the repaired console, or repeat uploads.
 
+## Activation preflight
+
+On 17 December 2026 UTC, Gate J stopped before live configuration changes. Remote WsprryPi devel matched the consent repair merge. The publication branch matched the generation 6 recovery commit. Both files at the producer URLs matched the previously verified disabled bytes. No new policy was signed or published.
+
+- The [build metadata generator](https://github.com/WsprryPi/WsprryPi/blob/d47703312f27a863b384218bcfe3268a030f11ae/scripts/generate_build_metadata.py) gives ordinary devel builds at both revisions the same prerelease precedence, `4.0.0-rc.2.2-devel`. The commit suffix after `+` cannot distinguish them in the [intake validator](https://github.com/WsprryPi/WsprryPi/blob/d47703312f27a863b384218bcfe3268a030f11ae/src/support_bundle_intake_validation.cpp). The owner selected signed `minimum_client_protocol: 2` instead of an application version change. Verify protocol 1 exclusion, protocol 2 acceptance at the normal development version, and independent SSH coverage under [ADR-026](decisions/ADR-026.md).
+- An active policy requires a Dropbox File Request URL. The [manual redirect](https://github.com/WsprryPi/WsprryPi/blob/d47703312f27a863b384218bcfe3268a030f11ae/src/support_bundle_http_intake_routes.cpp) bypasses Worker issue limits. Zero issue allowances cannot close this path. The owner selected [six-digit invitations](decisions/ADR-026.md) for anonymous reporting. Replace the redirect and verify legacy link disposition separately.
+- The UI lockfile lists only a development dependency on `ws`, with imports found in browser tests. This narrows the reported advisory to investigate in the test environment. No dependency changes were made.
+
+No station operation, credential creation, upload, or monitoring change occurred. Cloudflare and Dropbox live checks, fresh capacity reconciliation, publication, and reader verification remain pending. The earlier successful deliveries remain valid.
+
 ## Remaining activation checks
 
-**8.1.8 · Proposed Gate J scope only.** Request one two-hour window with owner recovery coverage, zero incremental cost, up to 256 MiB of operator traffic, zero tester allowances, and no uploads. Check WsprryPi Cloudflare Free status, shutdown access, existing Dropbox App Folder grants, and exact capacity against the [reserve model](#limits-and-exposure). Preserve counters, prior pairs, and the previous issuer. Use existing sessions and scoped temporary credentials only as needed. Revoke temporary access afterward.
+**8.1.8 · Prior Gate J limits.** The attempt stopped at preflight. Obtain renewed authorization after the invitation and protocol work. Require zero active invitations as well as zero issue allowances. Prior scope follows. One two-hour window with owner recovery coverage, zero incremental cost, up to 256 MiB of operator traffic, zero tester allowances, and no uploads. Check WsprryPi Cloudflare Free status, shutdown access, existing Dropbox App Folder grants, and exact capacity against the [reserve model](#limits-and-exposure). Preserve counters, prior pairs, and the previous issuer. Use existing sessions and scoped temporary credentials only as needed. Revoke temporary access afterward.
 
-Verify the repaired UI and compatible version floor before publication. Confirm older affected clients cannot qualify and the signed policy cannot unintentionally open anonymous uploads. Prepare signed recovery first. Limit Git publication to the manifest and detached signature in WsprryPi/support-intake. Verify served bytes, policy, empty issue list, denied issuance, and read-only Mac monitoring. Stop on drift, unknown capacity, unexpected traffic or access, or cost. Disable issuance and publish signed recovery if needed. Confirm closure and pause monitoring on failure. Keep the station stopped. No APT changes, public intake, automatic deletion, or retirement.
+Verify the matched UI, signed protocol minimum, compatible existing application baseline, and standalone package before publication. Confirm older affected clients cannot qualify and the signed policy cannot unintentionally open anonymous uploads. Prepare signed recovery first. Limit Git publication to the manifest and detached signature in WsprryPi/support-intake. Verify served bytes, policy, empty issue list, denied issuance, and read-only Mac monitoring. Stop on drift, unknown capacity, unexpected traffic or access, or cost. Disable issuance and publish signed recovery if needed. Confirm closure and pause monitoring on failure. Keep the station stopped. No APT changes, public intake, automatic deletion, or retirement.
 
 ## Original execution log
 

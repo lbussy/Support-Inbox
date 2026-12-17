@@ -71,7 +71,11 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ [Select shared Pi-side delivery](docs/decisions/ADR-025.md) with the normal HTTP LAN console.
 - ✅ 8.1.6 · [Shared uploader merged at 710aac7e](docs/phase-8-1.md#gate-g-result). CI passed 29/29 and two local package builds matched.
 - ✅ 8.1.7 · [Both live paths verified](docs/phase-8-1.md#gate-j-verification-attempt), including case separation, restart, and closure. Anonymous fallback reached the manual redirect without uploading. [Browser consent repair verified](docs/phase-8-1.md#browser-consent-repair).
-- ▧ 8.1.8 · Obtain [separate activation approval](docs/phase-8-1.md#remaining-activation-checks) and reconcile capacity before enabling the controlled beta with zero tester allowances.
+- ⏳ 8.1.8 · [Gate J preflight blocked](docs/phase-8-1.md#activation-preflight) on protocol eligibility and anonymous handoff. Keep issuance closed with zero allowances.
+  - ✅ Select [six-digit anonymous invitations and protocol eligibility](docs/decisions/ADR-026.md).
+  - ⏳ [WsprryPi handoff](docs/development/wsprrypi-invitation-handoff.md) · Producer work in progress, verification pending. Scope includes browser and standalone PIN submission, signed `minimum_client_protocol: 2` with unchanged application version, and package regression checks.
+  - ▧ Support Inbox · Implement invitation management, atomic redemption, quotas, anonymous pair discovery, and offline interoperability tests.
+  - ▧ Reconcile legacy File Request access, signed recovery, protocol 1 exclusion, protocol 2 acceptance, package pin, and capacity. Obtain renewed Gate J approval with zero active PINs and zero issue allowances.
 - ▧ 8.1.9 · Retire obsolete resources only with separate approval.
 
 ### Option A — original offline baseline complete
