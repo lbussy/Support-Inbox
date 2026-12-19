@@ -87,7 +87,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
   - Historical record only, no retry. First disposable Dropbox capacity check returned HTTP 400. Immediate revocation is unconfirmed for that attempt. The successful retry was revoked. See [access reconciliation](docs/phase-8-1.md#activation-result).
 - ✅ 8.1.9 · [Retired legacy issuer URLs](docs/phase-8-1.md#legacy-issuer-retirement). Verified shutdown, replacement packages, and signed policy. Preserved recovery state.
 - ✅ [Live rc.2.3 invitation](docs/phase-8-1.md#live-invitation-verification) · Removed beta count ceilings, verified one anonymous delivery, and completed authenticated inspection.
-- ▧ [Option B](docs/implementation-plan.md#option-b) · Deferred until the next suitable WsprryPi release. Agree on the protocol 2 issue request with WsprryPi, enforce it in the Worker, and verify both browser and standalone SSH submissions before seeking approval to open issue access.
+- ▧ [Option B](docs/implementation-plan.md#option-b) · Deferred until the next suitable WsprryPi release. The protocol 2 issue request is documented in both repositories. Enforce it in the Worker and verify both browser and standalone SSH submissions before seeking approval to open issue access.
 
 ### Option A — original offline baseline complete
 

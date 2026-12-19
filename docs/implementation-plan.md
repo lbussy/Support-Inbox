@@ -2161,11 +2161,26 @@ Acceptance requires the same issue association or absence of an issue, case, v1 
 
 ### Option B
 
-**Backlog · Deferred until the next suitable WsprryPi release.** Coordinate the exact request format for `POST /v1/issues/{issue}/uploads` with the WsprryPi shared uploader and rebuilt standalone SSH package. No dedicated release is required. Keep the existing invitation workflow operational.
+**Defined for the next suitable WsprryPi release. No implementation or activation yet.** The current Pi sends an empty POST, and the current Worker rejects a nonempty body on an enabled issue. Keep issue allowances closed until both changes are published, deployed, verified together, and separately approved for access. Invitations remain available. No dedicated release is required.
 
-When authorized, require an explicit protocol 2 declaration in the Worker. Reject empty, malformed, missing, or unsupported declarations before consuming an issue allowance or requesting Dropbox links. Preserve issue authorization, expiry, and per-issue limits. The protocol declaration establishes compatibility only. Do not add an application release check.
+Both the LAN console and standalone SSH path use the shared Pi uploader. After signed policy verification and consent, the Pi sends the following HTTPS request to the pinned issuer. Replace `{issue}` with the existing positive decimal issue number matching `[1-9][0-9]{0,9}`. No query string is allowed.
 
-Verify legacy rejection, valid HTTP LAN and standalone SSH submissions, and unchanged invitation redemption. Keep issue allowances closed until coordinated verification succeeds and the owner separately approves access.
+```http
+POST /v1/issues/{issue}/uploads HTTP/1.1
+Host: support.wsprrypi.net
+Content-Type: application/json
+Content-Length: 21
+
+{"client_protocol":2}
+```
+
+The body is exactly the 21 UTF-8 bytes shown, without a BOM, whitespace, trailing newline, or compression. Require one `application/json` media type (case-insensitive, no parameters). Bound the actual body read and verify end of input independently of the declared length. Reject empty, truncated, oversized, malformed, or differently serialized bodies, including missing, duplicate, or extra fields, strings, booleans, nulls, decimals, protocol 1, and future versions. The declaration identifies compatibility only. It neither authenticates a reporter nor authorizes an issue. No application version is sent or required by this endpoint.
+
+Preserve existing routing, mode, origin, and signed policy checks. For requests reaching protocol validation, return HTTP 400 on any declaration or media type failure before reserving an allowance or contacting Dropbox. A valid declaration proceeds to normal issue authorization. Return 403 for closed, unauthorized, or expired issues and 429 for exhausted allowances. Neither denial issues links. Preserve per-issue limits, expiry checks, and accounting after reservation.
+
+Only HTTP 200 with the existing JSON object containing exactly `bundle` and `receipt` as distinct validated Dropbox upload links permits transfer. Treat HTTP 400 as incompatibility in either rollout direction. Advise updating the client or contacting the maintainer and retaining both files. Never retry with an empty body, downgrade, or switch delivery paths automatically. Preserve interrupted-transfer reconciliation, local export, invitation redemption, receipt schema 1, encryption, and archive formats.
+
+Before opening access, use synthetic fixtures and isolated provider doubles to verify both Pi paths, both mixed-version failures on an enabled fixture, all rejection cases, unchanged allowances and zero provider calls on protocol rejection, successful authorized delivery, invitations, interruption recovery, and local export.
 
 ---
 
