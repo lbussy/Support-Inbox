@@ -326,7 +326,7 @@ public actor Discovery {
 
 public struct DirectCandidate: Identifiable, Sendable {
     public let id: UUID
-    let stem: String
+    public let stem: String
     public var invitationStem: String? {
         stem.hasPrefix("anonymous-") ? String(stem.dropFirst("anonymous-".count)) : nil
     }
@@ -336,11 +336,12 @@ public struct DirectCandidate: Identifiable, Sendable {
 public struct DirectSnapshot: Sendable {
     public let issue: String?
     public let receipt, cipher: Data
+    public internal(set) var invitationID: UUID? = nil
 }
 
 /// A separate, read-only development connection. No writer secrets or sample cursors.
 public struct BetaReader: Sendable {
-    private let client: Client
+    let client: Client
     private let source: Discovery
 
     public init(root: URL, app: String, account: String, incoming: String) throws {
@@ -376,8 +377,10 @@ public struct BetaReader: Sendable {
         let ledger = InvitationClient(http: HTTPS(invitations: true),
             secrets: Keychain(app: "invitation.status", account: namespace, loginOnly: true))
         let row = try await ledger.redemption(id)
-        let pair = try await source.snapshot(item)
+        var pair = try await source.snapshot(item)
         try row.validate(pair, for: id)
+        guard let invitation = UUID(uuidString: row.id) else { throw SyncError.invalid }
+        pair.invitationID = invitation
         return pair
     }
 }

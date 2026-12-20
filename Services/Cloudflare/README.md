@@ -4,6 +4,10 @@
 
 **Offline model.** See the [direct transport results](../../docs/phase-7-6.md#live-execution) for the separate deployed issuer. The Node model and the [experimental Worker](src/worker.mjs) share coordinator code. Each project has a separate SQLite ledger, credentials, and [bounded allocation](src/partition.mjs). The Worker runs under local workerd with private service bindings and a synthetic provider. There is no network listener, public route, live provider connection, or active deployment configuration. It cannot issue a Dropbox link. Public submission stays disabled. The [Phase 7 report](../../docs/upload-qualification.md) records the evidence and remaining gates.
 
+## Local issue and PIN admission
+
+See [Phase 8.1.10](../../docs/phase-8-1-10.md) for the opt-in automatic policy, independent stops, additional reader operation, rollback limits, and offline checks. The candidate template remains disabled. The following historical deployment descriptions do not enable automatic admission.
+
 ## Run from the repository root
 
 Use macOS with Bash, sandbox-exec, Python 3, and Node 26.15.0 with built-in SQLite. No npm installation is needed. For cross-project checks, also meet the [contract launcher prerequisites](../../Tests/Contracts/README.md).

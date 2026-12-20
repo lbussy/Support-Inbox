@@ -28,6 +28,7 @@ node "$MODULES/wrangler/bin/wrangler.js" deploy --dry-run --config wrangler.json
 cp out/direct.js issuer.mjs
 if [[ -f producer.py ]]; then python3 -I -B direct/producer.py; fi
 node direct/ledger.test.mjs
+node direct/cutover.test.mjs
 node direct/build.mjs
 ./workerd test config.capnp
 OFFLINE

@@ -27,7 +27,7 @@ struct HTTPS: HTTP {
               url.port == nil, url.user == nil, url.password == nil, url.query == nil,
               url.fragment == nil,
               invitations ? (url.host == "support.wsprrypi.net" &&
-                ["/v1/invitations/create", "/v1/invitations/status", "/v1/invitations/revoke"].contains(url.path)) :
+                ["/v1/invitations/create", "/v1/invitations/status", "/v1/invitations/grants", "/v1/invitations/revoke"].contains(url.path)) :
               ((url.host == "api.dropboxapi.com" && ["/oauth2/token", "/2/files/list_folder",
                 "/2/files/list_folder/continue", "/2/files/get_metadata"].contains(url.path)) ||
               (url.host == "content.dropboxapi.com" && url.path == "/2/files/download"))

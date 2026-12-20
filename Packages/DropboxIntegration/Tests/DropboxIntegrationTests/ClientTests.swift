@@ -448,3 +448,87 @@ func syntheticBrowserReturn() async throws {
         #expect(throws: VerificationError.binding) { try row.validate(pair(wrong), for:stem) }
     }
 }
+
+@Test func grantPagesAreBoundedAndDistinct() async throws {
+    let script = Script(), secrets = Memory()
+    let client = InvitationClient(http: script, secrets: secrets)
+    secrets.replace(String(repeating: "a", count: 64))
+    func grant(_ n: Int) -> String {
+        #"{"seq":\#(n),"issued":123,"stem":"123-\#(UUID().uuidString.lowercased())","invitation":null}"#
+    }
+    let page = (1...64).map(grant).joined(separator: ",")
+    let id = UUID(), stem = UUID().uuidString.lowercased()
+    let pin = #"{"seq":65,"issued":124,"stem":"anonymous-\#(stem)","invitation":"\#(id)"}"#
+    await script.add([reply(200,#"{"rows":[\#(page)]}"#),reply(200,#"{"rows":[\#(pin)]}"#),
+                      reply(200,#"{"rows":[\#(grant(2))]}"#),
+                      reply(200,#"{"rows":[{"seq":1,"issued":1,"stem":"anonymous-\#(stem)"}]}"#)])
+    let rows = try await client.grants()
+    #expect(rows.count == 65 && rows.first?.issue == "123" && rows.last?.invitation == id)
+    let requests = await script.requests
+    #expect(requests[1].url?.path == "/v1/invitations/grants")
+    #expect(try JSONDecoder().decode([String:String].self, from: requests[1].httpBody!) == ["after":"64"])
+    await #expect(throws: SyncError.invalid) { try await client.grants() }
+    await #expect(throws: SyncError.invalid) { try await client.grants() }
+}
+
+@MainActor @Test func concernReopenAndCorrection() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let key = String(repeating: "a", count: 64)
+    let store = try BookStore(root: root, namespace: key)
+    let initial = try store.load()
+    var book = initial
+    var record = Concern()
+    record.invitations = [UUID(),UUID()]
+    record.notes = "Synthetic"
+    book.records.append(record)
+    try store.save(book, replacing: initial)
+    var copy = try BookStore(root: root, namespace: key).load()
+    #expect(copy == book)
+    copy.records[0].issue = "123"
+    try store.save(copy, replacing: book)
+    #expect(try store.load().match(issue: "123", invitation: nil).count == 1)
+    #expect(copy.match(issue: "123", invitation: UUID()).isEmpty)
+    #expect(copy.match(issue: nil, invitation: record.invitations.last).first?.issue == "123")
+    #expect(throws: SyncError.changed) { try store.save(book, replacing: initial) }
+    var bad = copy
+    bad.records[0].issue = "0123"
+    #expect(throws: SyncError.invalid) { try store.save(bad, replacing: copy) }
+    bad = copy
+    bad.records[0].invitations += record.invitations
+    #expect(throws: SyncError.invalid) { try store.save(bad, replacing: copy) }
+    #expect(try store.load() == copy)
+    let otherKey = String(repeating:"b",count:64)
+    let other = try BookStore(root: root, namespace: otherKey)
+    #expect(try other.load().records.isEmpty)
+    let original = root.appendingPathComponent("Support Inbox Contacts " + key + "/local.json")
+    let swapped = root.appendingPathComponent("Support Inbox Contacts " + otherKey + "/local.json")
+    try FileManager.default.copyItem(at: original, to: swapped)
+    #expect(throws: SyncError.invalid) { try other.load() }
+    try Data("broken".utf8).write(to: original)
+    #expect(throws: (any Error).self) { try store.save(book, replacing: copy) }
+    #expect(try Data(contentsOf: original) == Data("broken".utf8))
+}
+
+@Test func observationIncludesRefusedFiles() throws {
+    var scan = Observation()
+    let stem = "123-" + UUID().uuidString.lowercased()
+    let prefix = "/Incoming/" + stem
+    var entry = Entry(tag:"file", path:prefix + ".receipt.json", id:"id:receipt", revision:"1",
+                      hash:String(repeating:"0",count:64),size:16385)
+    try scan.apply(entry)
+    try scan.apply(entry)
+    try scan.apply(Entry(tag:"file",path:prefix + ".tar.gz.age",id:"id:archive",revision:"1",size:30_000_000))
+    try scan.apply(Entry(tag:"file",path:"/Incoming/odd",id:"id:unknown",revision:"1",size:7))
+    let snapshot = try scan.summary()
+    #expect(snapshot.bytes == 30_016_392 && snapshot.rejected == 2 && snapshot.unknown == 1)
+    entry.size = 20
+    #expect(throws: SyncError.changed) { try scan.apply(entry) }
+    entry.revision = "2"
+    try scan.apply(entry)
+    try scan.apply(Entry(tag:"deleted",path:prefix + ".tar.gz.age"))
+    #expect(try scan.summary().bytes == 27)
+    #expect(try scan.summary().partial == 1)
+    #expect(try scan.summary().objects[stem] == "receipt ")
+    #expect(throws: SyncError.invalid) { try scan.apply(Entry(tag:"file",path:"/Incoming/broken")) }
+}

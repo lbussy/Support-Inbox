@@ -2188,7 +2188,7 @@ Before opening access, use synthetic fixtures and isolated provider doubles to v
 
 ## Phase 8.1.10 — Issue and PIN intake
 
-[ADR-027](decisions/ADR-027.md) governs this phase. The following steps are planned only. Keep the deployed issue map closed. Use the existing Worker, direct-beta Durable Object, Dropbox transport, and Mac reader. Freeze both WsprryPi RC.2.4 clients, signed policy validation, consent, Option B and invitation wire formats, destinations, encryption, archive, and receipt schema 1.
+[ADR-027](decisions/ADR-027.md) governs this phase. [Local implementation and adversarial results](phase-8-1-10.md) cover Gate B only. Keep the deployed issue map closed. Use the existing Worker, direct-beta Durable Object, Dropbox transport, and Mac reader. Freeze both WsprryPi RC.2.4 clients, signed policy validation, consent, Option B and invitation wire formats, destinations, encryption, archive, and receipt schema 1.
 
 1. **Issue admission.** Validate the existing protocol 2 request before any external lookup. Query only the fixed WsprryPi/WsprryPi repository using the canonical positive issue number. Require the matching number, repository, stable issue identity, open state, and absence of a pull request marker. Locked open issues qualify. Reject redirects, mismatches, and malformed results. Distinguish invalid or closed issues from temporary lookup failure, rate limiting, and timeout using existing denial and unavailable responses. Never authorize from stale results. Leave the allowance untouched on lookup failure. PIN redemption remains independent of GitHub.
 2. **One durable charge.** In one SQLite transaction, recheck enablement, generation, deadline, and unspent status, charge the issue, and persist its server-generated stem and expected pair before requesting links. Use the existing issue counter and retain stable identity to detect renumbering or transfers. Treat every prior positive production count as spent, including beta tests. Preserve historical counts above one. Resolve ambiguous migration records before activation. Never fall back to the legacy issue map for extra grants. Preserve the charge across restarts, policy changes, closure, reopening, and rollback.
@@ -2198,7 +2198,7 @@ Before opening access, use synthetic fixtures and isolated provider doubles to v
 
 ### Acceptance and adversarial assessment
 
-Design review only. Each row is a required offline regression under separately authorized Gate B work.
+The table defines the offline checks. See the Gate B record above for evidence and remaining operational limits.
 
 | Risk | Required result |
 |---|---|
@@ -2501,7 +2501,7 @@ Initial proposed records:
 | ADR-024 | WsprryPi controlled beta activation | [Activated with zero issue allowances and no invitations](decisions/ADR-024.md) |
 | ADR-025 | Shared Pi-side upload transport | [Implemented in WsprryPi, live deliveries verified, consent repair verified](decisions/ADR-025.md) |
 | ADR-026 | Six-digit anonymous invitations and protocol eligibility | [Deployed, tester access pending](decisions/ADR-026.md) |
-| ADR-027 | Automatic first issue grant and maintainer PINs | [Selected, planned only](decisions/ADR-027.md) |
+| ADR-027 | Automatic first issue grant and maintainer PINs | [Gate B complete locally](decisions/ADR-027.md) |
 
 ---
 

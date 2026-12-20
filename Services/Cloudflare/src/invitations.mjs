@@ -55,7 +55,7 @@ async function body(request) {
 export async function operation(request, env, action) {
   if (action !== "redeem") {
     const value = request.headers.get("Authorization") || "";
-    const expected = encoder.encode("Bearer " + (action === "status" ? env.PIN_READER : env.PIN_ADMIN));
+    const expected = encoder.encode("Bearer " + (["status","grants"].includes(action) ? env.PIN_READER : env.PIN_ADMIN));
     const actual = encoder.encode(value);
     if (actual.length !== expected.length || !crypto.subtle.timingSafeEqual(actual, expected)) return;
   }
@@ -69,6 +69,11 @@ export async function operation(request, env, action) {
         !/^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){2}$/.test(data.case_id)) return;
     return {action, caseID:data.case_id, artifact:data.artifact_id,
       source:await keyed(env.PIN_KEY,"source",source), verifier:await keyed(env.PIN_KEY,"pin",data.pin)};
+  }
+  if (action === "grants") {
+    if (keys === "after" && /^(0|[1-9][0-9]{0,14})$/.test(data.after))
+      return {action, after:Number(data.after)};
+    return;
   }
   if (keys === "stem" && action === "status" && uuid.test(data.stem)) return {action,stem:data.stem};
   if (keys !== "id" || !uuid.test(data.id)) return;
@@ -88,8 +93,9 @@ export function reserve(sql, issue, limit, testDaily, now) {
     sql.exec("DELETE FROM counts WHERE name LIKE 'day:%' AND name <> ?", day);
   }
   for (const [key,max] of keys) {
+    const row = one(sql,"SELECT used FROM counts WHERE name=?",key);
     if (!Number.isSafeInteger(max) || max < 1 ||
-        (one(sql,"SELECT used FROM counts WHERE name=?",key)?.used ?? 0) >= max) return false;
+        (row && (!Number.isSafeInteger(row.used) || row.used < 0 || row.used >= max))) return false;
   }
   for (const [key] of keys) {
     sql.exec("INSERT INTO counts VALUES (?,1) ON CONFLICT(name) DO UPDATE SET used=used+1",key);
@@ -112,15 +118,22 @@ export function currentGrant(sql, generation, deadline, now) {
     one(sql,"SELECT generation FROM policy WHERE singleton=1")?.generation === generation;
 }
 
-export function transition(sql, op, now, generation, deadline) {
+export function transition(sql, op, now, generation, deadline, pinLimit = 1) {
   if (!acceptGeneration(sql,generation)) return {status:403};
+  if (op.action === "grants") {
+    grantTable(sql);
+    const rows = sql.exec("SELECT rowid AS seq,stem,issued,invitation FROM grants WHERE rowid>? ORDER BY rowid LIMIT 64",op.after).toArray();
+    return {status:200,data:{rows}};
+  }
   if (["create","redeem"].includes(op.action) && !(deadline > now)) return {status:403};
   sql.exec("CREATE TABLE IF NOT EXISTS invitations (id TEXT PRIMARY KEY, verifier TEXT UNIQUE, expires INTEGER, state TEXT, case_id TEXT, artifact_id TEXT, generation INTEGER, stem TEXT UNIQUE)");
   sql.exec("UPDATE invitations SET state='expired' WHERE state='active' AND expires<=?",now);
   sql.exec("UPDATE invitations SET state='revoked' WHERE state='active' AND generation<>?",generation);
   if (op.action === "create") {
     // Retain spent verifiers and reservation charges until maintenance reconciles them.
-    if (one(sql,"SELECT 1 FROM invitations WHERE id=? OR verifier=? OR state='active'",op.id,op.verifier))
+    if (![1,5].includes(pinLimit) ||
+        one(sql,"SELECT count(*) AS n FROM invitations WHERE state='active'").n >= pinLimit ||
+        one(sql,"SELECT 1 FROM invitations WHERE id=? OR verifier=?",op.id,op.verifier))
       return {status:409};
     const expires = now + pinLifetimeMs;
     if (expires > deadline) return {status:403};
@@ -135,12 +148,14 @@ export function transition(sql, op, now, generation, deadline) {
     const stem = crypto.randomUUID();
     const row = one(sql,
       "UPDATE invitations SET state='consumed', case_id=?, artifact_id=?, stem=? " +
-      "WHERE verifier=? AND state='active' AND generation=? AND expires>? RETURNING expires",
+      "WHERE verifier=? AND state='active' AND generation=? AND expires>? RETURNING expires,id",
       op.caseID,op.artifact,stem,op.verifier,generation,now);
     if (!row) {
       sql.exec("INSERT INTO failures VALUES (?,?)",op.source,now);
       return {status:403};
     }
+    grantTable(sql);
+    sql.exec("INSERT INTO grants(stem,issued,invitation) VALUES(?,?,?)","anonymous-"+stem,now,row.id);
     return {status:200, stem, expires:row.expires};
   }
   if (op.action === "revoke") {
@@ -150,4 +165,39 @@ export function transition(sql, op, now, generation, deadline) {
   const data = op.stem ? one(sql, fields + " WHERE stem=?", op.stem)
     : one(sql, fields + " WHERE id=?", op.id);
   return data ? {status:200,data} : {status:404};
+}
+
+// Append-only authorizations, never evidence of completed uploads. Each stem
+// fixes both paths in /Incoming/. Never store the Dropbox capabilities.
+function grantTable(sql) {
+  sql.exec("CREATE TABLE IF NOT EXISTS grants (stem TEXT PRIMARY KEY, issued INTEGER NOT NULL, github TEXT UNIQUE, invitation TEXT UNIQUE)");
+}
+
+export function chargeIssue(sql, issue, github, observed, generation, deadline, now) {
+  if (now >= deadline || now < observed || now - observed > 5000 ||
+      !acceptGeneration(sql,generation)) return {status:503};
+  grantTable(sql);
+  sql.exec("CREATE TABLE IF NOT EXISTS counts (name TEXT PRIMARY KEY, used INTEGER NOT NULL)");
+  sql.exec("INSERT OR IGNORE INTO counts(name,used) VALUES('automatic:enabled',1)");
+  // Bind the stable ID even for a previously spent beta number. Do not
+  // invent a historic stem or reset its count when the issue moves.
+  const identity = "github:" + github;
+  if (one(sql,"SELECT 1 FROM counts WHERE name=?",identity) ||
+      one(sql,"SELECT 1 FROM grants WHERE github=?",github)) return {status:429};
+  sql.exec("INSERT INTO counts(name,used) VALUES(?,1)",identity);
+  if (!reserve(sql,issue,1,undefined,now)) return {status:429};
+  const stem = issue + "-" + crypto.randomUUID();
+  sql.exec("INSERT INTO grants(stem,issued,github) VALUES(?,?,?)",stem,now,github);
+  return {status:200,stem};
+}
+
+export function manualCharge(sql,issue,limit,now,stem) {
+  sql.exec("CREATE TABLE IF NOT EXISTS counts (name TEXT PRIMARY KEY, used INTEGER NOT NULL)");
+  if (one(sql,"SELECT 1 FROM counts WHERE name='automatic:enabled'")) return false;
+  if (!reserve(sql,issue,limit,undefined,now)) return false;
+  if (stem) {
+    grantTable(sql);
+    sql.exec("INSERT INTO grants(stem,issued) VALUES(?,?)",stem,now);
+  }
+  return true;
 }

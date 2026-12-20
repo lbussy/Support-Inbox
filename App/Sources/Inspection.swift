@@ -9,6 +9,7 @@ final class InspectionModel {
     private let reviewer: ManualInspection
     private var work: Task<Void, Never>?
     var report: InspectionReport?
+    var localContext: String?
     var selected: String?
     var message: String?
     var blocked = false
@@ -18,6 +19,7 @@ final class InspectionModel {
 
     func clear() {
         work?.cancel()
+        localContext = nil
         report = nil
         message = nil
         blocked = false
@@ -43,10 +45,18 @@ final class InspectionModel {
         work = Task {
             defer { work = nil }
             do {
+                var context: String?
                 let result: InspectionReport
                 if let (reader, item) = direct {
                     let copy = try await reader.snapshot(item)
                     result = try await inspect(pi: true, direct: copy)
+                    if let book = try? BookStore(root: .applicationSupportDirectory, namespace: reader.namespace).load() {
+                        let matches = book.match(issue: copy.issue, invitation: copy.invitationID)
+                        if matches.count == 1, let item = matches.first {
+                            context = [item.issue.isEmpty ? "" : "#" + item.issue, item.name, item.contact, item.notes]
+                                .filter { !$0.isEmpty }.joined(separator: " · ")
+                        } else if matches.count > 1 { context = "Multiple local records. Review the issue links in Accounts." }
+                    }
                 } else if urls.count == 1, urls[0].pathExtension.lowercased() == "zip" {
                     result = try await reviewer.legacyZIP(urls[0])
                 } else if urls.count == 2,
@@ -58,6 +68,7 @@ final class InspectionModel {
                     return
                 }
                 try Task.checkCancellation()
+                localContext = context
                 report = result
             } catch is CancellationError {
                 return
@@ -175,6 +186,11 @@ struct InspectionView: View {
                 Spacer()
                 Label("Archive inspected", systemImage: "checkmark.circle.fill")
                     .labelStyle(InspectionLabel(color: .green))
+            }
+            if let note = model.localContext, !note.isEmpty {
+                DisclosureGroup("Local notes · Maintainer supplied") {
+                    ScrollView { Text(verbatim: note).textSelection(.enabled) }.frame(maxHeight: 90)
+                }
             }
             Label(report.origin.rawValue, systemImage: "exclamationmark.triangle.fill")
                 .labelStyle(InspectionLabel(color: .orange))

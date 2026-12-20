@@ -23,25 +23,26 @@ const issues = JSON.stringify(JSON.stringify({123:{limit:2,expires},124:{limit:1
 const token = random(), access = random(), admin = random(), reader = random();
 // Beta must ignore stale one-pair limits. The PIN fixture omits both
 // obsolete bindings, while qualification retains its two-request cap.
-const services = ['disabled','qualification','beta','pin'].map(mode=>`
+const services = ['disabled','qualification','beta','pin','auto'].map(mode=>`
 (name="${mode}",worker=(${flags},modules=[${modules(['issuer'])}],
  durableObjectNamespaces=[(className="Inbox",uniqueKey="direct-${mode}",enableSql=true)],
  durableObjectStorage=(localDisk="files"),bindings=[
- (name="INBOX",durableObjectNamespace="Inbox"),(name="MODE",text="${mode==="pin"?"beta":mode}"),
+ (name="INBOX",durableObjectNamespace="Inbox"),(name="MODE",text="${["auto","pin"].includes(mode)?"beta":mode}"),
  (name="BROWSER_ORIGINS",json=${JSON.stringify(JSON.stringify(["https://pi.test"]))}),
  (name="OPEN_ISSUES",json=${issues}),
  ${mode === 'qualification' ? '(name="DAILY_LIMIT",text="2"),' : ''}
  ${mode === 'beta' ? '(name="DAILY_LIMIT",text="1"),(name="PAIR_BUDGET_BYTES",text="26230784"),' : ''}
- ${['beta','pin','disabled'].includes(mode) ? `(name="CLIENT_PROTOCOL",text="2"),(name="POLICY_GENERATION",text="7"),
+ ${['beta','pin','auto','disabled'].includes(mode) ? `(name="CLIENT_PROTOCOL",text="2"),(name="POLICY_GENERATION",text="7"),
  (name="POLICY_EXPIRES",text="${Date.parse("2099-12-31T23:59:59Z")}"),
  (name="PIN_READER",text="${reader}"),(name="PIN_ADMIN",text="${admin}"),(name="PIN_KEY",text="${random()}"),` : ''}
- ${mode === 'beta' || mode === 'pin' ? '(name="DROPBOX_APP_KEY",text="synthetic"),(name="DROPBOX_REFRESH_TOKEN",text="test-refresh")' :
+ ${mode === 'auto' ? '(name="ISSUE_MODE",text="automatic"),(name="PIN_LIMIT",text="5"),' : ''}
+ ${['auto','beta','pin'].includes(mode) ? '(name="DROPBOX_APP_KEY",text="synthetic"),(name="DROPBOX_REFRESH_TOKEN",text="test-refresh")' :
    `(name="ACCESS",text="${access}"),(name="WRITER",text="${token}")`}]))`);
 writeFileSync('config.capnp',`using Workerd = import "/workerd/workerd.capnp";
 const config :Workerd.Config = (services=[
 (name="driver",worker=(${flags},modules=[${modules(['direct/test','src/contract'])}],
  bindings=[(name="disabled",service="disabled"),(name="qualification",service="qualification"),
- (name="pin",service="pin"),(name="READER",text="${reader}"),(name="ADMIN",text="${admin}"),(name="beta",service="beta"),(name="ACCESS",text="${access}"),${data}])),
+ (name="auto",service="auto"),(name="pin",service="pin"),(name="READER",text="${reader}"),(name="ADMIN",text="${admin}"),(name="beta",service="beta"),(name="ACCESS",text="${access}"),${data}])),
 ${services},
 (name="files",disk=(path="sqlite",writable=true)),
 (name="mock",worker=(compatibilityDate="${config.compatibility_date}",

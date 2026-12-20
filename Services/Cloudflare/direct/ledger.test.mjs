@@ -141,3 +141,25 @@ assert(currentGrant(sql,8,now+1000,now));
 assert.equal(transition(sql,op,now,8,now).status,403);
 db.close();
 console.log("Signed protocol 2, disabled recovery, expiry and rollback checks passed");
+
+import { chargeIssue, manualCharge } from "../src/invitations.mjs";
+const old = new DatabaseSync(":memory:");
+const ledger = {exec(q,...args){const rows=old.prepare(q).all(...args); return {toArray:()=>rows}}};
+old.exec("CREATE TABLE counts(name TEXT PRIMARY KEY, used INTEGER); INSERT INTO counts VALUES('issue:1',2)");
+const charge = (number, github, time=now, generation=9) =>
+  chargeIssue(ledger,number,github,time,generation,policyEnd,now).status;
+assert.equal(charge("1","10"),429);
+assert.equal(charge("9","10"),429);
+old.exec("INSERT INTO counts VALUES('issue:8',NULL),('issue:7',-1)");
+assert.equal(charge("8","18"),429);
+assert.equal(charge("7","17"),429);
+assert.equal(old.prepare("SELECT used FROM counts WHERE name='issue:1'").get().used,2);
+assert.equal(charge("2","11",now-5001),503);
+assert.equal(charge("2","11"),200);
+assert.equal(charge("3","11"),429);
+assert.equal(charge("2","12",now,10),429);
+assert.equal(charge("4","13"),503);
+assert.equal(old.prepare("SELECT count(*) n FROM grants").get().n,1);
+assert.equal(manualCharge(ledger,"2",9,now,"ignored"),false);
+assert.equal(manualCharge(ledger,"5",9,now,"ignored"),false);
+old.close();

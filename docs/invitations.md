@@ -4,6 +4,10 @@
 
 [ADR-026](decisions/ADR-026.md) defines the policy. [Gate J activation](phase-8-1.md#activation-result) verified the deployed denial controls and Mac monitoring. Live invitation delivery remains untested.
 
+## Local Gate B build
+
+[Phase 8.1.10](phase-8-1-10.md) adds multiple records and selectable invitations in Accounts. Choose **New** for an unrelated concern. Save optional notes and an issue number, or create a PIN without entering any personal details. For a follow-up, select the existing record before creating another PIN. Correct or add the issue later with **Save**. Status and revocation use the selected invitation. The authenticated reader can refresh grant history against the updated Worker. Check both files before a replacement. The production instructions below describe the preceding build.
+
 ## Operator workflow
 
 The optional Accounts section in the private Mac build depends on a configured WsprryPi beta reader and the local `WsprryPiInvitationManagement` preference. Both are absent by default. Enabling a preference does not provide credentials. The separate Dropbox connection remains read-only.

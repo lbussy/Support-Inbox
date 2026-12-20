@@ -2,23 +2,45 @@
 // Adapted from WsprryPi. See ../../../Development/Qualification/LICENSE-WsprryPi.md
 import { DurableObject } from "cloudflare:workers";
 
-import { acceptGeneration, configured, currentGrant, operation, reserve, transition } from "./invitations.mjs";
+import { manualCharge, chargeIssue, acceptGeneration, configured, currentGrant, operation, reserve, transition } from "./invitations.mjs";
 
 export class Inbox extends DurableObject {
-  // Keep RPC positions compatible with in-flight calls during deployment.
-  reserve(issue, limit, dailyLimit, beta, generation, deadline) {
-    return this.ctx.storage.transactionSync(() =>
-      (beta === undefined || (deadline > Date.now() && acceptGeneration(this.ctx.storage.sql, generation))) &&
-      reserve(this.ctx.storage.sql, issue, limit, beta === undefined ? dailyLimit : undefined, Date.now()));
+  // Check the active object configuration too, including calls from an
+  // older Worker during cutover. Generation upgrades still fence rollback.
+  enabled(channel, generation) {
+    return this.env.MODE === "beta" && Number(this.env.POLICY_GENERATION) === generation &&
+      Number(this.env.POLICY_EXPIRES) > Date.now() &&
+      (channel === "pin" ? this.env.PINS_DISABLED === undefined :
+       channel === (this.env.ISSUE_MODE ?? "manual"));
   }
 
-  current(generation, deadline) {
+  automatic(issue, github, observed, generation, deadline) {
+    if (!this.enabled("automatic",generation)) return {status:503};
+    return this.ctx.storage.transactionSync(() =>
+      chargeIssue(this.ctx.storage.sql,issue,github,observed,generation,deadline,Date.now()));
+  }
+
+  // Keep RPC positions compatible with in-flight calls during deployment.
+  reserve(issue, limit, dailyLimit, beta, generation, deadline, stem) {
+    if (beta === undefined ? this.env.MODE !== "qualification" : !this.enabled("manual",generation)) return false;
+    return this.ctx.storage.transactionSync(() =>
+      (beta === undefined || (deadline > Date.now() && acceptGeneration(this.ctx.storage.sql, generation))) &&
+      (beta === undefined ? reserve(this.ctx.storage.sql, issue, limit, dailyLimit, Date.now()) :
+        manualCharge(this.ctx.storage.sql,issue,limit,Date.now(),stem)));
+  }
+
+  current(generation, deadline, channel) {
+    if (!this.enabled(channel ?? "manual",generation)) return false;
     return currentGrant(this.ctx.storage.sql, generation, deadline, Date.now());
   }
 
   invitation(op, _daily, _budget, generation, deadline) {
+    if (["create","redeem"].includes(op.action) && !this.enabled("pin",generation)) return {status:403};
+    if (!["create","redeem"].includes(op.action) &&
+        generation !== Number(this.env.POLICY_GENERATION)) return {status:503};
     return this.ctx.storage.transactionSync(() =>
-      transition(this.ctx.storage.sql, op, Date.now(), generation, deadline));
+      transition(this.ctx.storage.sql, op, Date.now(), generation, deadline,
+        this.env.PIN_LIMIT === "5" ? 5 : 1));
   }
 }
 
@@ -76,6 +98,35 @@ async function compatibleIssueRequest(request) {
   }
 }
 
+async function lookup(issue) {
+  const repo = "https://api.github.com/repos/WsprryPi/WsprryPi";
+  const url = repo + "/issues/" + issue;
+  const observed = Date.now();
+  const response = await fetch(url,{redirect:"manual",cache:"no-store",
+    signal:AbortSignal.timeout(5000),headers:{"User-Agent":"Support-Inbox",Accept:"application/vnd.github+json"}});
+  if (response.status === 404 || (response.status >= 300 && response.status < 400)) return null;
+  if (response.status !== 200 || !response.body) throw new Error("Lookup unavailable");
+  const reader = response.body.getReader();
+  const bytes = new Uint8Array(512 * 1024);
+  let size = 0;
+  for (;;) {
+    const {done,value} = await reader.read();
+    if (done) break;
+    if (size + value.length > bytes.length) {
+      await reader.cancel();
+      throw new Error("Oversized issue");
+    }
+    bytes.set(value,size);
+    size += value.length;
+  }
+  const data = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes.subarray(0,size)));
+  if (!data || !Number.isSafeInteger(data.id) || data.id <= 0 ||
+      !["open","closed"].includes(data.state)) throw new Error("Invalid issue");
+  if (data.url !== url || data.repository_url !== repo || data.number !== Number(issue) ||
+      data.state !== "open" || "pull_request" in data) return null;
+  return {github:String(data.id),observed};
+}
+
 async function writer(env) {
   if (env.MODE === "qualification" && env.WRITER) return env.WRITER;
   if (env.MODE !== "beta" || !env.DROPBOX_APP_KEY || !env.DROPBOX_REFRESH_TOKEN) {
@@ -96,13 +147,13 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const match = /^\/v1\/issues\/([1-9][0-9]{0,9})\/uploads$/.exec(url.pathname);
-    const action = /^\/v1\/invitations\/(create|status|revoke|redeem)$/.exec(url.pathname)?.[1];
+    const action = /^\/v1\/invitations\/(create|status|revoke|redeem|grants)$/.exec(url.pathname)?.[1];
     if ((!match && !action) || url.search || url.origin !== "https://support.wsprrypi.net") return reply(404, "Unknown route");
     if (request.method !== "POST") return reply(405, "POST required");
     const test = env.MODE === "qualification";
     // Readback and revocation may continue during shutdown with the dedicated
     // bindings. Neither action can reserve a slot or reach Dropbox.
-    const maintenance = env.MODE === "disabled" && ["status","revoke"].includes(action);
+    const maintenance = ["disabled","beta"].includes(env.MODE) && ["status","revoke","grants"].includes(action);
     if (!test && env.MODE !== "beta" && !maintenance) return reply(403, "Closed");
     if (test && (!/^[a-f0-9]{64}$/.test(env.ACCESS) ||
         request.headers.get("Authorization") !== "Bearer " + env.ACCESS)) return reply(403, "Closed");
@@ -122,8 +173,9 @@ export default {
       const generation = Number(env.POLICY_GENERATION);
       const deadline = Number(env.POLICY_EXPIRES);
       if (upgraded && !maintenance && deadline <= Date.now()) return reply(403,"Closed");
-      if (upgraded && !maintenance && (!env.DROPBOX_APP_KEY || !env.DROPBOX_REFRESH_TOKEN))
+      if (upgraded && (!action || ["create","redeem"].includes(action)) && (!env.DROPBOX_APP_KEY || !env.DROPBOX_REFRESH_TOKEN))
         return reply(503,"Unavailable");
+      const channel = action ? "pin" : (env.ISSUE_MODE ?? "manual");
       let stem, expires;
       if (action) {
         if (!upgraded || origin !== null) return reply(403,"Closed");
@@ -140,18 +192,29 @@ export default {
       } else {
         if (!await compatibleIssueRequest(request)) return reply(400, "Issue protocol 2 required");
         const issue = match[1];
-        const policy = env.OPEN_ISSUES?.[issue];
-        expires = Date.parse(policy?.expires);
-        if (!Number.isFinite(expires) || expires <= Date.now()) return reply(403,"Issue closed");
-        if (!Number.isSafeInteger(policy.limit) || policy.limit < 1 || policy.limit > 1000)
-          return reply(503,"Invalid quota");
-        if (!await quotas.reserve(issue, policy.limit, daily, test ? undefined : true, generation, deadline)) return reply(429,"Upload allowance exhausted");
-        stem = issue + "-" + crypto.randomUUID();
+        if (upgraded && channel === "automatic") {
+          const eligible = await lookup(issue);
+          if (!eligible) return reply(403,"Issue closed");
+          const grant = await quotas.automatic(issue,eligible.github,eligible.observed,generation,deadline);
+          if (grant.status !== 200) return reply(grant.status,"Issue unavailable");
+          stem = grant.stem;
+          expires = deadline;
+        } else {
+          if (channel !== "manual") return reply(403,"Closed");
+          const policy = env.OPEN_ISSUES?.[issue];
+          expires = Date.parse(policy?.expires);
+          if (!Number.isFinite(expires) || expires <= Date.now()) return reply(403,"Issue closed");
+          if (!Number.isSafeInteger(policy.limit) || policy.limit < 1 || policy.limit > 1000)
+            return reply(503,"Invalid quota");
+          stem = issue + "-" + crypto.randomUUID();
+          if (!await quotas.reserve(issue, policy.limit, daily, test ? undefined : true, generation, deadline, stem))
+            return reply(429,"Upload allowance exhausted");
+        }
       }
       // Both provider operations can span a deadline or a signed policy change.
       // After consumption, leave the charge intact and report uncertainty.
       const cutoff = test ? expires : Math.min(deadline, expires);
-      const current = async () => (test || await quotas.current(generation, cutoff)) && Date.now() < cutoff;
+      const current = async () => (test || await quotas.current(generation, cutoff, channel)) && Date.now() < cutoff;
       const token = await writer(env);
       if (!await current()) return reply(503, "Issuer unavailable");
       const folder = test ? "/_Qualification/Incoming/" : "/Incoming/";

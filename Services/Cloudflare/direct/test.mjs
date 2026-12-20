@@ -105,6 +105,44 @@ export default {
     for (const response of concurrent) await response.arrayBuffer();
     console.log("Issue quota checks complete");
     await invitations(env);
+    requireThat((await issue(env.auto,123,{},"{}")).status === 400);
+    const before = await (await fetch("https://mock.invalid/calls")).json();
+    for (const [id,expected] of [[124,403],[125,403],[126,403],[127,503],[128,503],[129,403]])
+      requireThat((await issue(env.auto,id)).status === expected);
+    requireThat(await (await fetch("https://mock.invalid/calls")).json() === before);
+    const race = await Promise.all([issue(env.auto),issue(env.auto)]);
+    requireThat(race.map(r=>r.status).sort().join() === "200,429");
+    requireThat((await issue(env.auto)).status === 429);
+    const manage = (action,data,key=env.ADMIN) => buffered(env.auto.fetch(
+      "https://support.wsprrypi.net/v1/invitations/"+action,
+      {method:"POST",headers:{...json,Authorization:"Bearer "+key},body:JSON.stringify(data)}));
+    const ids = Array.from({length:6},()=>crypto.randomUUID());
+    const pins = await Promise.all(ids.map(id=>manage("create",{id})));
+    requireThat(pins.map(r=>r.status).sort().join()==="201,201,201,201,201,409");
+    const index = pins.findIndex(r=>r.ok);
+    const {pin} = await pins[index].json();
+    const redeem = () => buffered(env.auto.fetch("https://support.wsprrypi.net/v1/invitations/redeem",
+      {method:"POST",headers:{...json,"CF-Connecting-IP":"192.0.2.8"},
+       body:JSON.stringify({pin,case_id:"ABCD-0123-4567",artifact_id:"b".repeat(32)})}));
+    requireThat((await Promise.all([redeem(),redeem()])).map(r=>r.status).sort().join()==="200,403");
+    requireThat((await manage("grants",{after:"0"})).status===403);
+    const {rows} = await (await manage("grants",{after:"0"},env.READER)).json();
+    requireThat(rows.length===2 && rows[0].stem.startsWith("123-") &&
+      rows[1].invitation===ids[index] && !("pin" in rows[1]));
+    const next = await (await manage("grants",{after:"2"},env.READER)).json();
+    requireThat(next.rows.length===0);
+    const other = pins.findIndex((r,i)=>i!==index && r.ok);
+    requireThat((await manage("revoke",{id:ids[other]})).ok);
+    requireThat((await manage("create",{id:crypto.randomUUID()})).status===201);
+    {
+      const grant = rows[0], links = await race.find(r=>r.ok).json();
+      for (const [key,suffix,data] of [["bundle",".tar.gz.age",env.data0],["receipt",".receipt.json",env.receipt0]]) {
+        const uploaded = await fetch(links[key],{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:data});
+        const meta = await uploaded.json();
+        requireThat(meta.testPath==="/Incoming/"+grant.stem+suffix && meta["content-hash"]===contentHash(Buffer.from(data)));
+      }
+    }
+    console.log("Automatic issues, simultaneous invitations and grant history passed");
   },
 };
 

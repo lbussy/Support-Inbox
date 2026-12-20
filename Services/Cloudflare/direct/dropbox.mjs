@@ -6,6 +6,18 @@ let anonymousReceipts = 0;
 export default {
   async fetch(request,env) {
     if (request.url === "https://mock.invalid/calls") return Response.json(calls);
+    if (request.url.startsWith("https://api.github.com/repos/WsprryPi/WsprryPi/issues/")) {
+      requireThat(request.method === "GET" && !request.headers.has("authorization"));
+      const number = Number(request.url.split("/").pop());
+      if (number === 128) return new Response(null,{status:429});
+      if (number === 129) return Response.redirect("https://mock.invalid/");
+      const record = {id:1000+number,url:request.url,number,locked:true,state:number===124?"closed":"open",
+        repository_url:"https://api.github.com/repos/WsprryPi/WsprryPi"};
+      if (number === 125) record.pull_request = {};
+      if (number === 126) record.number++;
+      if (number === 127) delete record.id;
+      return Response.json(record);
+    }
     calls++;
     requireThat(request.method === 'POST');
     if (request.url === 'https://api.dropboxapi.com/oauth2/token') {

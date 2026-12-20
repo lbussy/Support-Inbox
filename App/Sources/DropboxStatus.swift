@@ -20,6 +20,8 @@ final class DropboxStatus {
     private(set) var reader: BetaReader?
     private var betaTask: Task<Void, Never>?
     private var timer: Task<Void, Never>?
+    var observation: StorageObservation?
+    var observationFailed = false
     private(set) var candidates = [DirectCandidate]()
     var working: Bool { betaTask != nil }
     var monitoring: Bool { timer != nil }
@@ -67,6 +69,7 @@ final class DropboxStatus {
             do {
                 if forget {
                     pause()
+                    observation = nil
                     try await reader.disconnect()
                     betaMessage = "Local grant removed. Existing downloads remain on this Mac."
                     return
@@ -76,6 +79,10 @@ final class DropboxStatus {
                         guard NSWorkspace.shared.open(url) else { throw SyncError.authorization }
                     }
                 }
+                do {
+                    observation = try await reader.observeStorage()
+                    observationFailed = false
+                } catch { observationFailed = true }
                 let (result, items) = try await reader.check()
                 switch result {
                 case .current(_, let unmatched):
@@ -165,6 +172,16 @@ struct DropboxAccounts: View {
                                 Text("This stops monitoring and removes the local token. Downloads and Dropbox permissions remain unchanged.")
                             }
                     }.disabled(status.working || status.unavailable)
+                    if status.observationFailed {
+                        Label("Incomplete storage scan. Previous totals may be stale.", systemImage: "exclamationmark.triangle")
+                    }
+                    if let scan = status.observation {
+                        Text("Incoming · \(scan.bytes.formatted()) bytes · \(scan.date.formatted())")
+                            .monospacedDigit()
+                        if scan.rejected + scan.unknown + scan.partial > 0 {
+                            Label("\(scan.partial) partial pairs · \(scan.rejected) rejected · \(scan.unknown) unexpected files included", systemImage: "exclamationmark.triangle")
+                        }
+                    }
                     ForEach(status.candidates) { item in
                         let label = item.issue.map { "Inspect issue #" + $0 } ?? "Inspect anonymous pair"
                         Button("\(label) · \(item.id.uuidString.prefix(8))") { status.review(item) }
@@ -177,7 +194,7 @@ struct DropboxAccounts: View {
                 }
             }
             if let reader = status.reader, UserDefaults.standard.bool(forKey: "WsprryPiInvitationManagement") {
-                InvitationSection(reader: reader)
+                InvitationSection(reader: reader, scan: status.observationFailed ? nil : status.observation, status: status)
             }
             Section {
                 row("WsprryPi", status.pi)
@@ -236,48 +253,192 @@ struct InvitationSection: View {
     @State private var working = false
     @State private var confirm = false
     @State private var visible = false
+    var scan: StorageObservation?
+    var status: DropboxStatus?
+    @State private var book = SupportBook()
+    @State private var draft = Concern()
+    @State private var ready = false
     @State private var last: UUID?
+    @State private var history: [UploadGrant]?
+    @State private var historyDate: Date?
+    @State private var allGrants = false
+
+    private var store: BookStore {
+        get throws { try BookStore(root: .applicationSupportDirectory, namespace: reader.namespace) }
+    }
+
+    private var dirty: Bool {
+        draft != (book.records.first { $0.id == draft.id } ?? Concern(id: draft.id))
+    }
+
+    private func select(_ item: Concern) {
+        draft = item
+        last = item.invitations.last
+        message = "One encrypted pair per invitation."
+    }
+
+    private func persist(_ item: Concern) -> Bool {
+        var next = book
+        if let index = next.records.firstIndex(where: { $0.id == item.id }) { next.records[index] = item }
+        else { next.records.append(item) }
+        do {
+            try store.save(next, replacing: book)
+            book = next
+            select(item)
+            return true
+        } catch {
+            message = "Could not save. Check issue digits, field lengths and local storage. No request sent."
+            return false
+        }
+    }
+
+    private func restore() {
+        guard !ready else { return }
+        #if DEBUG
+        if status == nil {
+            var example = Concern()
+            example.issue = "123"
+            example.name = "Sample operator"
+            example.invitations = [UUID(), UUID()]
+            book.records = [example]
+            select(example)
+            ready = true
+            return
+        }
+        #endif
+        guard status != nil else { return }
+        do {
+            book = try store.load()
+            if let prior = UserDefaults.standard.string(forKey: storageKey).flatMap(UUID.init(uuidString:)),
+               !book.records.contains(where: { $0.invitations.contains(prior) }) {
+                var old = Concern()
+                old.invitations = [prior]
+                guard persist(old) else { return }
+            }
+            select(book.records.last ?? Concern())
+            ready = true
+        } catch { message = "Cannot open local records. Check file access before creating a PIN." }
+    }
+
+    private var editor: some View {
+        Group {
+            HStack {
+                Menu("Local records") {
+                    ForEach(book.records.reversed()) { item in
+                        Button((item.name.isEmpty ? "Private" : item.name) +
+                            (item.issue.isEmpty ? "" : " #"+item.issue) + " · " + item.id.uuidString.prefix(8)) {
+                            select(item)
+                        }
+                    }
+                }.disabled(dirty || book.records.isEmpty)
+                Button("New") { select(Concern()) }.disabled(dirty)
+                Button("Save") {
+                    if persist(draft) { message = "Saved on this Mac." }
+                }.disabled(!dirty)
+                Button("Revert") { select(book.records.first { $0.id == draft.id } ?? Concern()) }.disabled(!dirty)
+            }
+            LabeledContent("Record", value: String(draft.id.uuidString.prefix(8)))
+            TextField("Name or callsign", text: $draft.name)
+            TextField("Private contact", text: $draft.contact)
+            TextField("Issue number", text: $draft.issue, prompt: Text("Optional · digits only"))
+            TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(1...4)
+            Text("Optional local notes. Never enter PINs or credentials. Save before switching records.")
+                .font(.callout).foregroundStyle(.secondary)
+            if !draft.invitations.isEmpty {
+                Picker("Invitation", selection: $last) {
+                    ForEach(draft.invitations.reversed(), id: \.self) { id in
+                        Text(id.uuidString).tag(Optional(id))
+                    }
+                }.onChange(of: last) { if !working { message = "Check status for the selected invitation." } }
+            }
+        }.disabled(working || !ready)
+    }
+
+    private var deliveries: some View {
+        Group {
+            Button("Refresh grant history") {
+                working = true
+                Task { @MainActor in
+                    defer { working = false }
+                    do {
+                        history = try await status?.reader?.grantHistory()
+                        historyDate = Date()
+                    } catch { history = nil; message = "Grant history unavailable. Check reader access." }
+                }
+            }.disabled(working || dirty || status?.reader == nil)
+            if !dirty, let history, let historyDate {
+                Text("\(history.count) recorded grants · \(historyDate.formatted())")
+                Toggle("Include grants outside this record", isOn: $allGrants)
+                if let scan {
+                    let unlinked = Set(scan.objects.keys).subtracting(history.map(\.stem)).count
+                    if unlinked > 0 {
+                        Label("\(unlinked) destinations absent from grant history", systemImage: "exclamationmark.triangle")
+                    }
+                }
+                Text("File presence does not establish receipt validity. Earlier grants may be missing.")
+                    .font(.callout)
+                ForEach(history.reversed().filter { grant in
+                    allGrants || (grant.invitation.map { draft.invitations.contains($0) } ?? (grant.issue == draft.issue))
+                }, id: \.stem) { grant in
+                    VStack(alignment: .leading) {
+                        Text(grant.issue.map { "Issue #" + $0 } ?? "Invitation " + String(grant.invitation?.uuidString.prefix(8) ?? ""))
+                            .font(.headline)
+                        Text(Date(timeIntervalSince1970: Double(grant.issued)/1000).formatted())
+                        Text(grant.stem).font(.caption.monospaced()).textSelection(.enabled)
+                        Text(scan.map { $0.objects[grant.stem] ?? "No files observed" } ?? "Storage unknown")
+                        if let status, let item = status.candidates.first(where: { $0.stem == grant.stem }) {
+                            Button("Inspect pair") { status.review(item) }
+                        }
+                    }
+                }
+            }
+        }
+    }
     @State private var confirmRevoke = false
 
     private var storageKey: String { "LastInvitation." + reader.namespace }
 
     var body: some View {
         Section {
-            Text(message)
+            editor
+            Text(message).accessibilityIdentifier("invitation-result")
             HStack {
                 Button("Create PIN…") { confirm = true }
                     .confirmationDialog("Create a single-use PIN valid for 24 hours?", isPresented: $confirm) {
                         Button("Create PIN") { perform(create: true) }
                     } message: {
-                        Text("This reserves one upload. Share the PIN privately. It appears once.")
+                        Text("Record \(draft.id.uuidString.prefix(8)) · \(draft.name.isEmpty ? "Private" : draft.name). Share the PIN privately. It appears once.")
                     }
                 Button("Check Status") { perform() }.disabled(last == nil)
                 Button("Revoke PIN…") { confirmRevoke = true }
                     .disabled(last == nil)
-                    .confirmationDialog("Revoke the last PIN?", isPresented: $confirmRevoke) {
+                    .confirmationDialog("Revoke the selected PIN?", isPresented: $confirmRevoke) {
                         Button("Revoke PIN", role: .destructive) { perform(revoke: true) }
                     }
-            }.disabled(working)
+            }.disabled(working || !ready || dirty)
+            deliveries
         } header: {
             Label("WsprryPi invitations", systemImage: "ticket")
         } footer: {
-            Text("Status and revocation apply to the last invitation created on this Mac. Revocation cannot cancel links already issued.")
+            Text("Check both files before requesting a replacement. Revocation cannot cancel links already issued.")
         }
         .onAppear {
             visible = true
-            last = UserDefaults.standard.string(forKey: storageKey).flatMap(UUID.init(uuidString:))
+            restore()
         }
         .onDisappear { visible = false }
     }
 
     private func perform(create: Bool = false, revoke: Bool = false) {
         guard !working, let id = create ? UUID() : last else { return }
-        working = true
-        let previous = last
+        let previous = book
+        let prior = draft
         if create {
-            last = id
-            UserDefaults.standard.set(id.uuidString, forKey: storageKey)
+            var item = draft
+            item.invitations.append(id)
+            guard persist(item) else { return }
         }
+        working = true
         Task { @MainActor in
             defer { working = false }
             do {
@@ -299,9 +460,17 @@ struct InvitationSection: View {
                     message = try await reader.invitationState(id, revoke: revoke)
                 }
             } catch SyncError.busy {
-                last = previous
-                UserDefaults.standard.set(previous?.uuidString, forKey: storageKey)
-                message = "An invitation is already active. Check its status before creating another."
+                if create {
+                    do {
+                        try store.save(previous, replacing: book)
+                        book = previous
+                        select(prior)
+                    } catch {
+                        message = "Creation declined. Refresh local records before retrying."
+                        return
+                    }
+                }
+                message = "PIN unavailable. Check active invitations before creating another."
             } catch {
                 message = "Could not confirm the request. Check access and status before retrying."
             }

@@ -124,8 +124,8 @@ extension Application {
             invitations.isReleasedWhenClosed = false
             invitations.title = "Accounts"
             invitations.makeKeyAndOrderFront(nil)
-            try! await capture(invitations, "invitations", .aqua, size: NSSize(width: 510, height: 245))
-            try! await capture(invitations, "invitations-dark", .darkAqua, size: NSSize(width: 550, height: 245))
+            try! await capture(invitations, "invitations", .aqua, size: NSSize(width: 510, height: 560))
+            try! await capture(invitations, "invitations-dark", .darkAqua, size: NSSize(width: 550, height: 540))
             invitations.close()
             let display = NSWindow(contentViewController: NSHostingController(rootView: StorageView(inbox: inbox)))
             display.isReleasedWhenClosed = false
