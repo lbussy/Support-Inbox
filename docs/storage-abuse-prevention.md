@@ -4,7 +4,7 @@ An attacker can bypass the reporting client, fabricate metadata, replay requests
 
 | Candidate | Finding | Disposition |
 |---|---|---|
-| Temporary Dropbox links | A link grant does not establish a byte ceiling. The mock accepted excess storage before rejection. | No unrestricted public fallback. Invitations require explicit residual-risk acceptance. |
+| Temporary Dropbox links | A link grant does not establish a byte ceiling. The mock accepted excess storage before rejection. | No unrestricted public fallback. The owner accepted storage exposure for both [WsprryPi issue and PIN grants](decisions/ADR-027.md). Qualification and activation remain separate. |
 | Single-request controlled streaming | A permissive sink may keep a prefix. The B4 staged full-size screen exceeded the CPU budget. | Historical comparison only. |
 | Bounded sequential sessions | Smaller invocations may reduce CPU pressure. Offset semantics, actual cost, and abandoned storage remain unresolved. | [Phase 7 local checks](upload-qualification.md) passed. Provider and CPU evidence remain required. |
 

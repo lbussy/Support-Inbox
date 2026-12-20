@@ -1,5 +1,7 @@
 # Support Inbox — Comprehensive Implementation Plan
 
+**WsprryPi target policy.** [ADR-027](decisions/ADR-027.md) supersedes manual issue selection and single-invitation limits for Phase 8.1.10. Earlier bounded-transport requirements remain historical or apply outside this scoped decision. Deployment has not changed.
+
 **17 December 2026 · Owner decision for support submissions.** Do not check Dropbox account space, request a temporary quota grant, or require a fresh storage reading before opening intake, issuing invitations, or accepting submissions. This supersedes earlier preflight and admission instructions. Keep project limits and existing access controls. If Dropbox rejects a write, report the failure and preserve the local export.
 
 **WsprryPi controlled beta update.** The deployed Worker no longer applies daily or cumulative submission limits to invitation or issue requests. Keep the historical counters, per-issue allowances, single-use PINs, expiry, guess limits, and per-artifact checks. Earlier references to daily slots and pair reservations describe previous policy. Generation 9 uses protocol 2 with a nonrestrictive required SemVer field (`0.0.0-0`). Option B passed controlled live verification with WsprryPi RC.2.4. Opening any issue allowance requires separate owner approval. Invitation reporting remains available. Issue allowances stay closed.
@@ -115,11 +117,11 @@ The findings indicate that removing SHA-256 verification alone is unlikely to es
 
 Move independent end-to-end cryptographic verification to a trusted maintainer application.
 
-Retain enforceable pre-storage controls through a separately qualified upload mechanism.
+Require enforceable pre-storage controls outside the two WsprryPi paths covered by [ADR-027](decisions/ADR-027.md).
 
 The project must preserve this distinction throughout implementation.
 
-**Local verification protects acceptance integrity. Pre-storage controls protect storage capacity. Both are required.**
+**Local verification protects acceptance integrity. Pre-storage controls protect storage capacity. Local checks remain mandatory for every path.**
 
 ---
 
@@ -348,9 +350,7 @@ Deploy one project per configuration. Bind its project identity, endpoint, signi
 
 # 6. Storage abuse prevention
 
-This is a mandatory architectural acceptance criterion.
-
-The final implementation must demonstrate enforceable storage bounds before enabling unattended public submissions.
+The owner accepts residual Dropbox storage risk for automatic WsprryPi issue grants and maintainer-issued PINs under [ADR-027](decisions/ADR-027.md). Apply the bounded transport requirements below to other unattended public submissions. Phase 8.1.10 retains local limits, reporting, and recovery without requiring a remote byte ceiling.
 
 ## 6.1 Threat model
 
@@ -549,12 +549,12 @@ A public endpoint can still consume request capacity through rejected traffic. N
 
 ## 6.8 Mandatory fallback policy
 
-If bounded public uploads cannot satisfy both storage enforcement and Free-plan CPU requirements, automated public uploads must remain disabled.
+Keep automated public uploads disabled if Free-plan qualification fails. Outside ADR-027, failure to enforce storage bounds also blocks unattended public uploads.
 
 Permitted fallbacks include:
 
 - Existing manual diagnostic transfer.
-- Maintainer-issued, narrowly controlled upload invitations after explicit residual-risk acceptance.
+- Maintainer-issued invitations within the accepted scope of ADR-027 or separately approved for other projects.
 - Manual local import into Support Inbox.
 
 Do not silently activate unrestricted direct Dropbox uploads or paid infrastructure.
@@ -2163,7 +2163,7 @@ Acceptance requires the same issue association or absence of an issue, case, v1 
 
 **Complete.** The deployed Worker at `c57d2b7` passed [controlled live verification](phase-8-1.md#option-b-verification) with WsprryPi `657852a1` and the standalone package rebuilt from the release tag. The [offline harness](../Services/Cloudflare/README.md) verified issue and invitation request bodies from WsprryPi `3490ae22` against the candidate Worker using synthetic storage and provider responses. Invalid declarations made zero provider calls and left the full issue allowance available. Earlier Pi clients send an empty POST, and the pre-Option B Worker rejects a nonempty body on an enabled issue. All issue allowances are closed. Opening one requires separate owner approval. Invitations remain available.
 
-**Proposed follow-up.** [Controlled self-service](controlled-self-service.md) would associate a private problem report with an existing invitation redemption. Public issuance remains disabled pending the storage decision, qualification, and separate approval.
+**Selected follow-up.** [Phase 8.1.10](#phase-8110--issue-and-pin-intake) replaces individual issue approvals after a separately authorized rollout. The preceding status describes the deployed beta.
 
 Both the LAN console and standalone SSH path use the shared Pi uploader. After signed policy verification and consent, the Pi sends the following HTTPS request to the pinned issuer. Replace `{issue}` with the existing positive decimal issue number matching `[1-9][0-9]{0,9}`. No query string is allowed.
 
@@ -2185,6 +2185,33 @@ Only HTTP 200 with the existing JSON object containing exactly `bundle` and `rec
 Before opening access, use synthetic fixtures and isolated provider doubles to verify both Pi paths, both mixed-version failures on an enabled fixture, all rejection cases, unchanged allowances and zero provider calls on protocol rejection, successful authorized delivery, invitations, interruption recovery, and local export.
 
 ---
+
+## Phase 8.1.10 — Issue and PIN intake
+
+[ADR-027](decisions/ADR-027.md) governs this phase. The following steps are planned only. Keep the deployed issue map closed. Use the existing Worker, direct-beta Durable Object, Dropbox transport, and Mac reader. Freeze both WsprryPi RC.2.4 clients, signed policy validation, consent, Option B and invitation wire formats, destinations, encryption, archive, and receipt schema 1.
+
+1. **Issue admission.** Validate the existing protocol 2 request before any external lookup. Query only the fixed WsprryPi/WsprryPi repository using the canonical positive issue number. Require the matching number, repository, stable issue identity, open state, and absence of a pull request marker. Locked open issues qualify. Reject redirects, mismatches, and malformed results. Distinguish invalid or closed issues from temporary lookup failure, rate limiting, and timeout using existing denial and unavailable responses. Never authorize from stale results. Leave the allowance untouched on lookup failure. PIN redemption remains independent of GitHub.
+2. **One durable charge.** In one SQLite transaction, recheck enablement, generation, deadline, and unspent status, charge the issue, and persist its server-generated stem and expected pair before requesting links. Use the existing issue counter and retain stable identity to detect renumbering or transfers. Treat every prior positive production count as spent, including beta tests. Preserve historical counts above one. Resolve ambiguous migration records before activation. Never fall back to the legacy issue map for extra grants. Preserve the charge across restarts, policy changes, closure, reopening, and rollback.
+3. **Invitations.** Replace the single-active-row check with independent maintainer invitations. Preserve private creation, one-time display, 24-hour lifetime within policy expiry, keyed verifiers, collision and reuse protections, shared rolling guess limits, authenticated status, and individual revocation. Consume once and bind the stem, case, and artifact atomically. Keep PIN issue association entirely local. A PIN neither spends nor restores the direct issue allowance. Check shutdown before link creation and before returning links on both paths.
+4. **Mac records.** Persist an optional private concern with a local ID, name or callsign, contact details, notes, and optional issue reference. Support multiple invitations per concern, late linking, correction, and restart. Store opaque invitation IDs before sending creation requests so lost replies can be checked. Keep PINs and links out of durable records. Show original and follow-up deliveries together while distinguishing local annotations from receipt evidence. Allow tracking an issue created separately without posting to GitHub.
+5. **Reporting and recovery.** Show grants, observed retained bytes, missing or rejected objects, last successful observation, and incomplete coverage. Include oversized and unmatched objects even when inspection refuses them. Deduplicate by object and revision, account for replacement and confirmed removal, and never infer zero usage from a failed scan. Warn on anomalies without requiring fresh monitoring for admission. Preserve local exports, manual inspection, and read-only investigation during shutdown. Never automatically delete remote files.
+
+### Acceptance and adversarial assessment
+
+Design review only. Each row is a required offline regression under separately authorized Gate B work.
+
+| Risk | Required result |
+|---|---|
+| Two clients race, or a used issue reopens | Exactly one grant across both clients. Replay after restart, generation change, migration, or rollback yields none. |
+| Closed issue, pull request, wrong repository, redirect, or GitHub outage | No Dropbox operation or charge. Test locked open issues, stale responses, and an available PIN path during outage. |
+| Issue closes between lookup and commit | Define eligibility at the fresh GitHub observation. Bound lookup age and discard delayed results. GitHub and SQLite cannot commit atomically. |
+| One link succeeds, the response is lost, or a write is interrupted | Keep the charge, inspect both expected paths, preserve local files, and use a new PIN only after review. No automatic retry or allowance reset. |
+| Multiple active PINs increase guessing exposure | Test collision, leading zeroes, expiry, aggregate lockout, concurrent redemption, and independent revocation. Qualify a finite concurrency limit before activation. |
+| Wrong local association or forged evidence | Validate the authenticated consumed record, stem, case, artifact, and null issue URL for PIN pairs. Check issue stem and receipt URL for direct pairs. Quarantine mismatches for review. Never merge by reporter or arrival time. |
+| Oversized receipt, repeated revision, rejected listing, or stale Mac | Report observed bytes or explicitly incomplete coverage. Preserve local size checks. Monitoring failure alone does not close admission. |
+| Shutdown races provider calls | Withhold new links, preserve uncertain charges, and reconcile already issued capabilities. Confirm a safe return to PIN-only operation. |
+
+Run both unchanged LAN and SSH fixtures through both paths with synthetic GitHub and Dropbox providers. Verify exact request and response compatibility, decryption, byte comparisons, privacy, and late correlation after restart. Repeat assessment after repairs. Before requesting Gate J, separately qualify Free-plan costs, lookup limits, migration, operational recovery, and shutdown under the accepted storage exposure in ADR-027 under the applicable Section 21 gates. No live authority follows from this plan.
 
 ## Phase 9 — QRSSMac producer integration
 
@@ -2474,6 +2501,7 @@ Initial proposed records:
 | ADR-024 | WsprryPi controlled beta activation | [Activated with zero issue allowances and no invitations](decisions/ADR-024.md) |
 | ADR-025 | Shared Pi-side upload transport | [Implemented in WsprryPi, live deliveries verified, consent repair verified](decisions/ADR-025.md) |
 | ADR-026 | Six-digit anonymous invitations and protocol eligibility | [Deployed, tester access pending](decisions/ADR-026.md) |
+| ADR-027 | Automatic first issue grant and maintainer PINs | [Selected, planned only](decisions/ADR-027.md) |
 
 ---
 

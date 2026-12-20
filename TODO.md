@@ -88,7 +88,14 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ 8.1.9 · [Retired legacy issuer URLs](docs/phase-8-1.md#legacy-issuer-retirement). Verified shutdown, replacement packages, and signed policy. Preserved recovery state.
 - ✅ [Live rc.2.3 invitation](docs/phase-8-1.md#live-invitation-verification) · Removed beta count ceilings, verified one anonymous delivery, and completed authenticated inspection.
 - ✅ [Option B](docs/implementation-plan.md#option-b) · Deployed the Worker and verified both released upload paths through [Mac inspection and byte comparison](docs/phase-8-1.md#option-b-verification). The test allowance is closed.
-- ▧ [Controlled self-service](docs/controlled-self-service.md) · Proposed private reports and verified self-service PINs. Resolve storage exposure and operating limits before public activation.
+- ✅ [8.1.10 policy and design assessment](docs/decisions/ADR-027.md) · Selected for planning only. Keep deployed issue access closed.
+- ▧ [8.1.10 implementation](docs/implementation-plan.md#phase-8110--issue-and-pin-intake) · Obtain Gate B authorization first.
+  - ▧ Verify open WsprryPi issues and atomically charge one lifetime grant. Preserve prior usage and remove manual approval from the future path.
+  - ▧ Support concurrent maintainer PINs for private contacts and follow-ups, with individual status and revocation.
+  - ▧ Add optional Mac contact notes, late issue linking, delivery history, storage reporting, and partial-transfer review.
+  - ▧ Exercise both frozen clients, migration, replay, provider failures, shutdown, and recovery offline. Repair and reassess.
+  - ✅ Owner accepted residual Dropbox storage risk for both issue and PIN grants under ADR-027.
+  - ▧ Review public issue abuse and PIN concurrency, qualify Free limits, and obtain separate external and activation approvals.
 
 ### Option A — original offline baseline complete
 
