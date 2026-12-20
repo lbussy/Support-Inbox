@@ -14,7 +14,7 @@ cp -R "$root"/{src,pilot,direct,candidate.template.json} .
 cp "$root"/tests/verifier.mjs tests/
 if [[ -n "${2:-}" ]]; then
     cp "$2" producer.py
-    echo 'ec766589d482e09748e0d9df2e06e31d9eff2d66b3db7c878c11d3dbf840ff79  producer.py' | shasum -a 256 -c -
+    echo '5a3a3c5e6a99d99ee44ccc84fc5c7472974c1be567e364f47c5b4e087bd59601  producer.py' | shasum -a 256 -c -
 fi
 env -i PATH="$PATH" HOME="$work" TMPDIR="$work" XDG_CONFIG_HOME="$work" CI=true MODULES="$modules" WRANGLER_SEND_METRICS=false /usr/bin/sandbox-exec \
   -p '(version 1)(allow default)(deny network*)' /bin/bash -eu <<'OFFLINE'

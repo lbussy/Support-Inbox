@@ -20,8 +20,12 @@ export default {
       }));
       requireThat(response.status === code);
     }
-    const issue = (service, id=123, headers={}, body) =>
-      service.fetch('https://support.wsprrypi.net/v1/issues/'+id+'/uploads',{method:'POST',headers,body});
+    const declaration = '{"client_protocol":2}';
+    const json = {"Content-Type":"application/json"};
+    const issue = (service, id=123, headers={}, body=env.ISSUE_WIRE ?? declaration) =>
+      rawIssue(service,id,{...json,...headers},body);
+    const rawIssue = (service, id, headers, body) =>
+      buffered(service.fetch('https://support.wsprrypi.net/v1/issues/'+id+'/uploads',{method:'POST',headers,body}));
     // A missing issue distinguishes authorized qualification from a closed route
     // without reserving a link. A bare 403 cannot establish readiness.
     const probe = {authorization:'Bearer '+env.ACCESS};
@@ -36,7 +40,36 @@ export default {
     requireThat((await issue(env.qualification)).status===403);
     requireThat((await issue(env.beta,124)).status===403);
     requireThat((await issue(env.beta,999)).status===403);
-    requireThat((await issue(env.beta,123,{},'bad')).status===400);
+    const streamed = (...chunks) => new ReadableStream({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+        controller.close();
+      },
+    });
+    const invalid = [
+      streamed(declaration,"x"), streamed(declaration.slice(0,10),declaration.slice(10,-1)),
+      undefined, "", "{", "{}", "null", "[]", "bad", declaration.slice(0,-1),
+      " "+declaration, declaration+"\n", "\uFEFF"+declaration, declaration+"x".repeat(65536),
+      '{"client_protocol":2,"extra":0}', '{"client_protocol":2,"client_protocol":2}',
+      ...['"2"', 'true', 'null', '2.0', '2e0', '1', '3'].map(value=>'{"client_protocol":'+value+'}'),
+    ];
+    for (const [headers,body] of [
+      [{},undefined], [{},new Uint8Array(0)], ...invalid.map(body=>[json,body]), [{},new TextEncoder().encode(declaration)],
+      [{"Content-Type":"text/plain"},declaration],
+      [{"Content-Type":"application/json; charset=utf-8"},declaration],
+      [{"Content-Type":"application/json, application/json"},declaration],
+      [{...json,"Content-Encoding":"gzip"},declaration],
+    ]) {
+      const response = await rawIssue(env.beta,123,headers,body);
+      requireThat(response.status===400 && response.headers.get("cache-control")==="no-store" &&
+        await response.text()==="Issue protocol 2 required");
+    }
+    requireThat((await issue(env.qualification,123,probe,"")).status===400);
+    requireThat(await (await fetch("https://mock.invalid/calls")).json()===0);
+    console.log("Incompatible declarations refused before provider access");
+    const split = streamed(declaration.slice(0,10),declaration.slice(10));
+    const closed = await issue(env.beta,999,{},split);
+    requireThat(closed.status===403 && await closed.text()==="Issue closed");
     const auth = {authorization:'Bearer '+env.ACCESS};
     for (const i of [0,1]) {
       const response = await issue(env.qualification,123,auth);
@@ -60,7 +93,7 @@ export default {
       requireThat(denial.status===403 && !denial.headers.has('Access-Control-Allow-Origin'));
     }
 
-    const fromConsole = await issue(env.beta,123,{Origin:"https://pi.test"});
+    const fromConsole = await issue(env.beta,123,{Origin:"https://pi.test","Content-Type":"Application/JSON"});
     requireThat(fromConsole.headers.get("Access-Control-Allow-Origin")==="https://pi.test" &&
       !fromConsole.headers.has("Access-Control-Allow-Credentials"));
     const pair = await fromConsole.json();

@@ -23,10 +23,15 @@ class Local:
     def request(self, method, target, data, headers):
         assert method == "POST"
         if not calls:
-            assert self.host == "support.wsprrypi.net" and target == "/v1/invitations/redeem"
+            assert self.host == "support.wsprrypi.net"
             assert headers["Content-Type"] == "application/json"
-            assert json.loads(data) == dict(pin="000001", case_id=case, artifact_id=artifact)
-            Path("wire").write_bytes(data)
+            if issue is None:
+                assert target == "/v1/invitations/redeem"
+                assert json.loads(data) == dict(pin="000001", case_id=case, artifact_id=artifact)
+                Path("wire").write_bytes(data)
+            else:
+                assert target == "/v1/issues/123/uploads" and data == b'{"client_protocol":2}'
+                Path("issue-wire").write_bytes(data)
             self.result = {key: "https://content.dropboxapi.com/apitul/" + key for key in ("bundle", "receipt")}
         else:
             assert self.host == "content.dropboxapi.com"
@@ -46,6 +51,10 @@ class Local:
 
 
 with patch.object(http.client, "HTTPSConnection", Local):
-    uploader["transfer"](uploader["DIRECT_ORIGIN"], None, cipher, receipt, "000001")
-assert len(calls) == 3
-print("Synthetic producer redemption and both hash confirmations passed")
+    for issue in (None, "123"):
+        calls.clear()
+        if issue:
+            receipt = json.dumps(dict(json.loads(receipt), issue_url="https://github.com/WsprryPi/WsprryPi/issues/123")).encode()
+        uploader["transfer"](uploader["DIRECT_ORIGIN"], issue, cipher, receipt, None if issue else "000001")
+        assert len(calls) == 3
+print("Synthetic producer issue and invitation transfers and hash confirmations passed")

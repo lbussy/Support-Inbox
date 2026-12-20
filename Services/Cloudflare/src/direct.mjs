@@ -46,6 +46,36 @@ async function uploadLink(token, path) {
 // Preserve the deployed SQLite class. Use a separate named instance for the original issuer quotas.
 const reply = (status, message) => new Response(message, { status, headers: { "Cache-Control": "no-store" } });
 
+// Option B is an exact byte sequence, not a JSON value to normalize.
+const issueDeclaration = new TextEncoder().encode('{"client_protocol":2}');
+
+async function compatibleIssueRequest(request) {
+  const length = request.headers.get("content-length");
+  if (!request.body) return false;
+  const reader = request.body.getReader();
+  let offset = 0;
+  try {
+    if (request.headers.get("content-type")?.toLowerCase() !== "application/json" ||
+        request.headers.has("content-encoding") ||
+        (length !== null && length !== String(issueDeclaration.length))) {
+      await reader.cancel();
+      return false;
+    }
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return offset === issueDeclaration.length;
+      if (value.length > issueDeclaration.length - offset ||
+          !value.every((byte, index) => byte === issueDeclaration[offset + index])) {
+        await reader.cancel();
+        return false;
+      }
+      offset += value.length;
+    }
+  } catch {
+    return false;
+  }
+}
+
 async function writer(env) {
   if (env.MODE === "qualification" && env.WRITER) return env.WRITER;
   if (env.MODE !== "beta" || !env.DROPBOX_APP_KEY || !env.DROPBOX_REFRESH_TOKEN) {
@@ -108,17 +138,11 @@ export default {
         stem = "anonymous-" + result.stem;
         expires = result.expires;
       } else {
+        if (!await compatibleIssueRequest(request)) return reply(400, "Issue protocol 2 required");
         const issue = match[1];
         const policy = env.OPEN_ISSUES?.[issue];
         expires = Date.parse(policy?.expires);
         if (!Number.isFinite(expires) || expires <= Date.now()) return reply(403,"Issue closed");
-        if (request.body) {
-          const reader = request.body.getReader();
-          if (!(await reader.read()).done) {
-            await reader.cancel();
-            return reply(400,"Empty request required");
-          }
-        }
         if (!Number.isSafeInteger(policy.limit) || policy.limit < 1 || policy.limit > 1000)
           return reply(503,"Invalid quota");
         if (!await quotas.reserve(issue, policy.limit, daily, test ? undefined : true, generation, deadline)) return reply(429,"Upload allowance exhausted");

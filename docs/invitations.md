@@ -42,7 +42,7 @@ Redemption atomically consumes the PIN and records the binding before obtaining 
 
 The beta Worker requires `POLICY_GENERATION` and `POLICY_EXPIRES` (Unix milliseconds) alongside the separate access secrets. A newer observed generation invalidates older active invitations. The ledger rejects rollback. Shutdown blocks creation and redemption. Properly configured status and revocation can still access the same ledger. The repository template remains disabled without secrets or public routes.
 
-The existing empty issue POST cannot distinguish an old standalone client from a new client. Keep issue allowances closed pending coordinated protocol 2 enforcement on issue requests (Option B). Do not treat protocol negotiation as caller authentication. The legacy request was confirmed closed during activation. Reconcile consumed invitations against actual pairs before issuing replacements.
+The [Option B candidate](implementation-plan.md#option-b) rejects the old empty issue POST without changing invitation redemption. Keep issue allowances closed pending rollout, verification, and approval. Do not treat protocol negotiation as caller authentication. The legacy request was confirmed closed during activation. Reconcile consumed invitations against actual pairs before issuing replacements.
 
 ## Offline verification
 

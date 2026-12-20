@@ -8,6 +8,7 @@ requireThat(config.main === 'src/direct.mjs' && config.vars.MODE === 'disabled' 
 const fixtures = generate();
 const data = [];
 if (existsSync("wire")) data.push('(name="WIRE",data=embed "wire")');
+if (existsSync("issue-wire")) data.push('(name="ISSUE_WIRE",data=embed "issue-wire")');
 for (const [index,pair] of fixtures.entries()) {
   for (const [role,bytes] of Object.entries(pair)) {
     const name = role + index;

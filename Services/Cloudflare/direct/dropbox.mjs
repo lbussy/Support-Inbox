@@ -1,9 +1,12 @@
 import { requireThat, random, contentHash } from '../src/contract.mjs';
 const pending = new Map();
 const destinations = new Set();
+let calls = 0;
 let anonymousReceipts = 0;
 export default {
   async fetch(request,env) {
+    if (request.url === "https://mock.invalid/calls") return Response.json(calls);
+    calls++;
     requireThat(request.method === 'POST');
     if (request.url === 'https://api.dropboxapi.com/oauth2/token') {
       requireThat(!request.headers.has('authorization'));
