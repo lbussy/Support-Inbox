@@ -2163,6 +2163,8 @@ Acceptance requires the same issue association or absence of an issue, case, v1 
 
 **Complete.** The deployed Worker at `c57d2b7` passed [controlled live verification](phase-8-1.md#option-b-verification) with WsprryPi `657852a1` and the standalone package rebuilt from the release tag. The [offline harness](../Services/Cloudflare/README.md) verified issue and invitation request bodies from WsprryPi `3490ae22` against the candidate Worker using synthetic storage and provider responses. Invalid declarations made zero provider calls and left the full issue allowance available. Earlier Pi clients send an empty POST, and the pre-Option B Worker rejects a nonempty body on an enabled issue. All issue allowances are closed. Opening one requires separate owner approval. Invitations remain available.
 
+**Proposed follow-up.** [Controlled self-service](controlled-self-service.md) would associate a private problem report with an existing invitation redemption. Public issuance remains disabled pending the storage decision, qualification, and separate approval.
+
 Both the LAN console and standalone SSH path use the shared Pi uploader. After signed policy verification and consent, the Pi sends the following HTTPS request to the pinned issuer. Replace `{issue}` with the existing positive decimal issue number matching `[1-9][0-9]{0,9}`. No query string is allowed.
 
 ```http

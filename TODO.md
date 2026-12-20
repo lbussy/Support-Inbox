@@ -88,6 +88,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ 8.1.9 · [Retired legacy issuer URLs](docs/phase-8-1.md#legacy-issuer-retirement). Verified shutdown, replacement packages, and signed policy. Preserved recovery state.
 - ✅ [Live rc.2.3 invitation](docs/phase-8-1.md#live-invitation-verification) · Removed beta count ceilings, verified one anonymous delivery, and completed authenticated inspection.
 - ✅ [Option B](docs/implementation-plan.md#option-b) · Deployed the Worker and verified both released upload paths through [Mac inspection and byte comparison](docs/phase-8-1.md#option-b-verification). The test allowance is closed.
+- ▧ [Controlled self-service](docs/controlled-self-service.md) · Proposed private reports and verified self-service PINs. Resolve storage exposure and operating limits before public activation.
 
 ### Option A — original offline baseline complete
 
