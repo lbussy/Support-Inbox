@@ -13,11 +13,11 @@ cp "$root"/Packages/IntakePersistence/Sources/IntakePersistence/*.swift persiste
 cp "$root"/Packages/IntakeSecurity/Sources/IntakeSecurity/*.swift security/
 cp "$root"/Services/Cloudflare/src/{direct,invitations}.mjs .
 cp "$root"/Development/SyntheticDelivery/{*.py,*.swift,*.mjs,prepare.sh} .
-git --no-lazy-fetch -C "$root/../WsprryPi" show 657852a10daa21f75a257da4c146024a9571c3e4:scripts/support_upload.py > producer.py
+git --no-lazy-fetch -C "$root/../WsprryPi" show 677bc9eb99c2efb4994895798a7de62bbe550c9f:scripts/support_upload.py > producer.py
 cp -L /opt/homebrew/bin/{age,age-keygen} .
 chmod 500 age age-keygen
 shasum -a 256 -c - <<'PINS'
-5a3a3c5e6a99d99ee44ccc84fc5c7472974c1be567e364f47c5b4e087bd59601  producer.py
+70cb4f0e3484be0270b6a042e04a62404f0955c139a61c72721c9139bc9c5926  producer.py
 3438631999900e4b9384c14b4aa18543bde4aecd4ed22b6d4410808744e38667  direct.mjs
 8f299c2aca304814505594195ef1018b0f8ecf0da7412804fe5b07e2cc655255  invitations.mjs
 PINS

@@ -16,37 +16,43 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private(set) var inspection: NSWindow?
     let dropbox: DropboxStatus
     let inspector: InspectionModel
-    let inbox: Inbox
+    let inbox: Inbox?
     let login: Login
 
-    init(inbox: Inbox, login: Login, inspectionRoot: URL = URL.applicationSupportDirectory.appendingPathComponent("Support Inbox")) {
-        dropbox = DropboxStatus(root: inspectionRoot.deletingLastPathComponent()
-            .appendingPathComponent("Support Inbox Dropbox Samples v4"))
+    init(inbox: Inbox? = nil, login: Login, defaults: UserDefaults = .standard,
+         inspectionRoot: URL = URL.applicationSupportDirectory.appendingPathComponent("Support Inbox")) {
+        dropbox = DropboxStatus(demo: inbox != nil, root: inspectionRoot.deletingLastPathComponent()
+            .appendingPathComponent("Support Inbox Dropbox Samples v4"), defaults: defaults)
         inspector = InspectionModel(root: inspectionRoot)
         self.inbox = inbox
         self.login = login
+        super.init()
+        dropbox.reviewBusy = { [weak self] in self?.inspector.busy ?? true }
+        dropbox.invalidateReview = { [weak self] retained in self?.inspector.invalidateDirect(unlessIn: retained) }
+        dropbox.openReview = { [weak self] reader, item in
+            guard let self, self.inbox == nil else { return }
+            self.showInspection()
+            self.inspector.load([], direct: (reader, item))
+        }
     }
 
     static func main() {
         let app = NSApplication.shared
-        #if DEBUG
         if CommandLine.arguments.contains("--shell-check") {
+            #if DEBUG
             runChecks(app)
+            #endif
             return
         }
-        #endif
-        let root = URL.applicationSupportDirectory.appendingPathComponent("Support Inbox Samples", isDirectory: true)
-        let delegate = Application(inbox: Inbox(items: Samples.cases(), source: LocalSamples(root: root)), login: Login())
-        delegate.dropbox.openReview = { [weak delegate] reader, item in
-            delegate?.showInspection()
-            delegate?.inspector.load([], direct: (reader, item))
-        }
+        let demo = CommandLine.arguments.contains("--demo")
+        let delegate = Application(inbox: demo ? Inbox(items: Samples.cases(), source: LocalSamples(
+            root: URL.applicationSupportDirectory.appendingPathComponent("Support Inbox Samples"))) : nil, login: Login())
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }
 
     func acquireLock() -> Bool {
-        let path = URL.cachesDirectory
+        let path = (CommandLine.arguments.contains("--shell-check") ? URL.temporaryDirectory : URL.cachesDirectory)
             .appendingPathComponent(".local.development.SupportInbox.lock")
         guard lockFD < 0 else { return false }
         let descriptor = open(path.path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0o600)
@@ -72,18 +78,20 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             return
         }
         NSApp.setActivationPolicy(.accessory)
-        if !CommandLine.arguments.contains("--shell-check") {
+        if inbox == nil && !CommandLine.arguments.contains("--shell-check") {
             dropbox.prepareBeta()
         }
         installMenus()
         updateIcon()
-        Task { await inbox.restoreHistory() }
-        inbox.monitor()
-        dropbox.refresh()
-        observeChecks()
+        if let inbox {
+            Task { await inbox.restoreHistory() }
+            inbox.monitor()
+            dropbox.refresh()
+            observeChecks()
+        }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(wake),
             name: NSWorkspace.didWakeNotification, object: nil)
-        log.info("Sample monitoring started")
+        log.info("Support Inbox started")
         let event = NSAppleEventManager.shared().currentAppleEvent
         let atLogin = event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
         finishLaunch(atLogin: atLogin)
@@ -101,20 +109,24 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        inbox.stop()
+        inbox?.stop()
         if let item { NSStatusBar.system.removeStatusItem(item) }
         if lockFD >= 0 { close(lockFD) }
-        log.info("Sample monitoring stopped")
+        log.info("Support Inbox stopped")
     }
 
     @objc private func wake() {
         dropbox.resumeIfMonitoring()
-        if !inbox.paused { dropbox.refresh() }
+        if let inbox, !inbox.paused { dropbox.refresh() }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        dropbox.validateBinding()
     }
 
     private func observeChecks() {
         withObservationTracking {
-            _ = inbox.lastCheck
+            _ = inbox?.lastCheck
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.dropbox.refresh()
@@ -125,9 +137,16 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     private func updateIcon() {
         withObservationTracking {
-            let symbol = inbox.busy ? "arrow.triangle.2.circlepath" :
-                inbox.paused ? "pause.circle" : inbox.failed ? "exclamationmark.triangle" : "tray.full"
-            let label = "Support Inbox — " + inbox.status
+            let symbol: String
+            let label: String
+            if let inbox {
+                symbol = inbox.busy ? "arrow.triangle.2.circlepath" :
+                    inbox.paused ? "pause.circle" : inbox.failed ? "exclamationmark.triangle" : "tray.full"
+                label = "Support Inbox Demo — " + inbox.status
+            } else {
+                symbol = dropbox.icon
+                label = "Support Inbox — " + dropbox.summary
+            }
             item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
             item.button?.setAccessibilityLabel(label)
             item.button?.toolTip = label
@@ -145,10 +164,12 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let app = NSMenu()
         bar.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = app
         app.addItem(command("Open Support Inbox", #selector(showInbox), "1"))
-        app.addItem(command("Import Submission…", #selector(importFile), "o"))
-        app.addItem(command("Show Inspection", #selector(showInspection), "2"))
+        if inbox == nil {
+            app.addItem(command("Import Submission…", #selector(importFile), "o"))
+            app.addItem(command("Show Inspection", #selector(showInspection), "2"))
+        }
         app.addItem(command("Settings…", #selector(settings), ","))
-        app.addItem(command("Check Samples Now", #selector(check), "r"))
+        app.addItem(command(inbox == nil ? "Check Now" : "Check Samples Now", #selector(check), "r"))
         app.addItem(command("View Activity", #selector(showActivity), "l"))
         app.addItem(.separator())
         app.addItem(command("Quit Support Inbox", #selector(quit), "q"))
@@ -176,21 +197,31 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         func info(_ title: String) {
             menu.addItem(withTitle: title, action: nil, keyEquivalent: "").isEnabled = false
         }
-        info("Support Inbox · " + inbox.status)
-        info("Last sample check: " + (inbox.lastCheck?.formatted() ?? "Never"))
-        for project in [Folder.pi, .qr] {
-            let count = inbox.contents(project).filter { $0.outcome.folder == .review }.count
-            info("\(project.rawValue) · \(count) for review")
+        if let inbox {
+            info("Demo · " + inbox.status)
+            info("Last sample check: " + (inbox.lastCheck?.formatted() ?? "Never"))
+            for project in [Folder.pi, .qr] {
+                let count = inbox.contents(project).filter { $0.outcome.folder == .review }.count
+                info("\(project.rawValue) · \(count) for review")
+            }
+            info("\(inbox.contents(.quarantine).count) in quarantine")
+        } else {
+            info(dropbox.summary)
+            info(dropbox.lastCheckLabel)
+            info(dropbox.monitorLabel)
         }
-        info("\(inbox.contents(.quarantine).count) in quarantine")
         menu.addItem(.separator())
         menu.addItem(command("Open Support Inbox", #selector(showInbox), "1"))
-        menu.addItem(command("Import Submission…", #selector(importFile), "o"))
-        menu.addItem(command("Show Inspection", #selector(showInspection), "2"))
-        let refresh = command("Check Samples Now", #selector(check), "r")
-        refresh.isEnabled = !inbox.busy
+        if inbox == nil {
+            menu.addItem(command("Import Submission…", #selector(importFile), "o"))
+            menu.addItem(command("Show Inspection", #selector(showInspection), "2"))
+        }
+        let refresh = command(inbox == nil ? "Check Now" : "Check Samples Now", #selector(check), "r")
+        refresh.isEnabled = inbox.map { !$0.busy } ?? dropbox.canCheck
         menu.addItem(refresh)
-        menu.addItem(command(inbox.paused ? "Resume Monitoring" : "Pause Monitoring", #selector(toggle)))
+        let monitor = command((inbox?.paused ?? !dropbox.monitoring) ? "Resume Monitoring" : "Pause Monitoring", #selector(toggle))
+        monitor.isEnabled = inbox != nil || dropbox.monitoring || dropbox.canCheck
+        menu.addItem(monitor)
         menu.addItem(.separator())
         menu.addItem(command("Settings…", #selector(settings), ","))
         menu.addItem(command("View Activity", #selector(showActivity), "l"))
@@ -201,7 +232,8 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let result = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
-        result.title = title
+        result.title = inbox == nil ? title : title + " — Demo"
+        result.isRestorable = false
         result.isReleasedWhenClosed = false
         result.contentViewController = NSHostingController(rootView: view)
         result.setContentSize(size)
@@ -216,14 +248,20 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc func showInbox() {
         if mainWindow == nil {
-            mainWindow = window("Support Inbox", size: .init(width: 1050, height: 660),
-                                view: InboxView(inbox: inbox, importFile: { [weak self] in self?.importFile() },
-                                                settings: { [weak self] in self?.settings() }))
+            if let inbox {
+                mainWindow = window("Support Inbox", size: .init(width: 1050, height: 660),
+                                    view: InboxView(inbox: inbox, settings: { [weak self] in self?.settings() }))
+            } else {
+                mainWindow = window("Support Inbox", size: .init(width: 830, height: 530),
+                                    view: LiveInbox(status: dropbox, importFile: { [weak self] in self?.importFile() },
+                                                    settings: { [weak self] in self?.settings() }))
+            }
         }
         present(mainWindow)
     }
 
     @objc func showInspection() {
+        guard inbox == nil else { return }
         if inspection == nil {
             inspection = window("Support Inbox — Inspection", size: .init(width: 910, height: 560),
                                 view: InspectionView(model: inspector))
@@ -234,6 +272,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     @objc func importFile() {
+        guard inbox == nil else { return }
         showInspection()
         inspector.choose()
     }
@@ -243,7 +282,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     @objc func settings() {
-        login.refresh()
+        if inbox == nil { login.refresh() }
         if preferences == nil {
             preferences = window("Settings", size: .init(width: 600, height: 390),
                                  view: Preferences(inbox: inbox, login: login, dropbox: dropbox))
@@ -253,13 +292,23 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc func showActivity() {
         if activity == nil {
-            activity = window("Sample Activity", size: .init(width: 440, height: 300),
-                              view: Activity(inbox: inbox))
+            if let inbox {
+                activity = window("Sample Activity", size: .init(width: 440, height: 300), view: Activity(inbox: inbox))
+            } else {
+                activity = window("WsprryPi Activity", size: .init(width: 440, height: 300),
+                                  view: LiveActivity(status: dropbox))
+            }
         }
         present(activity)
     }
 
-    @objc func check() { inbox.check() }
-    @objc func toggle() { inbox.toggleMonitoring() }
+    @objc func check() {
+        if let inbox { inbox.check() } else { dropbox.checkBeta() }
+    }
+    @objc func toggle() {
+        if let inbox { inbox.toggleMonitoring() }
+        else if dropbox.monitoring { dropbox.pause() }
+        else { dropbox.checkBeta() }
+    }
     @objc func quit() { NSApp.terminate(nil) }
 }

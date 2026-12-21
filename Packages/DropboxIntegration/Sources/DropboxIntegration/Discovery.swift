@@ -325,6 +325,9 @@ public actor Discovery {
 }
 
 public struct DirectCandidate: Identifiable, Sendable {
+    #if DEBUG
+    public static func synthetic(stem: String) -> Self { Self(id: UUID(), stem: stem) }
+    #endif
     public let id: UUID
     public let stem: String
     public var invitationStem: String? {

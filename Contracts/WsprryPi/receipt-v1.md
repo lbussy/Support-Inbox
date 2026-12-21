@@ -1,6 +1,6 @@
 # WsprryPi receipt and diagnostic contract v1
 
-The reference is WsprryPi `69cc39dec7efee8e18c6ad6a4e6a35b23168ce43`. Compare `src/support_bundle_private_artifact.cpp`, `support/dropbox-issuer/client.py`, and `scripts/maintainer/inspect_received_support_bundle.py` at this revision. See [existing paths](../../docs/existing-project-integration.md) and the [wire comparison](../../Tests/Contracts/README.md).
+The reference is WsprryPi `677bc9eb99c2efb4994895798a7de62bbe550c9f`. Compare `src/support_bundle_private_artifact.cpp`, `support/dropbox-issuer/client.py`, and `scripts/maintainer/inspect_received_support_bundle.py` at this revision. See [existing paths](../../docs/existing-project-integration.md) and the [wire comparison](../../Tests/Contracts/README.md).
 
 ## External receipt
 

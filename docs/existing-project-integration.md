@@ -2,6 +2,10 @@
 
 This review compares maintained sources with the [historical handoff](wsprrypi-qualification.md) and [original fingerprints](qualification-inventory.md). Paths below are relative to the named repository. Production behavior comes from the reviewed source, with no live account inspection.
 
+## Current compatibility pins
+
+Phase 8.2 uses WsprryPi `677bc9eb99c2efb4994895798a7de62bbe550c9f` for the [contract tests](../Tests/Contracts/README.md), [direct uploader](../Services/Cloudflare/test-direct.sh), and [synthetic delivery preparation](../Development/SyntheticDelivery/prepare.sh). Both SSH command variants rebuilt offline from this revision on branch `devel` match the WsprryPi-Docs download pin `ea58d6eaf004c111b9f368dbdc32a85c5634e0a80e5644b4bd5a9948a93700a7`. QRSSMac remains at the revision below. The original research lab and historical results retain their original inputs.
+
 ## Provenance
 
 | Source | Reviewed branch and revision | Working-copy assessment |

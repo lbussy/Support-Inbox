@@ -45,49 +45,49 @@ final class Login {
 }
 
 struct Preferences: View {
-    let inbox: Inbox
+    let inbox: Inbox?
     let login: Login
     let dropbox: DropboxStatus
 
     var body: some View {
-        TabView {
-            Form {
-                Section {
-                    Toggle("Launch at login", isOn: Binding(
-                        get: { login.status == .enabled || login.status == .requiresApproval },
-                        set: login.change))
-                        .disabled(login.changing)
-                    if login.status == .requiresApproval {
-                        Text("Enable Support Inbox in System Settings to finish setup.")
+        if let inbox {
+            TabView {
+                StorageView(inbox: inbox).tabItem { Label("Sample Storage", systemImage: "internaldrive") }
+                DropboxAccounts(status: dropbox).tabItem { Label("Simulation", systemImage: "testtube.2") }
+            }.padding()
+        } else {
+            TabView {
+                Form {
+                    Section {
+                        Toggle("Launch at login", isOn: Binding(
+                            get: { login.status == .enabled || login.status == .requiresApproval },
+                            set: login.change))
+                            .disabled(login.changing)
+                        if login.status == .requiresApproval {
+                            Text("Enable Support Inbox in System Settings to finish setup.")
+                        }
+                        if login.status == .notFound {
+                            Text("macOS can’t find the login item. Check the app installation.")
+                        }
+                        if let error = login.error { Text(error) }
+                        if login.error != nil || login.status == .requiresApproval {
+                            Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
+                        }
+                    } footer: {
+                        Text("This changes your Mac’s login items. At login, Support Inbox starts in the menu bar.").foregroundStyle(Color(nsColor: .labelColor))
                     }
-                    if login.status == .notFound {
-                        Text("macOS can’t find the login item. Check the app installation.")
-                    }
-                    if let error = login.error { Text(error) }
-                    if login.error != nil || login.status == .requiresApproval {
-                        Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
-                    }
-                } footer: {
-                    Text("This changes your Mac’s login items. At login, Support Inbox starts in the menu bar.").foregroundStyle(Color(nsColor: .labelColor))
-                }
-                Section {
-                    Toggle("Monitor samples every five minutes", isOn: Binding(
-                        get: { !inbox.paused }, set: { if $0 == inbox.paused { inbox.toggleMonitoring() } }))
-                } footer: {
-                    Text("Applies to this session. Closing the inbox leaves the menu bar active.").foregroundStyle(Color(nsColor: .labelColor))
-                }
-            }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }
-            Form {
-                LabeledContent("WsprryPi", value: "Encrypted TAR.GZ")
-                LabeledContent("QRSSMac", value: "ZIP and proposed encrypted ZIP")
-            }.formStyle(.grouped).tabItem { Label("Projects", systemImage: "folder") }
-            DropboxAccounts(status: dropbox).tabItem { Label("Accounts", systemImage: "person.crop.circle") }
-            note("Security", "lock.shield", "Manual inspection", "Inbox checks are simulated. Encrypted imports require your approval and a configured development identity. Legacy ZIPs remain unverified.")
-            StorageView(inbox: inbox).tabItem { Label("Storage", systemImage: "internaldrive") }
-        }
-        .padding().frame(minWidth: 550, minHeight: 350)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            login.refresh()
+                }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }
+                Form {
+                    LabeledContent("WsprryPi", value: "Encrypted TAR.GZ")
+                    LabeledContent("QRSSMac", value: "ZIP and proposed encrypted ZIP")
+                }.formStyle(.grouped).tabItem { Label("Projects", systemImage: "folder") }
+                DropboxAccounts(status: dropbox).tabItem { Label("Accounts", systemImage: "person.crop.circle") }
+                note("Security", "lock.shield", "Manual inspection", "Dropbox checks are read-only. Encrypted imports require your approval and a configured development identity. Legacy ZIPs remain unverified.")
+            }
+            .padding().frame(minWidth: 550, minHeight: 350)
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                login.refresh()
+            }
         }
     }
 

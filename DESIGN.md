@@ -1,13 +1,13 @@
 ---
 name: Support Inbox
-description: Native macOS interface for a sample inbox and separate manual inspection.
+description: Native macOS interface for a WsprryPi inbox and separate manual inspection.
 ---
 
 # Support Inbox
 
 ## Overview
 
-**The maintainer’s inspection record** keeps the queue and the evidence for one submission in view together. Manual launch opens Needs Review. Moving the selection updates the explanation and checks below the table.
+Manual launch shows downloaded WsprryPi pairs. Keep the source and check state visible, and let the maintainer open the selected pair for inspection. Demo mode retains its own split view.
 
 ## Colors
 
@@ -19,7 +19,9 @@ Set the selected project and case in bold SwiftUI title2. Use headline for the f
 
 ## Layout
 
-The inbox has a minimum size of 820 × 570 points. A resizable sidebar (175–240 points, ideally 205) groups filters under Projects and Status. The main pane keeps check, search, and settings controls above the content and the sample count and simulation notice below it.
+The live inbox uses a sortable submission and reference table above the inspection action and reader status. Its minimum content size is 570 × 330 points.
+
+The demo inbox has a minimum size of 820 × 570 points. A resizable sidebar (175–240 points, ideally 205) groups filters under Projects and Status. The main pane keeps check, search, and settings controls above the content and the sample count and simulation notice below it.
 
 A draggable divider separates the sortable table (minimum height 140 points) from the scrolling record (minimum height 285 points). Give the record 20 points of padding. Align check names and results in two columns with 32 points between columns and 8 between rows.
 
@@ -29,15 +31,15 @@ Native split panes and dividers separate the work areas. The inbox adds no custo
 
 ## Components
 
-**Queue** — Show Project, Case, Received, and Status, newest first by default. Distinguish an empty search from a table awaiting selection.
+**Demo queue** — Show Project, Case, Received, and Status, newest first by default. Distinguish an empty search from a table awaiting selection.
 
-**Inspection record** — Follow the status with a wrapping explanation. Give receipt, ciphertext SHA-256, Dropbox content hash, decryption, and archive inspection separate rows. Expose each name and result together to assistive technology.
+**Demo inspection record** — Follow the status with a wrapping explanation. Give receipt, ciphertext SHA-256, Dropbox content hash, decryption, and archive inspection separate rows. Expose each name and result together to assistive technology.
 
 **Inspection** — Open a separate window with Import in the header. Keep project, origin, and collection quality above the inventory. Use a green check for structural success and a simultaneous orange warning for unverified origin. Show plain text only on selection. Quarantine replaces the inventory with a reason and recovery action. Clear private content on close.
 
-**Settings** — Use grouped forms for General and Projects. Keep login instructions next to the toggle and explain the session limit on monitoring. Accounts shows each project’s simulated Dropbox status, last check, and refresh control. Keep the local-only and verification notice visible. Security explains explicit local decryption. Storage shows the latest sample file and job totals with a note about database overhead.
+**Settings** — Live Accounts uses the shared reader and PIN controls. General handles login items. Demo exposes only sample storage and simulation.
 
 ## Do's and Don'ts
 
-- **Do** keep “Sample data” and “Simulation only” visible even when a search returns no matches.
+- **Do** keep demo labels “Sample data” and “Simulation only” visible even when a search returns no matches.
 - **Don’t** present a successful transfer check as proof of archive inspection or a simulated result as authorization to accept a submission.

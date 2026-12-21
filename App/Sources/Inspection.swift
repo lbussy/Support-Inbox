@@ -17,7 +17,13 @@ final class InspectionModel {
 
     init(root: URL) { reviewer = ManualInspection(root: root) }
 
+    private var directReview: UUID?
+    func invalidateDirect(unlessIn retained: Set<UUID>) {
+        if let directReview, !retained.contains(directReview) { clear() }
+    }
+
     func clear() {
+        directReview = nil
         work?.cancel()
         localContext = nil
         report = nil
@@ -42,13 +48,18 @@ final class InspectionModel {
     func load(_ urls: [URL], direct: (BetaReader, DirectCandidate)? = nil) {
         guard !busy else { return }
         clear()
+        directReview = direct?.1.id
         work = Task {
-            defer { work = nil }
+            defer {
+                work = nil
+                if Task.isCancelled { clear() }
+            }
             do {
                 var context: String?
                 let result: InspectionReport
                 if let (reader, item) = direct {
                     let copy = try await reader.snapshot(item)
+                    try Task.checkCancellation()
                     result = try await inspect(pi: true, direct: copy)
                     if let book = try? BookStore(root: .applicationSupportDirectory, namespace: reader.namespace).load() {
                         let matches = book.match(issue: copy.issue, invitation: copy.invitationID)

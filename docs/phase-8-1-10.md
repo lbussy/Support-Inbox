@@ -18,7 +18,7 @@ The additional reader-only POST /v1/invitations/grants takes a decimal string af
 
 ## Mac
 
-Use [Accounts](invitations.md#local-gate-b-build) with the existing management preference. The Mac saves opaque request IDs before creation, imports the previous last ID, retains uncertain requests, and rolls back a confirmed creation conflict. Review status before retrying. A local record can group many invitations and one optional issue. Grant history compares expected stems with observed metadata. Select all grants to see destinations without a local record. Inspection displays separate maintainer notes only after authenticated invitation correlation or direct issue validation and successful inspection. Multiple issue matches require manual review. Local annotations do not modify evidence.
+Use [Accounts](invitations.md#current-controlled-beta) with the existing management preference. The Mac saves opaque request IDs before creation, imports the previous last ID, retains uncertain requests, and rolls back a confirmed creation conflict. Review status before retrying. A local record can group many invitations and one optional issue. Grant history compares expected stems with observed metadata. Select all grants to see destinations without a local record. Inspection displays separate maintainer notes only after authenticated invitation correlation or direct issue validation and successful inspection. Multiple issue matches require manual review. Local annotations do not modify evidence.
 
 Records are plaintext in a reader-specific Support Inbox Contacts directory under Application Support, with owner-only directory and file permissions, atomic replacement, binding validation, and stale-write checks. Protect the account and backups with disk encryption. Keep secrets out of notes. Clear fields and save to remove contact details. Disconnecting Dropbox does not erase records or backup copies. The book limits are 4,096 records, 8,192 IDs and 8 MiB encoded. Name, contact and notes accept 256, 512 and 4,096 UTF-8 bytes respectively.
 
@@ -44,7 +44,8 @@ Final reassessment found no remaining blocking Gate B finding. The exposure from
 Used Node 26.15.1, Wrangler 4.171.1, digest-checked workerd, age 1.4.0, Swift 6.4.4 and Xcode 27.3. All output used private temporary directories. From the checkout with work set to a private external directory, run the following.
 
 ```bash
-git -C ../WsprryPi show 657852a10daa21f75a257da4c146024a9571c3e4:scripts/support_upload.py > "$work/producer.py"
+# Phase 8.2 updated the launcher pin. The original run used 657852a1.
+git -C ../WsprryPi show 677bc9eb99c2efb4994895798a7de62bbe550c9f:scripts/support_upload.py > "$work/producer.py"
 bash Services/Cloudflare/test-direct.sh "$PWD/../WsprryPi/support/dropbox-issuer/node_modules" "$work/producer.py"
 for package in IntakeSecurity IntakePersistence IntakeCore; do
     sandbox-exec -p '(version 1)(allow default)(deny network*)' swift test --disable-sandbox --package-path Packages/$package --scratch-path "$work/$package"

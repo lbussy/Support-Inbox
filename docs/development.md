@@ -1,6 +1,6 @@
 # Local macOS development
 
-The sample shell uses Swift 6, SwiftUI, AppKit, and ServiceManagement. Use an Apple silicon Mac with Xcode 16 or later and a macOS 14 or newer SDK. macOS 14 is the deployment target for Observation and the native empty state. Only the current development host has been exercised. The identifier `local.development.SupportInbox` is for local builds. Distribution identity, sandbox policy, signing, and notarization remain open.
+The Mac app uses Swift 6, SwiftUI, AppKit, and ServiceManagement. Use an Apple silicon Mac with Xcode 16 or later and a macOS 14 or newer SDK. macOS 14 is the deployment target for Observation and the native empty state. Only the current development host has been exercised. The identifier `local.development.SupportInbox` is for local builds. Distribution identity, sandbox policy, signing, and notarization remain open.
 
 ## Build and run
 
@@ -20,13 +20,21 @@ app="$work/DerivedData/Build/Products/Debug/Support Inbox.app"
 "$app/Contents/MacOS/Support Inbox" --shell-check
 ```
 
-The Debug check opens real windows, targets only its own windows for capture, and prints the private temporary capture directory. Expect “Shell checks passed” and a successful exit. It injects a fake login service and never changes login items. The check requires local window capture to be available. A busy lock, timeout, missing window, or failed check must return a nonzero exit status. Review the images privately. The Release configuration omits this harness. For interactive use, run `open "$app"` after the check exits.
+The Debug check opens real windows, targets only its own windows for capture, and prints the private temporary capture directory. Expect “Shell checks passed” and a successful exit. It injects a fake login service and never changes login items. The check requires local window capture to be available. A busy lock, timeout, missing window, or failed check must return a nonzero exit status. Review the images privately. The Release configuration omits this harness. For offline interactive evaluation, quit any other copy and run `open "$app" --args --demo` after the check exits.
+
+## Use the WsprryPi inbox
+
+Open Support Inbox normally. A configured reader resumes previously enabled monitoring every five minutes and on wake. A login launch stays in the menu bar. Choose **Open Support Inbox** (⌘1) to see the list. Without a valid binding the inbox shows setup guidance. Follow the [reader procedure](phase-8-1.md#mac-reader-procedure) only with authorization. Quit and relaunch after replacing the binding.
+
+**Check Now** (⌘R) and a successful **Connect** in **Settings → Accounts** start or resume monitoring. Use the status menu to pause. Closing the window leaves monitoring unchanged. Pending files need their matching partner. If more changes are pending, check again or wait for the next scan. A failed check clears the visible list until a successful refresh. **View Activity** (⌘L) shows current reader status and the last completed check.
+
+Search by issue number, PIN submission label, or local reference. Select a row and choose **Inspect Submission…** (⌘Return), or double-click. Each pair has its own reference, including follow-ups. Review and approve decryption separately. The list contains downloaded candidates for manual inspection, not a permanent case history. Manage [PINs](invitations.md) in Accounts. Local import is independent.
 
 ## Check the Dropbox simulation
 
 Leave `WsprryPiBetaReader` unset during development. The [beta reader](phase-8-1.md#mac-reader-procedure) is a separate, opt-in connection. The Debug shell check bypasses live configuration and previews its controls using local state only.
 
-Open **Settings → Accounts** and select **Check Samples Now**. Expect one downloaded WsprryPi pair and one unmatched QRSSMac receipt. Repeat to check idempotence. Review the [client and storage boundaries](dropbox-integration.md) and [network-denied package tests](testing.md#dropbox-simulation). No login, account, or synced folder is required.
+In [demo mode](#using-the-sample-inbox), open **Settings → Simulation** and select **Check Samples Now**. Expect one downloaded WsprryPi pair and one unmatched QRSSMac receipt. Repeat to check idempotence. Review the [client and storage boundaries](dropbox-integration.md) and [network-denied package tests](testing.md#dropbox-simulation). No login, account, or synced folder is required.
 
 ## Inspect a local submission
 
@@ -45,11 +53,11 @@ Use an independently trusted installation of age and a separately verified binar
 
 ## Using the sample inbox
 
-Manual launch opens Needs Review. Select a project or status, sort by column headers, and search the current set by case, project, or status. Arrow between selected rows to compare explanations and check results. Hash mismatches stay in Quarantine. The ordinary ZIP sample retains its unverified label.
+Quit Support Inbox first. Run `open -a "Support Inbox" --args --demo` with a build that includes Phase 8.2. Quit and launch normally to return to live mode. Demo disables real imports, login changes, account access, and PIN management. It opens Needs Review. Select a project or status, sort by column headers, and search the current set by case, project, or status. Arrow between selected rows to compare explanations and check results. Hash mismatches stay in Quarantine. The ordinary ZIP sample retains its unverified label.
 
 Use the menu bar to open the inbox (⌘1), check samples (⌘R), pause or resume automatic checks, view activity (⌘L), open settings (⌘,), or quit (⌘Q). Shortcuts apply while the app has focus. Closing the window with ⌘W leaves monitoring active. A manual check remains available while automatic checks are paused.
 
-**Launch at login changes the Mac’s real login items.** Leave it off for routine testing. The control reflects ServiceManagement status and may require approval in System Settings. A login-item launch is intended to open only the menu bar. A stable installation and an actual login cycle need separate verification.
+In live mode only, **Launch at login changes the Mac’s real login items.** Leave it off for routine testing. The control reflects ServiceManagement status and may require approval in System Settings. A login-item launch is intended to open only the menu bar. A stable installation and an actual login cycle need separate verification.
 
 ## Adapt the sample inbox to another project
 

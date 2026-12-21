@@ -18,9 +18,16 @@
 | 7 | ⏳ | Cloudflare upload coordination and storage qualification |
 | 8 | ✅ | WsprryPi producer integration (local Gate G) |
 | 8.1 | ✅ | WsprryPi controlled beta active · live invitation verified · legacy issuer URLs retired |
+| 8.2 | ✅ | [Live WsprryPi inbox](docs/development.md#use-the-wsprrypi-inbox) by default · privately installed and verified |
 | 9 | ▧ | QRSSMac producer integration |
 | 10 | ▧ | Retention, cleanup, and maintenance |
 | 11 | ▧ | Release qualification |
+
+### Phase 8.2 — Live Mac inbox
+
+- ✅ [Local implementation](docs/development/live-inbox-prompt.md) uses the existing WsprryPi reader and manual inspector for issue and PIN pairs. Refresh, monitoring, menus, counts, and activity share reader state. Only explicit demo mode loads samples.
+- ✅ [Upstream compatibility](docs/existing-project-integration.md#current-compatibility-pins) and offline shell checks passed. Gate J verified the delivery service separately.
+- ✅ 21 December 2026 · Installed the privately signed Release build. Restored the missing monitoring preference from the matching readiness backup. Verified unattended Keychain access, issue and PIN rows, and an automatic refresh five minutes after launch. Retained the previous signed app for rollback. No remote deletion.
 
 ### Phase 7 progress — WsprryPi first
 

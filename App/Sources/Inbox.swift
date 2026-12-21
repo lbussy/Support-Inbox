@@ -1,5 +1,6 @@
 import SwiftUI
 import IntakeCore
+import DropboxIntegration
 
 private extension Folder {
     var symbol: String {
@@ -17,7 +18,6 @@ private extension Folder {
 
 struct InboxView: View {
     @Bindable var inbox: Inbox
-    let importFile: () -> Void
     let settings: () -> Void
     @State private var order = [KeyPathComparator(\Submission.received, order: .reverse)]
     @FocusState private var searching: Bool
@@ -40,9 +40,6 @@ struct InboxView: View {
                 HStack(spacing: 10) {
                     Text(inbox.folder.rawValue).font(.headline).accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Button(action: importFile) {
-                        Label("Import Submission…", systemImage: "square.and.arrow.down")
-                    }.labelStyle(.iconOnly).help("Import Submission… (⌘O)")
                     Button(action: inbox.check) {
                         Label("Check Samples Now", systemImage: "arrow.clockwise")
                     }.labelStyle(.iconOnly).disabled(inbox.busy).help("Check Samples Now (⌘R)")
@@ -154,5 +151,112 @@ struct InboxView: View {
         default: ("questionmark.circle", .secondary)
         }
         return Image(systemName: mark.symbol).foregroundStyle(mark.color)
+    }
+}
+
+
+extension DirectCandidate {
+    var inboxTitle: String { issue.map { "Issue #" + $0 } ?? "PIN submission" }
+    var reference: String { String(id.uuidString.prefix(8)) }
+}
+
+struct LiveActivity: View {
+    let status: DropboxStatus
+
+    var body: some View {
+        Form {
+            Text(status.summary)
+            if !status.candidates.isEmpty { Text(status.betaMessage) }
+            Text(status.lastCheckLabel)
+            Text(status.monitorLabel)
+        }.formStyle(.grouped)
+    }
+}
+
+struct LiveInbox: View {
+    let status: DropboxStatus
+    let importFile: () -> Void
+    let settings: () -> Void
+    @State private var query = ""
+    @State private var selection: UUID?
+    @State private var order = [KeyPathComparator(\DirectCandidate.inboxTitle)]
+
+    private var rows: [DirectCandidate] {
+        status.candidates.filter {
+            query.isEmpty || $0.inboxTitle.localizedCaseInsensitiveContains(query)
+                || $0.reference.localizedCaseInsensitiveContains(query)
+        }.sorted(using: order)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text("WsprryPi").font(.headline)
+                Spacer()
+                TextField("Search submissions", text: $query).textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 210).accessibilityLabel("Search submissions")
+                Button("Import Submission…", systemImage: "square.and.arrow.down", action: importFile)
+                    .labelStyle(.iconOnly).help("Import Submission… (⌘O)")
+                Button("Check Now", systemImage: "arrow.clockwise") { status.checkBeta() }
+                    .disabled(!status.canCheck).help("Check Now (⌘R)")
+                Button("Settings", systemImage: "gearshape", action: settings)
+                    .labelStyle(.iconOnly).help("Settings (⌘,)")
+            }.padding(14)
+            Divider()
+            if status.candidates.isEmpty {
+                ContentUnavailableView {
+                    Label(status.summary, systemImage: status.icon)
+                } description: {
+                    if !status.configured {
+                        Text("Configure the Dropbox reader and Incoming folder on this Mac.")
+                    } else if status.failed || status.unavailable {
+                        Text("Review the WsprryPi reader in Settings → Accounts.")
+                    }
+                } actions: {
+                    if !status.configured || status.failed || status.unavailable {
+                        Button("Open Settings", action: settings)
+                    }
+                }
+            } else {
+                Table(rows, selection: $selection, sortOrder: $order) {
+                    TableColumn("Submission", value: \.inboxTitle)
+                    TableColumn("Reference", value: \.reference) { item in
+                        Text(item.reference).monospaced()
+                    }
+                }
+                .overlay {
+                    if rows.isEmpty { ContentUnavailableView.search(text: query) }
+                }
+                .contextMenu(forSelectionType: UUID.self) { ids in
+                    if let item = rows.first(where: { ids.contains($0.id) }) {
+                        Button("Inspect Submission…") { status.review(item) }.disabled(status.reviewBusy())
+                    }
+                } primaryAction: { ids in
+                    if let item = rows.first(where: { ids.contains($0.id) }) { status.review(item) }
+                }
+                HStack {
+                    Text(status.reviewBusy() ? "Inspection in progress…" : status.betaMessage)
+                    Spacer()
+                    Button("Inspect Submission…") {
+                        if let item = rows.first(where: { $0.id == selection }) { status.review(item) }
+                    }
+                    .keyboardShortcut(.return, modifiers: [.command])
+                    .disabled(status.reviewBusy() || !rows.contains(where: { $0.id == selection }))
+                }.padding(12)
+            }
+            Divider()
+            HStack {
+                if status.working { ProgressView().controlSize(.small) }
+                if !status.candidates.isEmpty { Text("\(rows.count) of \(status.candidates.count)") }
+                Text(status.monitorLabel)
+                Spacer()
+                Text(status.lastCheckLabel)
+            }.font(.callout).padding(12)
+        }
+        .frame(minWidth: 570, minHeight: 330)
+        .onChange(of: query) { selection = nil }
+        .onChange(of: status.candidates.map(\.id)) {
+            if !status.working && !rows.contains(where: { $0.id == selection }) { selection = nil }
+        }
     }
 }

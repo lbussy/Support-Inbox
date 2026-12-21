@@ -25,7 +25,8 @@ cp "$root"/Packages/IntakeSecurity/Sources/IntakeSecurity/*.swift security/
 cp "$root"/Tests/Fixtures/{generate.py,ManifestFixture.swift} .
 cp "$root"/Development/Qualification/lab/fixtures.py lab/
 mkdir lab/receipt-check
-cp "$root"/Development/Qualification/lab/receipt-check/{check.py,writer.cpp} lab/receipt-check/
+cp "$root"/Development/Qualification/lab/receipt-check/writer.cpp lab/receipt-check/
+cp "$root"/Tests/Contracts/receipt_check.py lab/receipt-check/check.py
 env -i pi="$pi" qr="$qr" PATH="$PATH" HOME="$temp" TMPDIR="$temp" FIXTURES="$temp/runs/pi" \
     OPENSSL_ROOT="${OPENSSL_ROOT:-/opt/homebrew/opt/openssl@3}" \
     /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' \
@@ -47,7 +48,7 @@ PY
 echo "Network denied, including loopback"
 export GIT_NO_REPLACE_OBJECTS=1 GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0
 for file in scripts/maintainer/inspect_received_support_bundle.py support/dropbox-issuer/client.py src/{support_bundle_private_artifact.cpp,support_bundle_private_artifact.hpp,json.hpp}; do
-    git --no-lazy-fetch -C "$pi" cat-file blob "69cc39dec7efee8e18c6ad6a4e6a35b23168ce43:$file" > "reference/${file##*/}"
+    git --no-lazy-fetch -C "$pi" cat-file blob "677bc9eb99c2efb4994895798a7de62bbe550c9f:$file" > "reference/${file##*/}"
 done
 for file in macos/QRSSMacSwiftApp/Sources/{SupportBundleManifest,SupportBundleVendorLogCollector}.swift tests/support_bundle_manifest_tests.swift; do
     git --no-lazy-fetch -C "$qr" cat-file blob "4bc7945c639a60fa1594f12f703729173a7420d1:$file" > "reference/${file##*/}"

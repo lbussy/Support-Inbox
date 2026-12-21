@@ -3,6 +3,7 @@ import SwiftUI
 import ServiceManagement
 import InboxSamples
 import IntakeCore
+import DropboxIntegration
 
 @MainActor private final class TestLogin: LoginService {
     var status = SMAppService.Status.notRegistered
@@ -114,10 +115,6 @@ extension Application {
             accounts.makeKeyAndOrderFront(nil)
             try! await capture(accounts, "accounts", .aqua, size: NSSize(width: 510, height: 260))
             try! await capture(accounts, "accounts-dark", .darkAqua, size: NSSize(width: 550, height: 300))
-            delegate.dropbox.configured = true
-            try! await capture(accounts, "beta", .aqua, size: NSSize(width: 550, height: 350))
-            try! await capture(accounts, "beta-dark", .darkAqua, size: NSSize(width: 510, height: 340))
-            delegate.dropbox.configured = false
             accounts.close()
             let invitations = NSWindow(contentViewController: NSHostingController(rootView:
                 Form { InvitationSection(reader: OfflineInvitations()) }.formStyle(.grouped)))
@@ -144,29 +141,169 @@ extension Application {
             while login.changing { await Task.yield() }
             precondition(login.error != nil && login.status == .notRegistered)
             prefs.close()
-            invoke(#selector(showInspection))
-            guard let inspection = delegate.inspection else { fatalError("Missing inspection window") }
+            delegate.showInspection()
+            delegate.importFile()
+            precondition(delegate.inspection == nil && delegate.dropbox.reader == nil)
+            let suite = "SupportInbox.shell." + UUID().uuidString
+            let defaults = UserDefaults(suiteName: suite)!
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let live = Application(login: login, defaults: defaults, inspectionRoot: output.appendingPathComponent("Offline"))
+            await checkLive(live, defaults)
+            live.showInspection()
+            guard let inspection = live.inspection else { fatalError("Missing inspection window") }
             try! await capture(inspection, "inspection-empty", .aqua, size: NSSize(width: 760, height: 480))
             let sample = try! makeZIP(output)
-            delegate.inspector.load([sample])
-            while delegate.inspector.busy { try! await Task.sleep(for: .milliseconds(20)) }
-            precondition(delegate.inspector.report?.entries.count == 2)
-            precondition(delegate.inspector.selected == nil)
+            live.inspector.load([sample])
+            while live.inspector.busy { try! await Task.sleep(for: .milliseconds(20)) }
+            precondition(live.inspector.report?.entries.count == 2)
+            precondition(live.inspector.selected == nil)
             try! await capture(inspection, "inventory", .aqua, size: NSSize(width: 910, height: 560))
-            delegate.inspector.selected = "support-summary.txt"
+            live.inspector.selected = "support-summary.txt"
             try! await capture(inspection, "preview", .darkAqua, size: NSSize(width: 760, height: 480))
             let invalid = output.appendingPathComponent("broken.zip")
             try! Data("synthetic".utf8).write(to: invalid)
-            delegate.inspector.load([invalid])
-            while delegate.inspector.busy { try! await Task.sleep(for: .milliseconds(20)) }
-            precondition(delegate.inspector.blocked && delegate.inspector.report == nil)
+            live.inspector.load([invalid])
+            while live.inspector.busy { try! await Task.sleep(for: .milliseconds(20)) }
+            precondition(live.inspector.blocked && live.inspector.report == nil)
             try! await capture(inspection, "blocked", .aqua, size: NSSize(width: 760, height: 480))
             inspection.close()
-            precondition(delegate.inspector.message == nil)
+            precondition(live.inspector.message == nil)
             print("Shell checks passed")
             invoke(#selector(quit))
         }
         withExtendedLifetime(delegate) { app.run() }
+    }
+
+    private static func checkLive(_ live: Application, _ defaults: UserDefaults) async {
+        let key = "WsprryPiMonitoring"
+        let configKey = "WsprryPiBetaReader"
+        defaults.set(["account": "synthetic"], forKey: configKey)
+        defaults.set("offline-shell", forKey: key)
+        let demo = DropboxStatus(demo: true, root: .temporaryDirectory, defaults: defaults)
+        demo.prepareBeta()
+        demo.checkBeta()
+        demo.pause()
+        precondition(defaults.string(forKey: key) == "offline-shell" && !demo.monitoring && !demo.working)
+        let status = live.dropbox
+        live.finishLaunch(atLogin: true)
+        precondition(live.mainWindow == nil && live.inbox == nil)
+        live.showInbox()
+        let window = live.mainWindow!
+        try! await capture(window, "setup", .aqua, size: NSSize(width: 600, height: 380))
+        precondition(!status.configured && !status.canCheck && !status.checking)
+        let issue = DirectCandidate.synthetic(stem: "42-issue")
+        let follow = DirectCandidate.synthetic(stem: "anonymous-follow")
+        let other = DirectCandidate.synthetic(stem: "anonymous-other")
+        let pairs = [issue, follow, other]
+        var checks = 0
+        var opened = [UUID]()
+        var response: SyncStatus = .current(downloaded: 0, unmatched: 0)
+        var items = [DirectCandidate]()
+        status.simulatedCheck = {
+            checks += 1
+            return (response, items)
+        }
+        status.simulatedReview = { opened.append($0.id) }
+        func finish() async {
+            while status.working { await Task.yield() }
+        }
+        status.prepareBeta()
+        await finish()
+        precondition(checks == 1 && status.monitoring)
+        live.toggle()
+        let menu = NSMenu()
+        live.menuNeedsUpdate(menu)
+        let index = menu.indexOfItem(withTarget: live, andAction: #selector(check))
+        precondition(index >= 0 && menu.items[index].keyEquivalent == "r")
+        menu.performActionForItem(at: index)
+        live.check()
+        await finish()
+        precondition(checks == 2 && status.summary == "No submissions" && status.monitoring)
+        response = .current(downloaded: 0, unmatched: 1)
+        live.check()
+        await finish()
+        precondition(status.summary.contains("awaiting"))
+        response = .review
+        live.check()
+        await finish()
+        precondition(status.summary.contains("Check intake"))
+        items = pairs
+        status.resumeIfMonitoring()
+        await finish()
+        precondition(status.candidates.count == 3 && issue.issue == "42" && follow.issue == nil)
+        try! await capture(window, "live", .aqua, size: NSSize(width: 830, height: 530))
+        func tableIn(_ view: NSView) -> NSTableView? {
+            if let table = view as? NSTableView { return table }
+            for child in view.subviews {
+                if let table = tableIn(child) { return table }
+            }
+            return nil
+        }
+        let table = tableIn(window.contentView!)!
+        precondition(table.numberOfRows == 3 && window.makeFirstResponder(table))
+        table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        try! await Task.sleep(for: .milliseconds(100))
+        precondition(table.selectedRow == 0)
+        let shortcut = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+                                        timestamp: ProcessInfo.processInfo.systemUptime,
+                                        windowNumber: window.windowNumber, context: nil,
+                                        characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+        precondition(window.performKeyEquivalent(with: shortcut))
+        precondition(opened == [issue.id])
+        for item in status.candidates.dropFirst() { status.review(item) }
+        precondition(opened == pairs.map(\.id))
+        window.close()
+        items.reverse()
+        live.check()
+        live.toggle()
+        await finish()
+        precondition(defaults.string(forKey: key) == nil)
+        precondition(!status.monitoring && status.candidates.map(\.id) == items.map(\.id))
+        let relaunched = DropboxStatus(demo: false, root: .temporaryDirectory, defaults: defaults)
+        relaunched.simulatedCheck = { fatalError("Unexpected paused scan") }
+        relaunched.prepareBeta()
+        precondition(!relaunched.monitoring && !relaunched.working)
+        live.showInbox()
+        try! await capture(window, "live-dark", .darkAqua, size: NSSize(width: 570, height: 330))
+        response = .more
+        live.check()
+        status.review(issue)
+        await finish()
+        precondition(status.candidates.isEmpty && status.summary.contains("pending") && opened.count == 3)
+        response = .offline
+        live.check()
+        await finish()
+        precondition(status.failed && status.monitoring)
+        response = .authorization
+        live.check()
+        await finish()
+        precondition(status.failed && !status.monitoring && status.candidates.isEmpty)
+        response = .review
+        items = [other]
+        live.check()
+        await finish()
+        status.review(issue)
+        precondition(!status.failed && opened.count == 3)
+        live.toggle()
+        live.settings()
+        let accounts = NSWindow(contentViewController: NSHostingController(rootView: DropboxAccounts(status: status)))
+        accounts.title = "Accounts"
+        accounts.isReleasedWhenClosed = false
+        accounts.makeKeyAndOrderFront(nil)
+        try! await capture(accounts, "beta", .aqua, size: NSSize(width: 550, height: 350))
+        try! await capture(accounts, "beta-dark", .darkAqua, size: NSSize(width: 510, height: 340))
+        accounts.close()
+        live.preferences?.close()
+        status.simulatedCheck = {
+            defaults.set(["account": "replacement"], forKey: configKey)
+            return (.review, pairs)
+        }
+        live.check()
+        await finish()
+        precondition(status.unavailable && !status.monitoring && status.candidates.isEmpty && status.lastCheck == nil)
+        status.review(other)
+        precondition(opened.count == 3)
+        window.close()
     }
 
     private static func makeZIP(_ output: URL) throws -> URL {
