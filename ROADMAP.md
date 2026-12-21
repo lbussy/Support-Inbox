@@ -23,7 +23,7 @@ The first release covers WsprryPi. Schedule all remaining QRSSMac work, includin
 | 8.3 | [New packet alerts](docs/development.md#new-packet-alerts) | Complete | Show one macOS alert per check that finds new WsprryPi packets ready for inspection. |
 | Before 10 | [Permanent archive containment](docs/decisions/ADR-028.md) | Complete | Treat all archives as untrusted throughout retention. |
 | 10 | [Retention, cleanup, and maintenance](docs/development/phase-10-prompt.md) | Complete | [Inbox, Archived, file links, and recovery](docs/maintenance.md). Gate I remains separate |
-| 10.1 | [External application definitions](docs/implementation-plan.md#phase-101--external-application-definitions) | Not started | Add standard manual ZIP projects through the Projects folder and Reload Definitions without rebuilding. Verify migration, isolation, and recovery. |
+| 10.1 | [External application definitions](docs/implementation-plan.md#phase-101--external-application-definitions) | Not started | Discover one folder per application under Dropbox Support Inbox. Monitor encrypted pairs and support manual imports without rebuilding. Review optional Branding assets and Configuration JSON. Verify isolation and recovery. |
 | 10.2 | [Documentation](docs/implementation-plan.md#phase-102--documentation) | Not started | Reconcile engineering references and verify the adoption guide from a clean checkout. |
 | 11 | Release qualification | Not started | Security, installation, migration, recovery, and reproducibility. Gates J and K remain separate |
 | 12 (post-release) | QRSSMac producer integration | Not started | QRSSMac and combined qualification, Gate H, ordinary ZIP fallback, encrypted submission, consent, and partial evidence |

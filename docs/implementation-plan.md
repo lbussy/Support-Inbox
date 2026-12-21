@@ -2149,19 +2149,20 @@ Run both unchanged LAN and SSH fixtures through both paths with synthetic GitHub
 
 ## Phase 10.1 — External application definitions
 
-Enable a maintainer to add a standard manual ZIP project to the installed Mac app without rebuilding or restarting it. Follow the [detailed design and failure cases](development/application-definitions-plan.md). Supply verified onboarding steps for the Phase 10.2 adopter guide.
+Discover each new application folder directly under the selected Dropbox Support Inbox parent. After one-time setup, the installed Mac app monitors encrypted submissions without custom JSON, rebuilding, or restarting. Follow the [detailed design and failure cases](development/application-definitions-plan.md). Supply verified onboarding steps for the Phase 10.2 adopter guide.
 
 ### Tasks
 
 - Capture compatibility baselines for WsprryPi and QRSSMac. Replace fixed project choices with stable IDs and versioned definitions across storage, inspection, settings, filtering, and history. Preserve protected built-in validators, existing evidence, quarantine, and delivery permissions.
-- Provide **Show Projects Folder** and **Reload Definitions** under Settings → Projects. Read candidate JSON files from `~/Library/Application Support/Support Inbox/Projects/` only on explicit reload. Review the whole batch, check synthetic samples, and apply approved snapshots atomically in the manual SQLite store. Preserve installed state on missing files, invalid edits, or cancellation.
-- Implement the bounded standard ZIP profile, revision and rollback rules, manual case recovery, and backup coverage. Supply the template, schemas, fixtures, and operator instructions. Complete steps 1–3 and the manual portion of step 5 in the detailed design.
-- Keep implementation and offline synthetic testing subject to separate Gate B authorization. Defer step 4 and its qualification for new encrypted pairs and folder monitoring. Keep existing monitoring operational. Leave online provisioning, producer changes, remote grants, and post-release Phase 12 outside this phase.
+- Provide **Show Projects Folder** and **Reload Definitions** under Settings → Projects. On explicit reload, review staged JSON from each selected application’s optional `Configuration/` directory or local `~/Library/Application Support/Support Inbox/Projects/`. Preview and import bounded static icons and logos from optional `Branding/`. Exclude both directories from submission scanning. Review the selected batch, check synthetic samples for changed definitions, and apply approved snapshots atomically in the manual SQLite store. Branding-only updates require no archive sample. Preserve installed state on missing files, invalid edits, or cancellation.
+- Implement the bounded standard ZIP profile, revision and rollback rules, manual case recovery, and backup coverage. Supply the template, schemas, fixtures, and operator instructions. Complete all five steps in the detailed design.
+- Discover immediate application folders automatically without requiring custom JSON. Confirm stable project and local key bindings, monitor approved folders, reconcile partial pairs, and support manual encrypted import. Require explicit approval for each decryption attempt. Exercise interrupted setup across database, key, and folder permissions. Verify that missing receipts, conflicting evidence, and locked sessions cannot expose plaintext or trigger automatic decryption.
+- Keep implementation and offline synthetic testing subject to separate Gate B authorization. Keep existing monitoring operational. Leave online provisioning, producer changes, remote grants, and post-release Phase 12 outside this phase.
 
 ### Acceptance
 
-- On fresh and upgraded installations, use Finder and the same installed build to add two previously unknown projects. Inspect independent synthetic reports, distinguish identical filenames across projects, and retrieve cases after restart and offline restore without the source files.
-- Pass the detailed failure matrix, including stale previews, interrupted commits, unsafe paths, rollback, and quarantine. Verify the [ADR-028](decisions/ADR-028.md) restrictions and both legacy compatibility suites. Confirm that local definitions grant no provider access.
+- On fresh and upgraded installations, create two previously unknown application folders under one simulated Dropbox parent with the same running build and no custom JSON. Verify independent discovery, setup, monitoring, encrypted and manual intake, staged JSON and branding imports, conflicting sources, invalid images, and optional local overrides. Inspect independent synthetic reports, distinguish identical filenames across projects, and recover history and eligible originals after restart and offline restore without the source folders. Require the matching receipt and fresh approval for encrypted reinspection.
+- Pass the detailed failure matrix, including stale previews, interrupted commits, unsafe paths, rollback, quarantine, crossed pairs, key revocation, duplicate delivery, missed events, and folder replacement. Verify the [ADR-028](decisions/ADR-028.md) restrictions and both legacy compatibility suites. Confirm that local definitions grant no provider access.
 - Repeat the documented onboarding workflow offline with an independent maintainer. Record build identity, checks, failures, and skipped work. Repeat adversarial review after corrections and carry the verified scenarios into Phase 11 regression testing.
 
 ---
@@ -2175,7 +2176,7 @@ Enable a maintainer to add a standard manual ZIP project to the installed Mac ap
 
 ### Prospective adopter guide
 
-- Follow the [documentation prompt](development/phase-10-2-prompt.md). Verify the Phase 10.1 Projects folder, Reload Definitions, validation, and recovery workflow with a synthetic project.
+- Follow the [documentation prompt](development/phase-10-2-prompt.md). Verify the Phase 10.1 Dropbox folder setup, encrypted review, Branding and Configuration imports, optional Projects overrides, Reload Definitions, validation, and recovery workflow with a synthetic project.
 
 - Link from the README to a guide explaining who the app serves, supported workflows, prerequisites, account requirements, costs, and privacy responsibilities.
 - Walk through an offline evaluation with synthetic data. Explain what changes for live intake, current limitations, troubleshooting, and where to get help. Label QRSSMac integration as post-release.

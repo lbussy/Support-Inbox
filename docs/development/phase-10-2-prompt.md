@@ -18,7 +18,7 @@ Link the guide prominently from the [README](../../README.md). Explain who the a
 
 Walk a new reader from a clean checkout through a synthetic offline evaluation. Give exact commands, a safe fixture source, expected results, troubleshooting, cleanup, and a help contact or support route. Show how to recognize a received packet and review it safely without opening raw archive members. Use no real submissions, credentials, or private identifiers.
 
-Verify [Phase 10.1 onboarding](application-definitions-plan.md) with a synthetic project. Cover the Projects folder, Reload Definitions, validation errors, rollback, and recovery.
+Verify [Phase 10.1 onboarding](application-definitions-plan.md) with a synthetic project. Cover Dropbox parent selection and sharing boundaries, the one-time age prerequisite, application folder discovery, encrypted monitoring, decryption approval, manual fallback, optional Branding and Configuration subfolders, the local Projects folder, Reload Definitions, validation errors, rollback, and recovery.
 
 Explain what changes for live WsprryPi intake, including access controls and current limitations. Distinguish the controlled beta from unrestricted public intake. Mark QRSSMac integration as post-release.
 

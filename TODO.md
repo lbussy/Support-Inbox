@@ -18,7 +18,7 @@
 | 8.3 | ✅ | [Show one macOS pop-up when an inbox check detects new WsprryPi packets ready for inspection](docs/development.md#new-packet-alerts) |
 | Before 10 | ✅ | [Permanent archive containment](docs/decisions/ADR-028.md) |
 | 10 | ✅ | [Retention, cleanup, and maintenance](docs/development/phase-10-prompt.md) |
-| 10.1 | ▧ | [Add applications without rebuilding through the Projects folder and Reload Definitions](docs/implementation-plan.md#phase-101--external-application-definitions) · [Design and acceptance cases](docs/development/application-definitions-plan.md) |
+| 10.1 | ▧ | [Add apps without rebuilding using one Dropbox folder per app, monitor encrypted submissions, and import optional Branding and Configuration through Reload Definitions](docs/implementation-plan.md#phase-101--external-application-definitions) · [Design and acceptance cases](docs/development/application-definitions-plan.md) |
 | 10.2 | ▧ | [Clean up engineering documentation and write a getting-started guide for prospective adopters](docs/development/phase-10-2-prompt.md) |
 | 11 | ▧ | Release qualification |
 
@@ -27,8 +27,6 @@
 - ▧ Phase 12 — Provision and qualify QRSSMac, integrate encrypted submissions, and verify isolation and limits during combined operation.
 
 ### Deferred work
-
-- ▧ Extend [external definitions to encrypted pairs and folder monitoring](docs/development/application-definitions-plan.md#proposed-sequence-and-exit-checks) and qualify those paths separately.
 
 - ▧ Complete [provider and Free-plan qualification](docs/upload-qualification.md) before enabling unrestricted public intake.
 
