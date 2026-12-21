@@ -27,7 +27,6 @@
 
 ### Deferred work
 
-- ▧ Validate [Cloudflare HTTPS redirects to GitHub-hosted APT releases](docs/decisions/ADR-021.md) separately from signing.
 - ▧ Complete [provider and Free-plan qualification](docs/upload-qualification.md) before enabling unrestricted public intake.
 
 [Roadmap](ROADMAP.md) · [Implementation plan](docs/implementation-plan.md)
