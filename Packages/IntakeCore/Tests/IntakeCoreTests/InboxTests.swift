@@ -22,6 +22,21 @@ struct InboxTests {
         #expect(inbox.contents(.all).allSatisfy { $0.outcome.results.count == 5 })
     }
 
+    @Test func archiveAndRestoreSample() {
+        inbox.moveSample("Case 492")
+        #expect(inbox.contents(.review).count == 2)
+        #expect(inbox.selected?.id == "Case 491")
+        inbox.query = "legacy"
+        inbox.showingArchive = true
+        #expect(inbox.query.isEmpty && inbox.folder == .all)
+        #expect(inbox.visible.map(\.id) == ["Case 492"])
+        #expect(inbox.contents(.pi).count == 2)
+        inbox.moveSample("Case 492")
+        #expect(inbox.visible.isEmpty && inbox.selected == nil)
+        inbox.showingArchive = false
+        #expect(inbox.contents(.review).count == 3)
+    }
+
     @Test func searchAndSelection() {
         inbox.query = "  PARTIAL "
         #expect(inbox.selected?.id == "Case 491")

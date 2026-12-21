@@ -30,6 +30,12 @@ In **Settings → Projects → WsprryPi**, choose the folder that receives the o
 
 **Monitor for new submissions** watches for local filesystem changes. Closing the window keeps monitoring active. Pause or resume from the menu bar or Projects. Launch scans the configured folder once, then watches if enabled. Wake reconciles a monitored folder. **Check Now** (⌘R) scans once without changing the switch. If a folder moves or access fails, check permissions and select the correct folder again. Login launches stay in the menu bar. Choose **Open Support Inbox** (⌘1) or **View Activity** (⌘L).
 
+### Reviewing submissions
+
+The main window uses the same sidebar, table, and detail pane in live and demo modes. Switch between **Inbox** and **Archived** above the sidebar. Each project or status filters that mailbox. Badges count submissions before search. Select **All Projects** to clear the filter. Search includes the case, project, and status. Live search also includes the reference, name, callsign, and email. Click a column header to sort, use the arrow keys to compare rows, and drag the divider to resize the detail pane.
+
+**Received** is when this Mac first saw the complete pair, which can be later than the upload. The contact card button beside refresh switches between the original case table and the sortable contact and reference columns. Selecting a row shows its recorded inspection summary without opening or decrypting any files. **Pending** means no completed inspection is recorded. **Needs Review** includes inspected pairs awaiting review. **Quarantine** indicates blocked inspection. **Resolved** reflects previously recorded resolutions. Archiving changes the mailbox independently of inspection status. The live QRSSMac entry opens manual import guidance. Imported files open in the inspector and do not populate the monitored list.
+
 A row appears when both matching files are readable locally. The folder contains untrusted files. Select a row and choose **Inspect Submission…** (⌘Return), or double-click. Approve decryption separately. Issue rows link to GitHub. Private rows gain contact details after the app validates a PIN redemption and matches a local record. Manage [invitations](invitations.md) under **Settings → PINs** on provisioned Macs. Folder checks never query PIN or grant history. **Actions → Copy Link** copies a local file URL to the encrypted original. **Archive** moves the row to **Archived** and saves both files privately. **Restore to Inbox** moves it back when both originals are available. Neither action changes the originals. See [file actions and recovery](maintenance.md#submission-actions-on-this-mac). Manual QRSSMac import remains available.
 
 ### New packet alerts
@@ -69,7 +75,7 @@ Use an independently trusted installation of age and a separately verified binar
 
 ## Using the sample inbox
 
-Quit Support Inbox first. Run `open -a "Support Inbox" --args --demo` with a build that includes Phase 8.2. Quit and launch normally to return to live mode. Demo disables real imports, login changes, account access, and PIN management. It opens Needs Review. Select a project or status, sort by column headers, and search the current set by case, project, or status. Arrow between selected rows to compare explanations and check results. Hash mismatches stay in Quarantine. The ordinary ZIP sample retains its unverified label.
+Quit Support Inbox first. Run `open -a "Support Inbox" --args --demo` with a build that includes Phase 8.2. Quit and launch normally to return to live mode. Demo disables real imports, login changes, account access, and PIN management. It opens Needs Review. Archive and Restore move only synthetic rows for the current demo session. Demo never offers live file actions. Select a project or status, sort by column headers, and search the current set by case, project, or status. Arrow between selected rows to compare explanations and check results. Hash mismatches stay in Quarantine. The ordinary ZIP sample retains its unverified label.
 
 Use the menu bar to open the inbox (⌘1), check samples (⌘R), pause or resume automatic checks, view activity (⌘L), open settings (⌘,), or quit (⌘Q). Shortcuts apply while the app has focus. Closing the window with ⌘W leaves monitoring active. A manual check remains available while automatic checks are paused.
 

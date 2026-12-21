@@ -19,11 +19,9 @@ Set the selected project and case in bold SwiftUI title2. Use headline for the f
 
 ## Layout
 
-The live inbox uses a sortable submission and reference table above the inspection action and reader status. Its minimum content size is 570 × 330 points.
+Live and demo use one inbox with a minimum size of 820 × 570 points. A resizable sidebar (185–240 points, ideally 205) places Inbox and Archived above Projects and Status. The main pane keeps check, search, and settings above the table. The footer shows live monitoring and temporary feedback or sample counts and the simulation notice.
 
-The demo inbox has a minimum size of 820 × 570 points. A resizable sidebar (175–240 points, ideally 205) groups filters under Projects and Status. The main pane keeps check, search, and settings controls above the content and the sample count and simulation notice below it.
-
-A draggable divider separates the sortable table (minimum height 140 points) from the scrolling record (minimum height 285 points). Give the record 20 points of padding. Align check names and results in two columns with 32 points between columns and 8 between rows.
+A draggable divider separates the sortable table (minimum height 140 points) from the scrolling record (minimum height 230 points). Give the record 20 points of padding. Align check names and results in two columns with 32 points between columns and 8 between rows.
 
 ## Elevation & Depth
 
@@ -31,7 +29,9 @@ Native split panes and dividers separate the work areas. The inbox adds no custo
 
 ## Components
 
-**Demo queue** — Show Project, Case, Received, and Status, newest first by default. Distinguish an empty search from a table awaiting selection.
+**Submission queue** — Show Project, Case, Received, and Status, newest first by default. Distinguish an empty search from a table awaiting selection.
+
+**Inspection summary** — Show only checks recorded for the selected pair. Keep inspection and file actions available in live mode. The contact card button switches the live table to sortable submission, name, email, and reference columns.
 
 **Demo inspection record** — Follow the status with a wrapping explanation. Give receipt, ciphertext SHA-256, Dropbox content hash, decryption, and archive inspection separate rows. Expose each name and result together to assistive technology.
 

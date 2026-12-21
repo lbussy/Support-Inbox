@@ -452,3 +452,47 @@ func interruption(_ point: Checkpoint) async throws {
         await expectFailure(.conflict) { try await store.backup(to:parent.appendingPathComponent("corrupt")) }
     }
 }
+
+@Test func trashSavedPairAfterOriginalsDisappear() async throws {
+    try await fixture { parent in
+        let root = parent.appendingPathComponent("reader")
+        let store = try Coordinator(root: root)
+        let artifact = UUID()
+        let items = (0..<2).map { _ in
+            Declaration(project: .wsprrypi, identity: UUID(), revision: 1, artifact: artifact, bytes: 4)
+        }
+        let data = Data([1,2,3,4])
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        for item in items {
+            let lease = try await store.claim(store.admit(item))
+            try await store.finish(lease, data: data)
+        }
+        try await store.saveMaintenance(.wsprrypi, generation: 0, change: MaintenanceChange(Data(), Data([1])),
+                                        retaining: items, hashes: [hash, hash])
+        let change = MaintenanceChange(Data([1]), Data([2]))
+        await expectFailure(.conflict) {
+            try await store.trashRetained(items, generation: 0, change: change) { _ in throw StoreError.unavailable }
+        }
+        try await store.recordDropboxPage(.wsprrypi, after: 0, inventory: Data([1]), rebuilding: false, stale: items)
+        let first = parent.appendingPathComponent("first")
+        await expectFailure(.unavailable) {
+            try await store.trashRetained(items, generation: 1, change: change) { source in
+                if FileManager.default.fileExists(atPath: first.path) { throw StoreError.unavailable }
+                try FileManager.default.moveItem(at: source, to: first)
+                return first
+            }
+        }
+        #expect(try await store.maintenance(.wsprrypi) == Data([1]))
+        for item in items { try await store.openRetained(item).close() }
+        try await store.trashRetained(items, generation: 1, change: change) { source in
+            let destination = parent.appendingPathComponent(source.lastPathComponent)
+            try FileManager.default.moveItem(at: source, to: destination)
+            return destination
+        }
+        #expect(try await store.maintenance(.wsprrypi) == Data([2]))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Incoming").path).isEmpty)
+        for item in items {
+            await #expect(throws: (any Error).self) { try await store.openRetained(item).close() }
+        }
+    }
+}

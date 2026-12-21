@@ -449,7 +449,7 @@ public struct ReviewRow: Identifiable, Codable, Sendable, Equatable {
     fileprivate let stem: String
     fileprivate let pair: Pair?
     fileprivate let single: Entry?
-    let first: Int64
+    public let first: Int64
     var last: Int64
     var suspect = false
     public fileprivate(set) var current = true
@@ -598,6 +598,25 @@ extension Discovery {
         }
     }
 
+    func deleteSaved(_ id: UUID, report: MaintenanceReport) async throws {
+        guard !busy, !dispatching, editing == 0, providers[.wsprrypi] is LocalIncoming,
+              report.completeScan else { throw SyncError.changed }
+        dispatching = true
+        defer { dispatching = false }
+        let (generation, state) = try await load(.wsprrypi)
+        let (before, ledger) = try await ledger(state)
+        var book = ledger
+        guard before == report.before, generation == report.generation, state.namespace == report.namespace,
+              let index = book.rows.firstIndex(where: { $0.id == id }),
+              book.rows[index].archived, !book.rows[index].current,
+              let pair = book.rows[index].pair, pair.identity == id,
+              !state.pairs.values.contains(where: { $0.identity == id }) else { throw SyncError.changed }
+        book.rows.remove(at: index)
+        book.revision = UUID()
+        try await store.trashRetained([true, false].map { pair.item(.wsprrypi, receipt: $0) },
+            generation: generation, change: MaintenanceChange(before, JSONEncoder().encode(book)))
+    }
+
     func placeSaved(_ item: DirectCandidate, inArchive: Bool, report: MaintenanceReport) async throws {
         _ = try await snapshot(item)
         _ = try await snapshot(item, retained: true)
@@ -680,6 +699,9 @@ extension BetaReader {
         } else {
             try await source.decide(item, .archive, report: report)
         }
+    }
+    public func deleteSaved(_ id: UUID, report: MaintenanceReport) async throws {
+        try await source.deleteSaved(id, report: report)
     }
     public func restore(_ item: DirectCandidate, report: MaintenanceReport) async throws {
         try await source.placeSaved(item, inArchive: false, report: report)

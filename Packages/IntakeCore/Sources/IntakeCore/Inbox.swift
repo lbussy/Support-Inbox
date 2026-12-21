@@ -103,13 +103,30 @@ public final class Inbox {
         reconcile()
     }
 
-    public func contents(_ folder: Folder) -> [Submission] {
-        items.filter { folder == .all || $0.project == folder.rawValue || $0.outcome.folder == folder }
+    // Demo placement is session-only. Menu-bar counts always use the Inbox.
+    private var saved = Set<String>()
+    public var showingArchive = false {
+        didSet {
+            folder = .all
+            query = ""
+            reconcile()
+        }
+    }
+
+    public func moveSample(_ id: String) {
+        guard visible.contains(where: { $0.id == id }) else { return }
+        if showingArchive { saved.remove(id) } else { saved.insert(id) }
+        reconcile()
+    }
+
+    public func contents(_ folder: Folder, archived: Bool = false) -> [Submission] {
+        items.filter { saved.contains($0.id) == archived &&
+            (folder == .all || $0.project == folder.rawValue || $0.outcome.folder == folder) }
     }
 
     public var visible: [Submission] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return contents(folder).filter {
+        return contents(folder, archived: showingArchive).filter {
             term.isEmpty || "\($0.project) \($0.id) \($0.status)".localizedCaseInsensitiveContains(term)
         }
     }

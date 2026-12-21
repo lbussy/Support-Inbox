@@ -57,13 +57,6 @@ extension Application {
             precondition(!duplicate.acquireLock())
             inbox.query = ""
             try! await capture(window, "light", .aqua, size: NSSize(width: 1050, height: 660))
-            @MainActor func submissionTable(_ view: NSView) -> NSTableView? {
-                if let table = view as? NSTableView, table.tableColumns.count == 4 { return table }
-                for child in view.subviews {
-                    if let found = submissionTable(child) { return found }
-                }
-                return nil
-            }
             guard let table = submissionTable(window.contentView!) else { fatalError("Missing submission table") }
             precondition(table.numberOfRows == 3 && table.selectedRow == 0)
             precondition(window.makeFirstResponder(table))
@@ -81,6 +74,13 @@ extension Application {
             inbox.query = "no results"
             try! await capture(window, "empty", .aqua, size: NSSize(width: 820, height: 570))
             inbox.query = ""
+            inbox.folder = .review
+            inbox.moveSample("Case 492")
+            inbox.showingArchive = true
+            try! await capture(window, "demo-archive", .aqua, size: NSSize(width: 820, height: 570))
+            precondition(inbox.selected?.id == "Case 492" && submissionTable(window.contentView!)?.numberOfRows == 1)
+            inbox.moveSample("Case 492")
+            inbox.showingArchive = false
             inbox.folder = .review
             invoke(#selector(check))
             precondition(inbox.busy)
@@ -290,17 +290,18 @@ extension Application {
         precondition(board.string(forType: .string) == cipher.absoluteString)
         status.showingArchive = true
         let emptyArchive = NSWindow(contentViewController: NSHostingController(rootView:
-            LiveInbox(status: status, importFile: {}, settings: {})))
+            InboxView(status: status, inbox: nil, importFile: {}, settings: {})))
         emptyArchive.isReleasedWhenClosed = false
         emptyArchive.makeKeyAndOrderFront(nil)
-        try await capture(emptyArchive, "archive-empty", .aqua, size: NSSize(width: 830, height: 330))
-        try await capture(emptyArchive, "archive-empty-dark", .darkAqua, size: NSSize(width: 830, height: 540))
+        try await capture(emptyArchive, "archive-empty", .aqua, size: NSSize(width: 830, height: 570))
+        try await capture(emptyArchive, "archive-empty-dark", .darkAqua, size: NSSize(width: 830, height: 570))
         emptyArchive.close()
         emptyArchive.contentViewController = nil
         status.showingArchive = false
         status.archive(selected.id)
         while status.working { await Task.yield() }
         precondition(status.archives.first?.id == selected.id && status.candidates.isEmpty)
+        precondition(status.records[selected.id]?.first ?? 0 > 0 && status.records[selected.id]?.check == .unchecked)
         status.checkBeta()
         while status.working { await Task.yield() }
         precondition(status.candidates.isEmpty && status.archives.count == 1)
@@ -322,12 +323,27 @@ extension Application {
         precondition(saved.cipher == Data("edit".utf8))
         status.showingArchive = true
         let library = NSWindow(contentViewController: NSHostingController(rootView:
-            LiveInbox(status: status, importFile: {}, settings: {})))
+            InboxView(status: status, inbox: nil, importFile: {}, settings: {})))
         library.isReleasedWhenClosed = false
         library.makeKeyAndOrderFront(nil)
-        try await capture(library, "archived", .aqua, size: NSSize(width: 830, height: 420))
-        try await capture(library, "archived-dark", .darkAqua, size: NSSize(width: 570, height: 330))
+        try await capture(library, "archived", .aqua, size: NSSize(width: 1050, height: 660))
+        try await capture(library, "archived-dark", .darkAqua, size: NSSize(width: 820, height: 570))
         precondition(!hasLabel(library, label: "Maintenance…"))
+        try await reader.inspected(selected, copy: saved, result: nil)
+        await status.refreshArchives()
+        status.inboxControls.filter = .quarantine
+        try await capture(library, "archive-quarantine", .darkAqua, size: NSSize(width: 820, height: 570))
+        precondition(status.records[selected.id]?.check == .quarantine)
+        guard let quarantined = submissionTable(library.contentView!), quarantined.numberOfRows == 1
+        else { fatalError("Expected exactly one quarantined submission") }
+        quarantined.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        try await capture(library, "quarantine-detail", .aqua, size: NSSize(width: 1050, height: 660))
+        precondition(hasLabel(library, label: "Quarantined"))
+        precondition(hasLabel(library, label: "Inspection was blocked. No successful validation is recorded."))
+        status.inboxControls.filter = .pending
+        try await capture(library, "archive-filtered", .darkAqua, size: NSSize(width: 820, height: 570))
+        precondition(submissionTable(library.contentView!) == nil)
+        precondition(!hasLabel(library, label: "Inspection was blocked. No successful validation is recorded."))
         library.close()
         library.contentViewController = nil
         status.showingArchive = false
@@ -339,12 +355,23 @@ extension Application {
         status.checkBeta()
         while status.working { await Task.yield() }
         precondition(status.candidates.count == 1 && !status.monitoring)
+        precondition(status.records[status.candidates[0].id]?.check == .unchecked)
+        precondition(status.records[selected.id]?.check == .quarantine)
         board.clearContents()
         board.setString("unchanged", forType: .string)
         let refreshed = try await reader.maintenance()
         _ = await status.perform(selected.id, refreshed, reader: reader, reveal: false, valid: { true }, pasteboard: board)
         precondition(board.string(forType: .string) == "unchanged")
-        return status.candidates[0].id
+        let replacementID = status.candidates[0].id
+        // Simulate an account switch before reopening the exclusive test store.
+        let key = "LocalIncoming." + reader.namespace
+        let mapping = defaults.data(forKey: key)!
+        status.inboxControls.query = "example.invalid"
+        defaults.removeObject(forKey: key)
+        precondition(!status.validateBinding() && status.records.isEmpty && status.archives.isEmpty)
+        precondition(status.inboxControls.query.isEmpty)
+        defaults.set(mapping, forKey: key)
+        return replacementID
     }
 
     private static func checkLive(_ live: Application, _ defaults: UserDefaults) async {
@@ -362,7 +389,7 @@ extension Application {
         precondition(live.mainWindow == nil && live.inbox == nil)
         live.showInbox()
         let window = live.mainWindow!
-        try! await capture(window, "setup", .aqua, size: NSSize(width: 600, height: 380))
+        try! await capture(window, "setup", .aqua, size: NSSize(width: 820, height: 570))
         precondition(!status.configured && !status.canCheck && !status.checking)
         let issue = DirectCandidate.synthetic(stem: "42-issue")
         let follow = DirectCandidate.synthetic(stem: "anonymous-follow")
@@ -418,6 +445,12 @@ extension Application {
         book.records = [record]
         status.updateDetails(book, links: [follow.stem: invitation])
         let row = InboxRow(follow, details: status.pinDetails)
+        let passed = QueueRow(row, record: InboxRecord(first: 123, check: .passed, decision: .active))
+        precondition(passed.matches(.review) && passed.matches(.pi) && !passed.matches(.qr))
+        precondition(passed.received == Date(timeIntervalSince1970: 123))
+        precondition(passed.checks.map { $0.1 } == ["Matched", "Successful", "Passed"])
+        precondition(QueueRow(row, record: InboxRecord(first: 123, check: .passed, decision: .resolved)).matches(.resolved))
+        precondition(QueueRow(row, record: nil).matches(.pending))
         precondition(row.inboxTitle == "PIN submission · #42" && row.person == "Alex Smith · K0ABC")
         precondition(row.links.map(\.id.absoluteString) == [
             "https://github.com/WsprryPi/WsprryPi/issues/42", "mailto:alex@example.invalid"
@@ -432,20 +465,25 @@ extension Application {
         precondition(SubmissionLink.destinations(issue: nil, invitation: emailOnly).isEmpty)
         precondition(row.email == record.email && InboxRow(issue, details: status.pinDetails).email.isEmpty)
         precondition(InboxRow(other, details: status.pinDetails).person.isEmpty)
-        try! await capture(window, "live", .aqua, size: NSSize(width: 830, height: 530))
-        func tableIn(_ view: NSView) -> NSTableView? {
-            if let table = view as? NSTableView { return table }
-            for child in view.subviews {
-                if let table = tableIn(child) { return table }
-            }
-            return nil
-        }
-        let table = tableIn(window.contentView!)!
+        try! await capture(window, "live", .aqua, size: NSSize(width: 830, height: 570))
+        status.inboxControls.filter = .pending
+        status.inboxControls.contacts = true
+        status.inboxControls.query = "K0ABC"
+        try! await capture(window, "live-contacts", .aqua, size: NSSize(width: 820, height: 570))
+        precondition(submissionTable(window.contentView!)?.numberOfRows == 1)
+        status.inboxControls.query = ""
+        status.inboxControls.filter = .qr
+        try! await capture(window, "live-qr", .darkAqua, size: NSSize(width: 820, height: 570))
+        precondition(hasLabel(window, label: "Import Submission…") && opened.isEmpty)
+        status.inboxControls.contacts = false
+        status.inboxControls.filter = .all
+        try! await capture(window, "live-reset", .aqua, size: NSSize(width: 830, height: 570))
+        let table = submissionTable(window.contentView!)!
         let originalBounds = table.convert(table.bounds, to: nil)
         status.showFeedback("Submission link copied.", duration: .milliseconds(300))
         try! await Task.sleep(for: .milliseconds(100))
         status.showFeedback("Moved both files to Trash.", duration: .seconds(1))
-        try! await capture(window, "live-feedback", .aqua, size: NSSize(width: 830, height: 530))
+        try! await capture(window, "live-feedback", .aqua, size: NSSize(width: 830, height: 570))
         precondition(hasLabel(window, label: "Moved both files to Trash."))
         precondition(table.convert(table.bounds, to: nil) == originalBounds)
         try! await Task.sleep(for: .milliseconds(700))
@@ -455,6 +493,7 @@ extension Application {
         table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         try! await Task.sleep(for: .milliseconds(100))
         precondition(table.selectedRow == 0)
+        try! await capture(window, "live-detail", .darkAqua, size: NSSize(width: 1050, height: 660))
         let shortcut = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
                                         timestamp: ProcessInfo.processInfo.systemUptime,
                                         windowNumber: window.windowNumber, context: nil,
@@ -487,7 +526,7 @@ extension Application {
         demo.follow(keyURL.text)
         precondition(!demo.monitoring && !demo.working)
         live.showInbox()
-        try! await capture(window, "live-dark", .darkAqua, size: NSSize(width: 570, height: 330))
+        try! await capture(window, "live-dark", .darkAqua, size: NSSize(width: 820, height: 570))
         response = .more
         live.check()
         status.review(issue)
@@ -563,6 +602,14 @@ extension Application {
         task.waitUntilExit()
         precondition(task.terminationStatus == 0)
         return zip
+    }
+
+    private static func submissionTable(_ view: NSView) -> NSTableView? {
+        if let table = view as? NSTableView, table.tableColumns.count == 4 { return table }
+        for child in view.subviews {
+            if let found = submissionTable(child) { return found }
+        }
+        return nil
     }
 
     private static func hasLabel(_ element: Any, label: String = InspectionReport.warning, depth: Int = 0) -> Bool {

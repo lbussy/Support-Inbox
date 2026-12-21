@@ -160,6 +160,18 @@ final class Vault {
         return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
     }
 
+    func checkedIncomingURL(_ name: String, matching file: FileHandle) throws -> URL {
+        try validateHandles()
+        let url = root.appendingPathComponent("Incoming").appendingPathComponent(name)
+        var opened = stat()
+        var current = stat()
+        guard UUID(uuidString: name)?.uuidString == name,
+              fstat(file.fileDescriptor, &opened) == 0, lstat(url.path, &current) == 0,
+              current.st_dev == opened.st_dev, current.st_ino == opened.st_ino, current.st_nlink == 1
+        else { throw StoreError.unsafePath }
+        return url
+    }
+
     func openIncoming(_ name: String, size: Int64) throws -> FileHandle {
         try validateHandles()
         guard UUID(uuidString: name)?.uuidString == name else { throw StoreError.unsafePath }

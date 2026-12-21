@@ -1,6 +1,13 @@
 import SwiftUI
 import DropboxIntegration
 
+// Keep only presentation metadata for current and saved pairs.
+struct InboxRecord {
+    let first: Int64
+    let check: LocalCheck
+    let decision: CaseDecision
+}
+
 @MainActor @Observable
 final class DropboxStatus {
     @ObservationIgnored private var clearFeedback: Task<Void, Never>?
@@ -56,6 +63,9 @@ final class DropboxStatus {
         let current = mapping.flatMap { $0.belongs(to: reader?.namespace ?? "") ? $0 : nil }
         guard saved == binding, folder == current else {
             alerts?.invalidate()
+            records = [:]
+            inboxControls.query = ""
+            inboxControls.filter = .all
             savedItems = []
             restoredIDs = []
             archivedInvitations = [:]
@@ -111,7 +121,9 @@ final class DropboxStatus {
     #endif
 
     var reviewBusy: () -> Bool = { false }
+    let inboxControls = InboxControls()
     var showingArchive = false
+    private(set) var records = [UUID: InboxRecord]()
     private var savedItems = [DirectCandidate]()
     private var restoredIDs = Set<UUID>()
     var archives: [DirectCandidate] {
@@ -135,6 +147,10 @@ final class DropboxStatus {
         do {
             let report = try await reader.maintenance()
             guard load == archiveLoad, validateBinding(), self.reader?.namespace == reader.namespace else { return }
+            records = Dictionary(uniqueKeysWithValues: report.rows.compactMap { row in
+                guard row.complete && (row.current || row.archived) else { return nil }
+                return (row.id, InboxRecord(first: row.first, check: row.check, decision: row.decision))
+            })
             let saved = report.rows.filter { $0.complete && $0.archived }
             savedItems = saved.map(\.candidate)
             restoredIDs = Set(saved.filter { !$0.inArchive }.map(\.id))
@@ -198,6 +214,7 @@ final class DropboxStatus {
     }
 
     var openReview: ((BetaReader, DirectCandidate, Bool) -> Void)?
+    static let selectionPrompt = "Select a submission for inspection."
     var betaMessage = "Choose the folder that receives WsprryPi submissions."
     private(set) var configured = false
     var unavailable = false
@@ -320,7 +337,28 @@ final class DropboxStatus {
         if working { rescan = true } else { checkBeta() }
     }
 
-    func checkBeta() {
+    func checkBeta() { checkFolder(deleting: nil) }
+
+    func deleteArchive(_ id: UUID, originals: FinderSelection?) {
+        guard canCheck, !reviewBusy(), showingArchive, validateBinding(), !demo,
+              archives.contains(where: { $0.id == id }), !failed,
+              canRestore(id) == (originals != nil) else { return }
+        if let originals {
+            guard originals.available(in: folder, for: id) else {
+                actionMessage = ActionBlock.localFiles.message
+                return
+            }
+            do { try originals.moveToTrash() }
+            catch {
+                actionMessage = (error as? ActionBlock)?.message ?? ActionBlock.localFiles.message
+                checkBeta()
+                return
+            }
+        }
+        checkFolder(deleting: id)
+    }
+
+    private func checkFolder(deleting deletion: UUID?) {
         guard canCheck, validateBinding() else { return }
         scanID = UUID()
         failed = false
@@ -331,13 +369,25 @@ final class DropboxStatus {
             do {
                 let (result, items) = try await scan()
                 guard validateBinding() else { return }
+                if let deletion, let reader {
+                    do {
+                        let report = try await reader.maintenance()
+                        guard validateBinding(), !reviewBusy() else { throw ActionBlock.unavailable }
+                        try await reader.deleteSaved(deletion, report: report)
+                        scanned.removeAll { $0.id == deletion }
+                        savedItems.removeAll { $0.id == deletion }
+                        actionMessage = "Moved submission to Trash."
+                    } catch {
+                        actionMessage = "Could not remove the private copy. Check Archived and Trash."
+                    }
+                }
                 switch result {
                 case .current(_, let unmatched):
                     let skipped = await reader?.skipped ?? 0
                     if skipped > 0 { betaMessage = "\(skipped) unavailable or invalid files. Check local copies." }
                     else if unmatched > 0 { betaMessage = "\(unmatched) awaiting a matching file." }
-                    else { betaMessage = items.isEmpty ? "No submissions" : "Select a submission for inspection." }
-                case .review: betaMessage = items.isEmpty ? "Check intake files and local storage." : "Select a submission for inspection."
+                    else { betaMessage = items.isEmpty ? "No submissions" : Self.selectionPrompt }
+                case .review: betaMessage = items.isEmpty ? "Check intake files and local storage." : Self.selectionPrompt
                 case .more: scanned = []; betaMessage = "More changes pending."; return
                 case .offline: throw SyncError.offline
                 default: throw SyncError.invalid
@@ -358,6 +408,7 @@ final class DropboxStatus {
                 }
             } catch {
                 guard validateBinding() else { return }
+                if deletion != nil { actionMessage = "Could not refresh. Check Archived and Trash." }
                 failed = true
                 scanned = []
                 invalidateReview?([], [])

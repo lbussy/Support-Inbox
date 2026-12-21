@@ -16,6 +16,7 @@ final class InspectionModel {
     var blocked = false
     var busy: Bool { work != nil }
 
+    var onInspection: (() -> Void)?
     var onInvitation: ((UUID, DirectCandidate) -> Void)?
     init(root: URL) { reviewer = ManualInspection(root: root) }
 
@@ -73,11 +74,13 @@ final class InspectionModel {
                         switch failure {
                         case .quarantined, .alreadyBlocked:
                             try await reader.inspected(item, copy: copy, result: nil)
+                            onInspection?()
                         default: break
                         }
                         throw failure
                     }
                     try await reader.inspected(item, copy: copy, result: result)
+                    onInspection?()
                     if let book = try? BookStore(root: .applicationSupportDirectory, namespace: reader.namespace).load() {
                         let matches = book.match(issue: copy.issue, invitation: copy.invitationID)
                         if matches.count == 1, let item = matches.first {

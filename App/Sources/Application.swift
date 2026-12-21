@@ -31,6 +31,9 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         self.login = login
         super.init()
         dropbox.reviewBusy = { [weak self] in self?.inspector.busy ?? true }
+        inspector.onInspection = { [weak self] in
+            Task { await self?.dropbox.refreshArchives() }
+        }
         inspector.onInvitation = { [weak self] id, item in self?.dropbox.rememberInvitation(id, for: item) }
         dropbox.invalidateReview = { [weak self] live, saved in self?.inspector.invalidateDirect(live: live, saved: saved) }
         dropbox.openReview = { [weak self] reader, item, retained in
@@ -281,14 +284,10 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc func showInbox() {
         if mainWindow == nil {
-            if let inbox {
-                mainWindow = window("Support Inbox", size: .init(width: 1050, height: 660),
-                                    view: InboxView(inbox: inbox, settings: { [weak self] in self?.settings() }))
-            } else {
-                mainWindow = window("Support Inbox", size: .init(width: 830, height: 530),
-                                    view: LiveInbox(status: dropbox, importFile: { [weak self] in self?.importFile() },
-                                                    settings: { [weak self] in self?.settings() }))
-            }
+            mainWindow = window("Support Inbox", size: .init(width: 1050, height: 660),
+                                view: InboxView(status: dropbox, inbox: inbox,
+                                                importFile: { [weak self] in self?.importFile() },
+                                                settings: { [weak self] in self?.settings() }))
         }
         present(mainWindow)
     }

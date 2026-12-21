@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Live and demo now share the original split inbox. Project and status counts, received dates, and inspection details reflect the selected mailbox. The live toolbar switches between case and contact columns.
+- Delete in Archived now removes the private copy as well as matching originals, including support for deleting an orphaned private copy.
 - Archive now hides submissions from Inbox across folder checks and restarts. Restore to Inbox reverses the move while keeping the private copy.
 - Replaced Maintenance with Inbox and Archived. Copy Link now puts the encrypted original’s local file URL on the clipboard. Previously copied Support Inbox links still open matching submissions.
 

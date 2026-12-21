@@ -36,6 +36,7 @@ private func directory() throws -> URL {
     let saved = try await reader.maintenance()
     #expect(saved.rows.first { $0.id == item.id }?.inArchive == true)
     await #expect(throws: (any Error).self) { try await reader.restore(item, report: report) }
+    await #expect(throws: (any Error).self) { try await reader.deleteSaved(item.id, report: saved) }
     try await reader.restore(item, report: saved)
     let restored = try await reader.maintenance()
     #expect(restored.rows.first { $0.id == item.id }?.inArchive == false)
@@ -46,6 +47,7 @@ private func directory() throws -> URL {
     await #expect(throws: (any Error).self) { try await reader.snapshot(item) }
     let replaced = try await reader.check(folder)
     #expect(replaced.1.count == 1 && replaced.1.first?.id != item.id)
+    await #expect(throws: (any Error).self) { try await reader.deleteSaved(item.id, report: saved) }
     let afterReplacement = try await reader.maintenance()
     #expect(afterReplacement.rows.first { $0.id == item.id }?.inArchive == true)
     await #expect(throws: (any Error).self) { try await reader.restore(item, report: afterReplacement) }

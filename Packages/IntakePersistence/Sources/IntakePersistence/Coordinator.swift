@@ -443,8 +443,8 @@ extension Coordinator {
             [project.rawValue, change.after.base64EncodedString()])
     }
 
-    private func retainedBytes(_ file: FileHandle, size: Int64) throws -> Data {
-        defer { try? file.close() }
+    private func retainedBytes(_ file: FileHandle, size: Int64, close: Bool = true) throws -> Data {
+        defer { if close { try? file.close() } }
         var bytes = Data()
         while let chunk = try file.read(upToCount: 65536), !chunk.isEmpty {
             try Task.checkCancellation()
@@ -477,6 +477,59 @@ extension Coordinator {
                 }
             }
             try replace(project, change)
+        }
+    }
+
+    /// Remove only the exact two retained artifacts. A failed move or commit rolls
+    /// back the catalog and attempts to put already moved files back without overwriting.
+    public func trashRetained(_ items: [Declaration], generation: Int64, change: MaintenanceChange) throws {
+        try trashRetained(items, generation: generation, change: change) { url in
+            var result: NSURL?
+            try FileManager.default.trashItem(at: url, resultingItemURL: &result)
+            guard let result else { throw StoreError.unavailable }
+            return result as URL
+        }
+    }
+
+    func trashRetained(_ items: [Declaration], generation: Int64, change: MaintenanceChange,
+                       move: @Sendable (URL) throws -> URL) throws {
+        guard items.count == 2, items[0].identity != items[1].identity,
+              items[0].artifact == items[1].artifact, items[0].revision == items[1].revision,
+              items.allSatisfy({ $0.project == .wsprrypi }) else { throw StoreError.conflict }
+        var moved = [(URL, URL)]()
+        do {
+            try db.transaction {
+                guard try dropboxPage(.wsprrypi).generation == generation else { throw StoreError.conflict }
+                try replace(.wsprrypi, change)
+                var files = [(String, Int64, Data)]()
+                for item in items {
+                    let rows = try db.run("""
+                        SELECT s.id,a.name,r.digest FROM submissions s
+                        JOIN artifacts a ON a.submission=s.id JOIN retained r ON r.submission=s.id
+                        WHERE s.project=? AND identity=? AND revision=? AND artifact=? AND bytes=?
+                        AND s.transport='downloaded' AND s.disposition='stale' AND a.phase='uncertain'
+                        """, item.key + [item.artifact.uuidString, String(item.bytes)])
+                    guard rows.count == 1, let digest = Data(base64Encoded: rows[0][2]) else { throw StoreError.conflict }
+                    files.append((rows[0][1], item.bytes, digest))
+                    for table in ["retained", "processing_events", "processing_jobs", "artifacts"] {
+                        try db.run("DELETE FROM \(table) WHERE submission=?", [rows[0][0]])
+                    }
+                    try db.run("DELETE FROM submissions WHERE id=?", [rows[0][0]])
+                }
+                for (name, size, digest) in files {
+                    let file = try vault.openIncoming(name, size: size)
+                    defer { try? file.close() }
+                    let bytes = try retainedBytes(file, size: size, close: false)
+                    guard Data(SHA256.hash(data: bytes)) == digest else { throw StoreError.conflict }
+                    let url = try vault.checkedIncomingURL(name, matching: file)
+                    moved.append((try move(url), url))
+                }
+            }
+        } catch {
+            for (source, destination) in moved.reversed() {
+                try? FileManager.default.moveItem(at: source, to: destination)
+            }
+            throw error
         }
     }
 
