@@ -485,6 +485,14 @@ func syntheticBrowserReturn() async throws {
     try store.save(book, replacing: initial)
     var copy = try BookStore(root: root, namespace: key).load()
     #expect(copy == book)
+    #expect(copy.records[0].callsign == nil && copy.records[0].email == nil)
+    copy.records[0].contact = "Private contact notes"
+    #expect(copy.records[0].inboxEmail.isEmpty)
+    copy.records[0].contact = "old@example.invalid"
+    #expect(copy.records[0].inboxEmail == "old@example.invalid")
+    copy.records[0].email = "new@example.invalid"
+    copy.records[0].callsign = "K0ABC"
+    #expect(copy.records[0].inboxEmail == "new@example.invalid")
     copy.records[0].issue = "123"
     try store.save(copy, replacing: book)
     #expect(try store.load().match(issue: "123", invitation: nil).count == 1)

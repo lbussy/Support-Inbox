@@ -33,6 +33,7 @@ public struct InspectionReport: Sendable {
     public let quality: CollectionQuality
     public let warnings: Int
     public let fingerprint: String
+    public let issueNumber: String?
     public let duplicate: Bool
     public let entries: [InventoryEntry]
 }
@@ -54,6 +55,7 @@ actor Inspector {
         try archive.checkpoint()
         return InspectionReport(project: pi ? "WsprryPi" : "QRSSMac", origin: origin, checks: checks, quality: quality,
                                 warnings: warnings, fingerprint: SHA256.hash(data: data).hex,
+                                issueNumber: pi ? receipt?.issue?.split(separator: "/").last.map(String.init) : nil,
                                 duplicate: duplicate, entries: entries)
     }
 }

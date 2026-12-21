@@ -166,12 +166,19 @@ extension Application {
             precondition(live.inspector.report?.checks == .structure)
             precondition(live.inspector.selected == nil)
             try! await capture(inspection, "inventory", .aqua, size: NSSize(width: 910, height: 560))
+            // Exercise the link layout independently of the synthetic ZIP's origin.
+            precondition(live.inspector.links.isEmpty)
+            var contact = Concern()
+            contact.issue = "42"
+            contact.email = "alex@example.invalid"
+            live.inspector.links = SubmissionLink.destinations(issue: nil, invitation: contact)
             live.inspector.selected = "support-summary.txt"
             try! await capture(inspection, "preview", .darkAqua, size: NSSize(width: 760, height: 480))
             let invalid = output.appendingPathComponent("broken.zip")
             try! Data("synthetic".utf8).write(to: invalid)
             live.inspector.load([invalid])
             while live.inspector.busy { try! await Task.sleep(for: .milliseconds(20)) }
+            precondition(live.inspector.links.isEmpty)
             precondition(live.inspector.blocked && live.inspector.report == nil)
             try! await capture(inspection, "blocked", .aqua, size: NSSize(width: 760, height: 480))
             inspection.close()
@@ -239,6 +246,31 @@ extension Application {
         status.resumeIfMonitoring()
         await finish()
         precondition(status.candidates.count == 3 && issue.issue == "42" && follow.issue == nil)
+        var book = SupportBook()
+        var record = Concern()
+        let invitation = UUID()
+        record.invitations = [invitation]
+        record.name = "Alex Smith"
+        record.callsign = "K0ABC"
+        record.email = "alex@example.invalid"
+        record.issue = "42"
+        book.records = [record]
+        status.updateDetails(book, links: [follow.stem: invitation])
+        let row = InboxRow(follow, details: status.pinDetails)
+        precondition(row.inboxTitle == "PIN submission · #42" && row.person == "Alex Smith · K0ABC")
+        precondition(row.links.map(\.id.absoluteString) == [
+            "https://github.com/WsprryPi/WsprryPi/issues/42", "mailto:alex@example.invalid"
+        ])
+        precondition(InboxRow(issue, details: status.pinDetails).links.count == 1)
+        precondition(InboxRow(other, details: status.pinDetails).links.isEmpty)
+        var emailOnly = record
+        emailOnly.issue = ""
+        emailOnly.email = "alex+radio@example.invalid"
+        precondition(SubmissionLink.destinations(issue: nil, invitation: emailOnly).first?.id.absoluteString == "mailto:alex%2Bradio@example.invalid")
+        emailOnly.email = "alex@example.invalid?bcc=other@example.invalid"
+        precondition(SubmissionLink.destinations(issue: nil, invitation: emailOnly).isEmpty)
+        precondition(row.email == record.email && InboxRow(issue, details: status.pinDetails).email.isEmpty)
+        precondition(InboxRow(other, details: status.pinDetails).person.isEmpty)
         try! await capture(window, "live", .aqua, size: NSSize(width: 830, height: 530))
         func tableIn(_ view: NSView) -> NSTableView? {
             if let table = view as? NSTableView { return table }

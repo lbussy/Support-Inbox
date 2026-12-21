@@ -174,16 +174,57 @@ struct LiveActivity: View {
     }
 }
 
+struct SubmissionLink: Identifiable {
+    let title: String
+    let id: URL
+
+    static func destinations(issue: String?, invitation: Concern?) -> [Self] {
+        var links = [Self]()
+        if let number = issue ?? invitation?.issue,
+           number.wholeMatch(of: /[1-9][0-9]{0,9}/) != nil,
+           let url = URL(string: "https://github.com/WsprryPi/WsprryPi/issues/" + number) {
+            links.append(Self(title: "Open Issue #" + number, id: url))
+        }
+        // Accept one mailbox only. Encode the local part so it cannot inject mail headers.
+        if issue == nil, let address = invitation?.inboxEmail.trimmingCharacters(in: .whitespacesAndNewlines),
+           let match = address.wholeMatch(of: /([A-Za-z0-9_+.'-]+)@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)/),
+           let local = String(match.1).addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+           let url = URL(string: "mailto:" + local + "@" + match.2) {
+            links.append(Self(title: "Email " + address, id: url))
+        }
+        return links
+    }
+}
+
+struct InboxRow: Identifiable {
+    let candidate: DirectCandidate
+    var id: UUID { candidate.id }
+    var reference: String { candidate.reference }
+    let inboxTitle, person, email: String
+    let links: [SubmissionLink]
+
+    init(_ item: DirectCandidate, details: [String: Concern]) {
+        candidate = item
+        let record = item.invitationStem == nil ? nil : details[item.stem]
+        links = SubmissionLink.destinations(issue: item.issue, invitation: record)
+        let issue = record?.issue ?? ""
+        inboxTitle = item.inboxTitle + (issue.isEmpty ? "" : " · #" + issue)
+        person = [record?.name, record?.callsign].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        email = record?.inboxEmail ?? ""
+    }
+}
+
 struct LiveInbox: View {
     let status: DropboxStatus
     let importFile: () -> Void
     let settings: () -> Void
     @State private var query = ""
     @State private var selection: UUID?
-    @State private var order = [KeyPathComparator(\DirectCandidate.inboxTitle)]
+    @State private var order = [KeyPathComparator(\InboxRow.inboxTitle)]
 
-    private var rows: [DirectCandidate] {
-        status.candidates.filter {
+    private var rows: [InboxRow] {
+        status.candidates.map { InboxRow($0, details: status.pinDetails) }.filter {
+            $0.person.localizedCaseInsensitiveContains(query) || $0.email.localizedCaseInsensitiveContains(query) ||
             query.isEmpty || $0.inboxTitle.localizedCaseInsensitiveContains(query)
                 || $0.reference.localizedCaseInsensitiveContains(query)
         }.sorted(using: order)
@@ -221,25 +262,38 @@ struct LiveInbox: View {
             } else {
                 Table(rows, selection: $selection, sortOrder: $order) {
                     TableColumn("Submission", value: \.inboxTitle)
+                        .width(min: 136, ideal: 155)
+                    TableColumn("Name / Callsign", value: \.person) { row in
+                        Text(verbatim: row.person).lineLimit(1).help(row.person)
+                    }.width(min: 110, ideal: 190)
+                    TableColumn("Email", value: \.email) { row in
+                        Text(verbatim: row.email).lineLimit(1).truncationMode(.middle).help(row.email)
+                    }.width(min: 120, ideal: 220)
                     TableColumn("Reference", value: \.reference) { item in
                         Text(item.reference).monospaced()
-                    }
+                    }.width(90)
                 }
                 .overlay {
                     if rows.isEmpty { ContentUnavailableView.search(text: query) }
                 }
                 .contextMenu(forSelectionType: UUID.self) { ids in
                     if let item = rows.first(where: { ids.contains($0.id) }) {
-                        Button("Inspect Submission…") { status.review(item) }.disabled(status.reviewBusy())
+                        Button("Inspect Submission…") { status.review(item.candidate) }.disabled(status.reviewBusy())
+                        if !item.links.isEmpty {
+                            Divider()
+                            ForEach(item.links) { link in
+                                Link(destination: link.id) { Text(verbatim: link.title) }
+                            }
+                        }
                     }
                 } primaryAction: { ids in
-                    if let item = rows.first(where: { ids.contains($0.id) }) { status.review(item) }
+                    if let item = rows.first(where: { ids.contains($0.id) }) { status.review(item.candidate) }
                 }
                 HStack {
                     Text(status.reviewBusy() ? "Inspection in progress…" : status.betaMessage)
                     Spacer()
                     Button("Inspect Submission…") {
-                        if let item = rows.first(where: { $0.id == selection }) { status.review(item) }
+                        if let item = rows.first(where: { $0.id == selection }) { status.review(item.candidate) }
                     }
                     .keyboardShortcut(.return, modifiers: [.command])
                     .disabled(status.reviewBusy() || !rows.contains(where: { $0.id == selection }))

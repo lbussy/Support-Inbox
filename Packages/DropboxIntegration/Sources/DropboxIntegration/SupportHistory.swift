@@ -5,6 +5,15 @@ import IntakePersistence
 public struct Concern: Codable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public var name = "", contact = "", notes = "", issue = ""
+    public var callsign: String?
+    public var email: String?
+    public var inboxEmail: String {
+        if let email, !email.isEmpty { return email }
+        // Older records used a free-form contact field. Keep private prose out of the list.
+        let parts = contact.split(separator: "@", omittingEmptySubsequences: false)
+        return parts.count == 2 && parts.allSatisfy { !$0.isEmpty } &&
+            !contact.contains(where: { $0.isWhitespace }) ? contact : ""
+    }
     public var invitations = [UUID]()
     public init(id: UUID = UUID()) { self.id = id }
 }
@@ -22,6 +31,7 @@ public struct SupportBook: Codable, Equatable, Sendable {
         for item in records {
             guard item.name.utf8.count <= 256, item.contact.utf8.count <= 512,
                   item.notes.utf8.count <= 4096,
+                  (item.callsign?.utf8.count ?? 0) <= 256, (item.email?.utf8.count ?? 0) <= 512,
                   item.issue.isEmpty || (item.issue.utf8.count <= 10 && item.issue.first != "0" &&
                     item.issue.utf8.allSatisfy { (48...57).contains($0) })
             else { throw SyncError.invalid }

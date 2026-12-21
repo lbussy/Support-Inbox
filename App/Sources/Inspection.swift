@@ -10,6 +10,7 @@ final class InspectionModel {
     private var work: Task<Void, Never>?
     var report: InspectionReport?
     var localContext: String?
+    var links = [SubmissionLink]()
     var selected: String?
     var message: String?
     var blocked = false
@@ -26,6 +27,7 @@ final class InspectionModel {
         directReview = nil
         work?.cancel()
         localContext = nil
+        links = []
         report = nil
         message = nil
         blocked = false
@@ -56,6 +58,7 @@ final class InspectionModel {
             }
             do {
                 var context: String?
+                var invitation: Concern?
                 let result: InspectionReport
                 if let (reader, item) = direct {
                     let copy = try await reader.snapshot(item)
@@ -64,7 +67,8 @@ final class InspectionModel {
                     if let book = try? BookStore(root: .applicationSupportDirectory, namespace: reader.namespace).load() {
                         let matches = book.match(issue: copy.issue, invitation: copy.invitationID)
                         if matches.count == 1, let item = matches.first {
-                            context = [item.issue.isEmpty ? "" : "#" + item.issue, item.name, item.contact, item.notes]
+                            if copy.invitationID != nil { invitation = item }
+                            context = [item.issue.isEmpty ? "" : "#" + item.issue, item.name, item.callsign ?? "", item.email ?? "", item.contact, item.notes]
                                 .filter { !$0.isEmpty }.joined(separator: " · ")
                         } else if matches.count > 1 { context = "Multiple local records. Review the issue links in Accounts." }
                     }
@@ -79,6 +83,7 @@ final class InspectionModel {
                     return
                 }
                 try Task.checkCancellation()
+                links = SubmissionLink.destinations(issue: result.issueNumber, invitation: invitation)
                 localContext = context
                 report = result
             } catch is CancellationError {
@@ -206,6 +211,15 @@ struct InspectionView: View {
             Label(report.checks.rawValue, systemImage: "checkmark.circle.fill")
                 .labelStyle(InspectionLabel(color: .green))
                 .fixedSize(horizontal: false, vertical: true)
+            if !model.links.isEmpty {
+                HStack(spacing: 16) {
+                    ForEach(model.links) { link in
+                        Link(destination: link.id) {
+                            Text(verbatim: link.title).lineLimit(1).truncationMode(.middle)
+                        }.help(link.title)
+                    }
+                }
+            }
             if let note = model.localContext, !note.isEmpty {
                 DisclosureGroup("Local notes · Maintainer supplied") {
                     ScrollView { Text(verbatim: note).textSelection(.enabled) }.frame(maxHeight: 90)

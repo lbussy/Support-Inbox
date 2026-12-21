@@ -28,6 +28,7 @@ final class DropboxStatus {
             unavailable = true
             self.binding = nil
             candidates = []
+            updateDetails(SupportBook(), links: [:])
             observation = nil
             observationFailed = false
             lastCheck = nil
@@ -83,6 +84,17 @@ final class DropboxStatus {
     var observation: StorageObservation?
     var observationFailed = false
     private(set) var candidates = [DirectCandidate]()
+    private var invitationsByStem = [String: UUID]()
+    private(set) var pinDetails = [String: Concern]()
+
+    func updateDetails(_ book: SupportBook, links: [String: UUID]? = nil) {
+        if let links { invitationsByStem = links }
+        let records = Dictionary(uniqueKeysWithValues: book.records.flatMap { record in
+            record.invitations.map { ($0, record) }
+        })
+        pinDetails = invitationsByStem.compactMapValues { records[$0] }
+    }
+
     var working: Bool { betaTask != nil }
     var monitoring: Bool { timer != nil }
 
@@ -139,6 +151,8 @@ final class DropboxStatus {
         guard canCheck, validateBinding() else { return }
         let revision = pauseRevision
         candidates = []
+        pinDetails = [:]
+        if connect || forget { invitationsByStem = [:] }
         failed = false
         if connect || forget {
             invalidateReview?([])
@@ -238,7 +252,19 @@ final class DropboxStatus {
         guard validateBinding() else { throw SyncError.changed }
         if let scan { observation = scan }
         observationFailed = scan == nil
-        return try await reader.check()
+        let result = try await reader.check()
+        guard validateBinding() else { throw SyncError.changed }
+        let stems = Set(result.1.filter { $0.invitationStem != nil }.map(\.stem))
+        var links = invitationsByStem.filter { stems.contains($0.key) }
+        // Grant metadata associates destinations only. Inspection still verifies redemption.
+        if !stems.isSubset(of: links.keys), let grants = try? await reader.grantHistory() {
+            guard validateBinding() else { throw SyncError.changed }
+            for grant in grants where stems.contains(grant.stem) { links[grant.stem] = grant.invitation }
+        }
+        guard validateBinding() else { throw SyncError.changed }
+        let book = stems.isEmpty ? nil : try? BookStore(root: .applicationSupportDirectory, namespace: reader.namespace).load()
+        updateDetails(book ?? SupportBook(), links: links)
+        return result
     }
 
     func review(_ item: DirectCandidate) {
@@ -411,6 +437,7 @@ struct InvitationSection: View {
         do {
             try store.save(next, replacing: book)
             book = next
+            status?.updateDetails(next)
             select(item)
             return true
         } catch {
@@ -465,7 +492,9 @@ struct InvitationSection: View {
                 Button("Revert") { select(book.records.first { $0.id == draft.id } ?? Concern()) }.disabled(!dirty)
             }
             LabeledContent("Record", value: String(draft.id.uuidString.prefix(8)))
-            TextField("Name or callsign", text: $draft.name)
+            TextField("Name", text: $draft.name)
+            TextField("Callsign", text: Binding(get: { draft.callsign ?? "" }, set: { draft.callsign = $0.isEmpty ? nil : $0 }))
+            TextField("Email", text: Binding(get: { draft.email ?? "" }, set: { draft.email = $0.isEmpty ? nil : $0 }))
             TextField("Private contact", text: $draft.contact)
             TextField("Issue number", text: $draft.issue, prompt: Text("Optional · digits only"))
             TextField("Notes", text: $draft.notes, axis: .vertical).lineLimit(1...4)
