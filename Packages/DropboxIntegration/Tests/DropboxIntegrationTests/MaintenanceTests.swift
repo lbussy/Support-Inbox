@@ -6,7 +6,21 @@ import Testing
 @testable import DropboxIntegration
 
 // No protocol adapter to Dropbox. The entire authority lives in this test target.
-@MainActor private final class Authority {
+@MainActor private final class Authority: RemovalAuthority {
+    enum Fault { case none, before, dispatched, lost, lostSecond, between, cancel, drift, failure }
+    var fault = Fault.none
+    struct Interrupted: Error {}
+    func checkpoint(_ point: RemovalBoundary) throws {
+        switch (point, fault) {
+        case (.intent,.before), (.pending,.dispatched), (.response(0),.lost), (.response(1),.lostSecond),
+             (.recorded,.between), (.recorded,.cancel): throw Interrupted()
+        case (.recorded,.drift) where !objects.isEmpty: objects[0].revision = "replacement"
+        default: break
+        }
+    }
+    func proved(_ target: Entry, token: UUID) -> Bool { receipts[token]?.contains(target) == true }
+    func present(_ target: Entry) -> Bool { objects.contains(target) }
+
     enum Upload { case unknown, usable, pending, closed }
     var upload = Upload.unknown
     var conditional = true
@@ -31,178 +45,17 @@ import Testing
         else { throw SyncError.changed }
     }
 
-    func remove(_ target: Entry, plan: Plan, removed: [Entry]) throws {
+    func remove(_ request: ConditionalRemoval, plan: Plan, removed: [Entry]) throws -> Bool {
+        let target = request.target
+        #expect(request.endpoint == "/2/files/delete_v2")
+        let fields = try JSONDecoder().decode([String:String].self, from:request.body)
+        #expect(fields == ["path": target.path, "parent_rev":target.revision!])
+        if fault == .failure { return false }
         try require(plan, removed: removed)
         guard target == objects.first, plan.targets.contains(target) else { throw SyncError.changed }
         objects.removeFirst()
         receipts[plan.token, default: []].append(target)
-    }
-}
-
-private struct Plan: Codable, Equatable {
-    let token: UUID
-    let scope: String
-    let row: ReviewRow
-    let original, targets: [Entry]
-    let days: Int
-    let generation: Int64
-    let revision: UUID
-    let epoch: UUID
-    var proposed: Int { targets.reduce(0) { $0 + ($1.size ?? 0) } }
-}
-
-private struct Journal: Codable {
-    enum Outcome: String, Codable { case pending, removed, failed, present, cancelled, undispatched }
-    var outcomes = [UUID: [Outcome]]()
-    var attempts = [Plan]()
-    var pending: Entry?
-    var confirmed = [Entry]()
-    var open = false
-    var credit: Int { confirmed.reduce(0) { $0 + ($1.size ?? 0) } }
-    var liability: Int { (attempts.first?.proposed ?? 0) - credit }
-}
-
-@MainActor private final class Cleanup {
-    enum Fault { case none, before, dispatched, lost, lostSecond, between, cancel, drift, failure }
-    let provider: Authority
-    let source: Discovery
-    let store: Coordinator
-    let id: UUID
-    var offered: Plan?
-    var raw = Data()
-    var log = Journal()
-    init(_ provider: Authority, _ source: Discovery, _ store: Coordinator, _ id: UUID) {
-        self.provider = provider
-        self.source = source
-        self.store = store
-        self.id = id
-        provider.epoch = UUID()
-    }
-
-    func load() async throws {
-        raw = try await store.operation(id)
-        log = raw.isEmpty ? Journal() : try JSONDecoder().decode(Journal.self, from: raw)
-    }
-
-    func save() async throws {
-        let data = try JSONEncoder().encode(log)
-        try await store.journal(id, change: MaintenanceChange(raw, data))
-        raw = data
-    }
-
-    func validate(_ plan: Plan) async throws {
-        let row = plan.row
-        guard row.complete, row.current || log.confirmed.count == 1, row.archived, !row.held, !row.suspect,
-            row.check != .quarantine,
-            row.decision == .rejected || (row.decision == .resolved && row.check == .passed),
-            plan.original.count == 2, plan.original == row.members,
-            plan.original[0].id != plan.original[1].id
-        else { throw SyncError.invalid }
-        _ = try await source.snapshot(row.candidate, retained: true)
-        let report = try await source.maintenance()
-        guard report.namespace == plan.scope, report.rows.contains(row), report.days == plan.days,
-            report.generation == plan.generation, plan.epoch == provider.epoch,
-            report.completeScan, report.revision == plan.revision, report.now >= row.last, row.first > 0
-        else { throw SyncError.changed }
-        // A partial listing can only support recovery with an operation-bound removal receipt.
-        if !log.confirmed.isEmpty {
-            guard log.confirmed.enumerated().allSatisfy({ index, member in
-                member == plan.original[index] && log.attempts.contains { provider.receipts[$0.token]?.contains(member) == true }
-            }) else { throw SyncError.changed }
-        }
-        guard !report.rows.contains(where: { other in
-            other.id != row.id && other.held && other.members.contains(where: plan.original.contains)
-        }) else { throw SyncError.changed }
-        try Task.checkCancellation()
-        try provider.require(plan, removed: log.confirmed)
-    }
-
-    func preview() async throws -> Plan {
-        guard !provider.busy else { throw SyncError.busy }
-        provider.busy = true
-        defer { provider.busy = false }
-        offered = nil
-        try await load()
-        let report = try await source.maintenance()
-        guard !log.open, let row = report.rows.first(where: { $0.id == id }),
-            log.confirmed.isEmpty || log.attempts.first?.original == row.members
-        else { throw SyncError.invalid }
-        let plan = Plan(
-            token: UUID(), scope: report.namespace, row: row, original: row.members,
-            targets: Array(row.members.dropFirst(log.confirmed.count)), days: report.days,
-            generation: report.generation, revision: report.revision, epoch: provider.epoch)
-        try await validate(plan)
-        offered = plan
-        return plan
-    }
-
-    func confirm(_ plan: Plan, fault: Fault = .none) async throws {
-        guard !provider.busy, offered == plan else { throw SyncError.invalid }
-        offered = nil
-        provider.busy = true
-        defer { provider.busy = false }
-        try await validate(plan)
-        log.attempts.append(plan)
-        log.outcomes[plan.token] = Array(repeating: .undispatched, count: plan.targets.count)
-        log.open = true
-        try await save()
-        if fault == .before { return }
-        for (index, target) in plan.targets.enumerated() {
-            try await validate(plan)
-            log.pending = target
-            log.outcomes[plan.token]?[index] = .pending
-            try await save()
-            if fault == .dispatched { return }
-            if fault == .failure {
-                log.outcomes[plan.token]?[index] = .failed
-                log.pending = nil
-                log.open = false
-                try await save()
-                return
-            }
-            try await validate(plan)
-            try provider.remove(target, plan: plan, removed: log.confirmed)
-            if fault == .lost || (fault == .lostSecond && index == 1) { return }
-            log.outcomes[plan.token]?[index] = .removed
-            log.confirmed.append(target)
-            log.pending = nil
-            try await save()
-            if fault == .between { return }
-            if fault == .cancel {
-                if index + 1 < plan.targets.count { log.outcomes[plan.token]?[index + 1] = .cancelled }
-                log.open = false
-                try await save()
-                return
-            }
-            if fault == .drift, !provider.objects.isEmpty { provider.objects[0].revision = "replacement" }
-        }
-        log.open = false
-        try await save()
-    }
-
-    func reconcile() async throws {
-        guard !provider.busy else { throw SyncError.busy }
-        provider.busy = true
-        defer { provider.busy = false }
-        offered = nil
-        try await load()
-        guard log.open, let plan = log.attempts.last else { return }
-        guard provider.authorized, provider.authoritative, provider.scope == plan.scope else { throw SyncError.authorization }
-        if let pending = log.pending {
-            guard let index = plan.targets.firstIndex(of: pending), log.outcomes[plan.token]?[index] == .pending
-            else { throw SyncError.invalid }
-            if provider.receipts[plan.token]?.contains(pending) == true {
-                log.confirmed.append(pending)
-                log.outcomes[plan.token]?[index] = .removed
-            } else if provider.objects.contains(pending) {
-                log.outcomes[plan.token]?[index] = .present
-            } else {
-                throw SyncError.changed
-            }
-        }
-        log.pending = nil
-        log.open = false
-        try await save()
+        return true
     }
 }
 
@@ -218,7 +71,7 @@ private func entries(_ prefix: String = "42") -> [Entry] {
 }
 
 @Test @MainActor private func recoveryMatrix() async throws {
-    for fault in [Cleanup.Fault.none, .before, .dispatched, .lost, .lostSecond, .between, .cancel, .drift, .failure] {
+    for fault in [Authority.Fault.none, .before, .dispatched, .lost, .lostSecond, .between, .cancel, .drift, .failure] {
         let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try Coordinator(root: root)
@@ -272,7 +125,9 @@ private func entries(_ prefix: String = "42") -> [Entry] {
         } catch {}
         try await change(.release)
         let plan = try await service.preview()
-        do { try await service.confirm(plan, fault: fault) } catch { if fault != .drift { throw error } }
+        provider.fault = fault
+        do { try await service.confirm(plan) } catch is Authority.Interrupted {} catch { if fault != .drift { throw error } }
+        provider.fault = .none
         do {
             try await service.confirm(plan)
             Issue.record("replay")
@@ -365,9 +220,12 @@ private func entries(_ prefix: String = "42") -> [Entry] {
             let row = try #require(after.rows.first { $0.id == item.id })
             #expect(row.review(at: 100 + 30 * 86400, days: after.days).hasPrefix("Review due"))
             try await source.decide(item, .reopen, report: after)
+            let token = try await commandSequence(source,item,files,files.map { SampleProvider.bytes($0.path) })
             await mock.add(files.map { Entry(tag: "deleted", path: $0.path) }, "gone")
             _ = await source.sync(.wsprrypi)
             await #expect(throws: SyncError.changed) { try await source.snapshot(item) }
+            #expect(try await source.maintenance().resolve(token) == item.id)
+            try await source.decide(item,.reopen,report:source.maintenance())
             try await store.backup(to: backup)
             return item
         }
@@ -405,8 +263,10 @@ func retainedRedemption(_ proof: InvitationRecord, receipt: Data, stem: String) 
             await #expect(throws: SyncError.changed) { try await source.decide(item, .archive, report: report) }
             try await source.bind(item, proof: proof, copy: source.snapshot(item))
             try await source.decide(item, .archive, report: source.maintenance())
+            let token = try await commandSequence(source,item,files,[receipt,cipher])
             await mock.add(files.map { Entry(tag: "deleted", path: $0.path) }, "removed")
             _ = await source.sync(.wsprrypi)
+            #expect(try await source.maintenance().resolve(token) == item.id)
             return item
         }
         let item = try await seed()
@@ -443,4 +303,99 @@ func retainedRedemption(_ proof: InvitationRecord, receipt: Data, stem: String) 
         let changed = Discovery(provider: other, store: store)
         await #expect(throws: SyncError.invalid) { try await changed.maintenance() }
     }
+}
+
+private struct LocalProof: SyncProvenance {
+    let original: SyncFolder
+    func verify(_ folder: SyncFolder, scope: String, members: [Entry]) throws {
+        guard folder == original, folder.namespace == scope, members.count == 2 else { throw ActionBlock.provenance }
+    }
+}
+
+@Test func strictSubmissionURL() {
+    let prefix = "support-inbox://submission/"
+    let key = String(repeating: "a", count: 64)
+    #expect(SubmissionLinkToken(prefix+key) != nil)
+    for bad in ["", prefix, prefix+key.uppercased(), prefix+key+"?", prefix+key+"#x", prefix+key+"/delete",
+                prefix+"../"+key, prefix+"%61"+key.dropFirst(), "support-inbox://u@submission/"+key,
+                "support-inbox://submission:80/"+key, "file://submission/"+key, prefix+key+"\n",
+                prefix+String(repeating:"a",count:8000)] {
+        #expect(SubmissionLinkToken(bad) == nil)
+    }
+}
+
+@MainActor private func commandSequence(_ source: Discovery, _ item: DirectCandidate,
+                                        _ files: [Entry], _ bytes: [Data]) async throws -> SubmissionLinkToken {
+    let report = try await source.maintenance()
+    let parent = URL(fileURLWithPath:"/private/tmp").appendingPathComponent(UUID().uuidString)
+    let folder = parent.appendingPathComponent("Incoming")
+    let fm = FileManager.default
+    try fm.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+    defer { try? fm.removeItem(at:parent) }
+    let mapping = try SyncFolder(folder,namespace:report.namespace)
+    let authority = Authority(report.namespace,files)
+    authority.upload = .closed
+    let action = SubmissionActions(source:source,proof:ChosenFolder(),authority:authority)
+    let live = SubmissionActions(source:source)
+    var clipboard = "unchanged"
+    do {
+        try await action.copy(item.id, report:report,valid:{false}) { clipboard=$0; return true }
+        Issue.record("invalid selection")
+    } catch {}
+    #expect(clipboard == "unchanged")
+    try await action.copy(item.id, report:report,valid:{true}) { clipboard=$0; return true }
+    let token = try #require(SubmissionLinkToken(clipboard))
+    #expect(try report.resolve(token) == item.id)
+    #expect(!clipboard.contains(item.stem))
+    let urls = files.map { folder.appendingPathComponent(String($0.path.dropFirst("/Incoming/".count))) }
+    for (url,data) in zip(urls,bytes) { try data.write(to:url) }
+    var selected = [URL]()
+    func reveal(_ commands: SubmissionActions, _ candidate: SyncFolder) async throws {
+        try await commands.reveal(item.id,report:report,folder:candidate,valid:{true}) { selected += $0 }
+    }
+    func denied(_ commands: SubmissionActions, _ candidate: SyncFolder) async {
+        do { try await reveal(commands,candidate); Issue.record("unexpected reveal") } catch {}
+        #expect(selected.isEmpty)
+    }
+    try await reveal(action,mapping)
+    #expect(selected.map(\.path) == urls.map(\.path))
+    selected = []
+    await denied(live,mapping)
+    let clone = parent.appendingPathComponent("copy/Incoming")
+    try fm.createDirectory(at:clone.deletingLastPathComponent(),withIntermediateDirectories:true)
+    try fm.copyItem(at:folder,to:clone)
+    await denied(SubmissionActions(source:source,proof:LocalProof(original:mapping)),try SyncFolder(clone,namespace:report.namespace))
+    await denied(action,try SyncFolder(folder,namespace:"foreign"))
+    let alias = parent.appendingPathComponent("alias")
+    try fm.createSymbolicLink(at:alias,withDestinationURL:parent)
+    #expect(throws:ActionBlock.self) { try SyncFolder(alias.appendingPathComponent("Incoming"),namespace:report.namespace) }
+    let other = parent.appendingPathComponent("other")
+    try fm.moveItem(at:urls[0],to:other)
+    await denied(action,mapping)
+    try fm.createSymbolicLink(at:urls[0],withDestinationURL:other)
+    await denied(action,mapping)
+    try fm.removeItem(at:urls[0])
+    try fm.linkItem(at:other,to:urls[0])
+    await denied(action,mapping)
+    try fm.removeItem(at:urls[0])
+    try Data(repeating:0,count:bytes[0].count).write(to:urls[0])
+    await denied(action,mapping)
+    try bytes[0].write(to:urls[0])
+    let snapshot = try FinderSelection.inspect(mapping,row:try #require(report.rows.first { $0.id == item.id }),
+        scope:report.namespace,proof:LocalProof(original:mapping))
+    try bytes[0].write(to:urls[0],options:.atomic)
+    #expect(throws:ActionBlock.self) { try snapshot.recheck() }
+    try await source.decide(item,.reject,report:report)
+    let updated = try await source.maintenance()
+    do { _ = try await live.preview(item.id,report:updated); Issue.record("unauthorized") } catch {}
+    _ = try await action.preview(item.id,report:updated)
+    action.cancel()
+    do { try await action.confirm(item.id); Issue.record("cancelled") } catch {}
+    #expect(authority.objects.count == 2)
+    let total = try await action.preview(item.id,report:updated)
+    #expect(total == bytes.reduce(0) { $0 + $1.count })
+    try await action.confirm(item.id)
+    #expect(authority.objects.isEmpty)
+    await denied(action,mapping)
+    return token
 }

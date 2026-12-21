@@ -22,10 +22,14 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 // Only the separately configured beta reader uses this transport. Samples stay offline.
 struct HTTPS: HTTP {
     var invitations = false
+    var cleanup = false
     func send(_ request: URLRequest, limit: Int) async throws -> Reply {
         guard let url = request.url, url.scheme == "https", request.httpMethod == "POST",
               url.port == nil, url.user == nil, url.password == nil, url.query == nil,
               url.fragment == nil,
+              cleanup ? (!invitations && ["https://api.dropboxapi.com/oauth2/token",
+                "https://api.dropboxapi.com/2/files/get_metadata",
+                "https://api.dropboxapi.com/2/files/delete_v2"].contains(url.absoluteString)) :
               invitations ? (url.host == "support.wsprrypi.net" &&
                 ["/v1/invitations/create", "/v1/invitations/status", "/v1/invitations/grants", "/v1/invitations/revoke"].contains(url.path)) :
               ((url.host == "api.dropboxapi.com" && ["/oauth2/token", "/2/files/list_folder",

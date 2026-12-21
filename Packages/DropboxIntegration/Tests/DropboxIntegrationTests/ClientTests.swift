@@ -541,3 +541,133 @@ func syntheticBrowserReturn() async throws {
     #expect(try scan.summary().objects[stem] == "receipt ")
     #expect(throws: SyncError.invalid) { try scan.apply(Entry(tag:"file",path:"/Incoming/broken")) }
 }
+
+private actor CleanupHTTP: HTTP {
+    enum Mode { case normal, lost, lostSecond, replacement, wrongFolder, denied, badResponse, replacedSecond }
+    var files: [Entry]
+    var mode: Mode = .normal
+    var deletes = [String]()
+    init(_ files: [Entry]) { self.files = files }
+    func configure(_ mode: Mode) { self.mode = mode }
+    func send(_ request: URLRequest, limit: Int) throws -> Reply {
+        guard request.url?.host == "api.dropboxapi.com", request.httpMethod == "POST" else { throw SyncError.invalid }
+        if request.url?.path == "/oauth2/token" {
+            return reply(200, #"{"access_token":"fake","refresh_token":"cleanup","account_id":"offline","scope":"files.content.write files.metadata.read","expires_in":3600}"#)
+        }
+        guard request.value(forHTTPHeaderField:"Authorization") == "Bearer fake", let data = request.httpBody,
+              let args = try? JSONDecoder().decode([String:String].self, from:data), let path = args["path"]
+        else { throw SyncError.authorization }
+        if request.url?.path == "/2/files/get_metadata" {
+            if path == "/Incoming" {
+                return Reply(status:200,body:try JSONEncoder().encode(Entry(tag:"folder",path:path,id:mode == .wrongFolder ? "other" : "fixture")))
+            }
+            if var file = files.first(where: { $0.path == path || $0.id == path }) {
+                if mode == .replacement { file.id = "id:other" }
+                return Reply(status:200,body:try JSONEncoder().encode(file))
+            }
+            return reply(409,#"{"error":{".tag":"path","path":{".tag":"not_found"}}}"#)
+        }
+        guard request.url?.path == "/2/files/delete_v2", let file = files.first,
+              args == ["path":file.path,"parent_rev":file.revision!] else { throw SyncError.invalid }
+        deletes.append(path)
+        if mode == .denied { return reply(401) }
+        files.removeFirst()
+        if mode == .lost || (mode == .lostSecond && deletes.count == 2) { throw SyncError.offline }
+        if mode == .badResponse { return reply(200,"{}") }
+        if mode == .replacedSecond && !files.isEmpty { files[0].revision = "replacement" }
+        return Reply(status:200,body:try JSONEncoder().encode(["metadata":file]))
+    }
+}
+
+@Test @MainActor private func realAdapterOffline() async throws {
+    for mode in [CleanupHTTP.Mode.normal,.lost,.lostSecond,.replacement,.wrongFolder,.denied,.badResponse,.replacedSecond] {
+        let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:root) }
+        let mock = try Mock()
+        let store = try Coordinator(root:root)
+        let source = Discovery(provider:mock,store:store)
+        let stem = "42-" + UUID().uuidString.lowercased()
+        let files = [".receipt.json",".tar.gz.age"].map { suffix in
+            let path = "/Incoming/" + stem + suffix
+            let bytes = SampleProvider.bytes(path)
+            return Entry(tag:"file",path:path,id:"id:"+UUID().uuidString,revision:"abcd",
+                         hash:Fingerprint.calculate(bytes).dropbox,size:bytes.count)
+        }
+        await mock.add(files,"scan")
+        _ = await source.sync(.wsprrypi)
+        let item = try #require(try await source.candidates().first)
+        try await source.decide(item,.archive,report:source.maintenance())
+        try await source.decide(item,.reject,report:source.maintenance())
+        let history = try await source.maintenance()
+        let row = try #require(history.rows.first)
+        let http = CleanupHTTP(files)
+        let secrets = Memory()
+        let oauth = try OAuth(client:"mock",account:"offline",redirect:callback,secrets:secrets,http:http,cleanup:true)
+        #expect(throws:SyncError.authorization) { try Client(binding:mock.binding,oauth:oauth,http:http) }
+        let url = try await oauth.begin()
+        let query = URLComponents(url:url,resolvingAgainstBaseURL:false)!.queryItems!
+        #expect(query.first { $0.name == "scope" }?.value == "files.content.write files.metadata.read")
+        let state = try #require(query.first { $0.name == "state" }?.value)
+        try await oauth.complete(URL(string:"test-inbox://callback?code=fake&state="+state)!)
+        let grant = UploadGrant(seq:1,stem:stem,issued:1_800_000_000_000,invitation:nil)
+        #expect(!DropboxRemoval.settled(grant,row:row,now:grant.issued+3_599_999))
+        #expect(DropboxRemoval.settled(grant,row:row,now:grant.issued+3_600_000))
+        #expect(!DropboxRemoval.settled(grant,row:row,now:grant.issued-1))
+        let adapter = DropboxRemoval(binding:mock.binding,oauth:oauth,http:http,grants:{[grant]},clock:{grant.issued+3_600_000})
+        adapter.active = { true }
+        let action = SubmissionActions(source:source,authority:adapter)
+        _ = try await action.preview(item.id,report:history)
+        #expect(await http.deletes.isEmpty)
+        await http.configure(mode)
+        if mode == .normal {
+            try await action.confirm(item.id)
+            #expect(await http.deletes == files.map(\.path))
+        } else {
+            do { try await action.confirm(item.id); Issue.record("unsafe success") } catch {}
+            let sent = await http.deletes.count
+            let expected = mode == .lostSecond ? 2 : (mode == .wrongFolder || mode == .replacement ? 0 : 1)
+            #expect(sent == expected)
+            if mode == .replacedSecond || mode == .lostSecond {
+                let record = try JSONDecoder().decode(Journal.self,from:await store.operation(item.id))
+                #expect(record.confirmed == [files[0]] && record.liability == files[1].size)
+            }
+            if mode == .lost {
+                do { _ = try await action.reconcile(item.id); Issue.record("unearned credit") } catch ActionBlock.unknown {}
+                let log = try JSONDecoder().decode(Journal.self,from:await store.operation(item.id))
+                #expect(log.open && log.credit == 0)
+                #expect(await http.deletes.count == 1)
+            }
+        }
+    }
+}
+
+@Test func cleanupTransportIsolation() async throws {
+    // All of these must fail before URLSession construction, even with networking denied.
+    for (transport, endpoint) in [
+        (HTTPS(), "https://api.dropboxapi.com/2/files/delete_v2"),
+        (HTTPS(invitations: true), "https://api.dropboxapi.com/2/files/delete_v2"),
+        (HTTPS(cleanup: true), "https://api.dropboxapi.com/2/files/delete_batch"),
+        (HTTPS(cleanup: true), "https://api.dropboxapi.com/2/files/permanently_delete"),
+        (HTTPS(cleanup: true), "https://api.dropboxapi.com/2/files/delete_v2?extra=true"),
+        (HTTPS(cleanup: true), "https://api.dropboxapi.com/2/files/list_folder"),
+        (HTTPS(cleanup: true), "https://content.dropboxapi.com/2/files/download")
+    ] {
+        var request = URLRequest(url: URL(string: endpoint)!)
+        request.httpMethod = "POST"
+        await #expect(throws: SyncError.invalid) { try await transport.send(request, limit: 256) }
+    }
+    let vault = Memory(), http = Script()
+    let oauth = try OAuth(client: "fixture", account: "sample", redirect: callback,
+                          secrets: vault, http: http, cleanup: true)
+    for scope in ["files.content.read files.metadata.read", "files.content.write",
+                  "files.content.write files.metadata.read sharing.write"] {
+        let url = try await oauth.begin()
+        let state = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "state" }?.value)
+        await http.add([reply(200, """
+            {"access_token":"fake","refresh_token":"never","account_id":"sample","scope":"\(scope)","expires_in":3600}
+            """)])
+        let returned = URL(string: "test-inbox://callback?code=fake&state=" + state)!
+        await #expect(throws: SyncError.authorization) { try await oauth.complete(returned) }
+        #expect(vault.read() == nil)
+    }
+}

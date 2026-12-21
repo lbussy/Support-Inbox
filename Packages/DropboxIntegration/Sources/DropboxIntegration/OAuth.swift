@@ -75,11 +75,16 @@ actor OAuth {
         let expires_in: Int
     }
 
-    private static let scopes = ["files.content.read", "files.metadata.read"]
+    private let scopes: [String]
+    nonisolated let cleanup: Bool
     private let client, account, redirect: String
 
     nonisolated func matches(_ binding: ReaderBinding) -> Bool {
-        client == binding.client && account == binding.account
+        !cleanup && client == binding.client && account == binding.account
+    }
+
+    nonisolated func cleanupMatches(_ binding: ReaderBinding) -> Bool {
+        cleanup && client == binding.client && account == binding.account
     }
 
     private let secrets: any Secrets
@@ -90,13 +95,15 @@ actor OAuth {
     private var exchanging = false
     private var requiresAuthorization = false
 
-    init(client: String, account: String, redirect: URL, secrets: any Secrets, http: any HTTP) throws {
+    init(client: String, account: String, redirect: URL, secrets: any Secrets, http: any HTTP, cleanup: Bool = false) throws {
         guard client.wire(128), account.wire(128), let scheme = redirect.scheme,
               !["file", "data"].contains(scheme.lowercased()),
               scheme.lowercased() != "http" || redirect.absoluteString == LoopbackCallback.redirect.absoluteString,
               redirect.host != nil,
               redirect.query == nil, redirect.fragment == nil, redirect.user == nil, redirect.password == nil
         else { throw SyncError.invalid }
+        self.cleanup = cleanup
+        scopes = [cleanup ? "files.content.write" : "files.content.read", "files.metadata.read"]
         self.client = client
         self.account = account
         self.redirect = redirect.absoluteString
@@ -128,7 +135,7 @@ actor OAuth {
         let verifier = try random(), state = try random()
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).url64
         let query = form(["client_id": client, "response_type": "code", "token_access_type": "offline",
-                          "redirect_uri": redirect, "state": state, "scope": Self.scopes.joined(separator: " "),
+                          "redirect_uri": redirect, "state": state, "scope": scopes.joined(separator: " "),
                           "code_challenge": challenge, "code_challenge_method": "S256"])
         guard let url = URL(string: "https://www.dropbox.com/oauth2/authorize?" + query) else { throw SyncError.invalid }
         pending = (state, verifier, .now + .seconds(300))
@@ -231,7 +238,7 @@ actor OAuth {
               tokens.scope != nil || !initial else { throw SyncError.authorization }
         if let scope = tokens.scope {
             let granted = Set(scope.split(separator: " ").map(String.init))
-            guard granted == Set(Self.scopes) else { throw SyncError.authorization }
+            guard granted == Set(scopes) else { throw SyncError.authorization }
         }
         if let token = tokens.refresh_token {
             guard token.wire(8192) else { throw SyncError.authorization }

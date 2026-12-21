@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import OSLog
 import IntakeCore
+import DropboxIntegration
 import InboxSamples
 
 @main
@@ -102,6 +103,24 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let event = NSAppleEventManager.shared().currentAppleEvent
         let atLogin = event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
         finishLaunch(atLogin: atLogin)
+        if let pending = routes.start() { navigate(pending) }
+    }
+
+    private var routes = SubmissionRoutes()
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard inbox == nil, !CommandLine.arguments.contains("--shell-check") else { return }
+        if let route = routes.receive(urls) { navigate(route) }
+    }
+
+    private func navigate(_ text: String) {
+        guard lockFD >= 0, inbox == nil else { return }
+        showInbox()
+        guard mainWindow?.attachedSheet == nil, !inspector.busy, dropbox.destination == nil else {
+            dropbox.actionMessage = "Finish the current task and open the link again."
+            return
+        }
+        dropbox.follow(text)
     }
 
     func finishLaunch(atLogin: Bool) {
@@ -326,4 +345,25 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         else { dropbox.checkBeta() }
     }
     @objc func quit() { NSApp.terminate(nil) }
+}
+
+// A launch may deliver its URL before the single-instance lock and reader exist.
+// Keep only the latest bounded locator. Never queue an executable command.
+struct SubmissionRoutes {
+    private var ready = false
+    private var pending: String?
+
+    mutating func receive(_ urls: [URL]) -> String? {
+        let raw = urls.count == 1 ? urls[0].absoluteString : ""
+        let value = raw.utf8.count <= 128 ? raw : ""
+        if ready { return value }
+        pending = value
+        return nil
+    }
+
+    mutating func start() -> String? {
+        ready = true
+        defer { pending = nil }
+        return pending
+    }
 }

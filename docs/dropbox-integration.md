@@ -1,5 +1,7 @@
 # Read-only Dropbox intake
 
+The [manual cleanup grant](decisions/ADR-015.md) has separate PKCE state, token storage, scopes, and endpoint restrictions. The reader below stays read-only. See [submission actions](maintenance.md#submission-actions-on-this-mac) for setup and recovery.
+
 The WsprryPi reader also pairs flat `/Incoming/<issue>-<uuid>.tar.gz.age` and .receipt.json siblings by their common stem. The qualification root is /_Qualification/Incoming/. The UUID identifies a pair, not the receipt artifact. These pairs lack an authenticated declaration and remain for manual review. All local size and integrity checks still apply.
 
 ## Selected target

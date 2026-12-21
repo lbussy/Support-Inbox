@@ -1507,6 +1507,8 @@ These are review intervals. They do not authorize automatic deletion.
 
 ## 17.2 Remote deletion prerequisites
 
+For manual WsprryPi removal apply [ADR-015](decisions/ADR-015.md), including the one-hour issuance rule, path and revision checks, and inventory reconciliation. No elapsed time authorizes deletion.
+
 Before deleting a remote submission, require:
 
 - Correct project and object identity.
@@ -2512,7 +2514,7 @@ Initial proposed records:
 | ADR-012 | QRSSMac receipt schema | Open |
 | ADR-013 | Dropbox application and permission boundaries | [Temporary WsprryPi grants verified](decisions/ADR-013.md) |
 | ADR-014 | Archive inspection isolation | Open |
-| ADR-015 | Maintenance and remote deletion authority | Open |
+| ADR-015 | Maintenance and remote deletion authority | Selected |
 | ADR-016 | macOS signing and distribution | Open |
 | ADR-017 | Repository software license | Owner decision |
 | ADR-018 | GitHub integration | Deferred |

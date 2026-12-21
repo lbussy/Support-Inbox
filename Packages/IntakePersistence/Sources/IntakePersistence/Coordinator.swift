@@ -511,3 +511,12 @@ extension Coordinator {
         }
     }
 }
+
+extension Coordinator {
+    public func operationRecords() throws -> [Data] {
+        try db.run("SELECT body FROM maintenance_operations").map {
+            guard let bytes = Data(base64Encoded: $0[0]) else { throw StoreError.schema }
+            return bytes
+        }
+    }
+}

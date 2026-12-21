@@ -3,6 +3,11 @@ import DropboxIntegration
 
 @MainActor @Observable
 final class DropboxStatus {
+    var destination: ReviewDestination?
+    var actionMessage = ""
+    private var navigation = UUID()
+    private(set) var scanID = UUID()
+    private(set) var folder: SyncFolder?
     private let root: URL
     private var source: Discovery?
     private var task: Task<Void, Never>?
@@ -26,6 +31,8 @@ final class DropboxStatus {
         guard let binding else { return !unavailable }
         guard defaults.dictionary(forKey: "WsprryPiBetaReader") as? [String: String] == binding else {
             alerts?.invalidate()
+            destination = nil
+            folder = nil
             reader = nil
             unavailable = true
             self.binding = nil
@@ -102,7 +109,23 @@ final class DropboxStatus {
         pinDetails = invitationsByStem.compactMapValues { records[$0] }
     }
 
-    var working: Bool { betaTask != nil }
+    private(set) var granting = false
+    var working: Bool { betaTask != nil || granting }
+
+    func configureCleanup(_ reader: BetaReader, forget: Bool) {
+        guard canCheck, validateBinding(), self.reader?.namespace == reader.namespace else { return }
+        granting = true
+        Task {
+            defer { granting = false }
+            do {
+                try await reader.cleanupGrant(forget: forget) { url in
+                    guard NSWorkspace.shared.open(url) else { throw SyncError.authorization }
+                }
+                guard validateBinding() else { return }
+                betaMessage = forget ? "Local cleanup grant removed." : "Cleanup authorized separately."
+            } catch { betaMessage = "Could not change cleanup access. Check the Dropbox account and permissions." }
+        }
+    }
     var monitoring: Bool { timer != nil }
 
     func prepareBeta() {
@@ -122,6 +145,13 @@ final class DropboxStatus {
         else { unavailable = true; betaMessage = "Check the reader configuration and local storage."; return }
         binding = ["app": app, "account": account, "incoming": folder]
         reader = value
+        value.configureCleanupGuard { [weak self] in
+            guard let self else { return false }
+            return self.validateBinding() && !self.working && !self.demo
+        }
+        if let data = defaults.data(forKey: "LocalIncoming." + value.namespace) {
+            self.folder = try? JSONDecoder().decode(SyncFolder.self, from: data)
+        }
         Task {
             if let report = try? await value.maintenance(), reader?.namespace == value.namespace { updateNotice(report) }
         }
@@ -157,8 +187,9 @@ final class DropboxStatus {
         if monitoring { checkBeta() }
     }
 
-    func checkBeta(connect: Bool = false, forget: Bool = false) {
+    func checkBeta(connect: Bool = false, forget: Bool = false, resume: Bool = true) {
         guard canCheck, validateBinding() else { return }
+        scanID = UUID()
         let revision = pauseRevision
         candidates = []
         pinDetails = [:]
@@ -216,7 +247,7 @@ final class DropboxStatus {
                         }
                     }
                 }
-                if !monitoring && revision == pauseRevision {
+                if resume && !monitoring && revision == pauseRevision {
                     if let reader { startTimer(reader.namespace) }
                     #if DEBUG
                     if simulatedCheck != nil { startTimer("offline-shell") }
@@ -292,6 +323,50 @@ final class DropboxStatus {
         return result
     }
 
+    func follow(_ text: String) {
+        guard let reader else { actionMessage = ActionBlock.unavailable.message; return }
+        Task {
+            await resolveLink(text) {
+                let report = try await reader.maintenance()
+                guard self.reader?.namespace == reader.namespace else { throw ActionBlock.unavailable }
+                return report
+            }
+        }
+    }
+
+    func resolveLink(_ text: String, history: () async throws -> MaintenanceReport) async {
+        let nonce = UUID()
+        navigation = nonce
+        guard !demo, destination == nil, !reviewBusy(), validateBinding(),
+              let token = SubmissionLinkToken(text) else {
+            actionMessage = ActionBlock.unavailable.message
+            return
+        }
+        let id = try? await history().resolve(token)
+        guard navigation == nonce, destination == nil, validateBinding(), !reviewBusy() else { return }
+        guard let id else { actionMessage = ActionBlock.unavailable.message; return }
+        actionMessage = ""
+        destination = ReviewDestination(target: id, token: token)
+    }
+
+    func chooseFolder(for reader: BetaReader, forget: Bool = false) {
+        guard !demo, validateBinding(), self.reader?.namespace == reader.namespace else { return }
+        let key = "LocalIncoming." + reader.namespace
+        if forget { defaults.removeObject(forKey: key); folder = nil; return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.resolvesAliases = false
+        panel.message = "Choose the synced WsprryPi Incoming folder. Your selection identifies the trusted sync directory for this reader."
+        guard panel.runModal() == .OK, let url = panel.url, validateBinding(), self.reader?.namespace == reader.namespace else { return }
+        do {
+            let choice = try SyncFolder(url, namespace: reader.namespace)
+            defaults.set(try JSONEncoder().encode(choice), forKey: key)
+            folder = choice
+        } catch { betaMessage = "Choose a local Incoming folder without aliases or redirects." }
+    }
+
     func review(_ item: DirectCandidate) {
         guard !demo, !working, !reviewBusy(), validateBinding(), let current = candidates.first(where: {
             $0.id == item.id && $0.stem == item.stem
@@ -349,6 +424,20 @@ struct DropboxAccounts: View {
                                 Text("This stops monitoring and removes the local token. Downloads and Dropbox permissions remain unchanged.")
                             }
                     }.disabled(status.working || status.unavailable)
+                    if let reader = status.reader {
+                        HStack {
+                            Button(status.folder == nil ? "Choose Incoming…" : "Replace Incoming…") { status.chooseFolder(for: reader) }
+                            if status.folder != nil { Button("Forget Folder") { status.chooseFolder(for: reader, forget: true) } }
+                        }
+                        Text("Choose the original synced directory. Changes in Finder can sync to other devices.").font(.callout)
+                    }
+                    if let reader = status.reader {
+                        Text("Cleanup uses a separate Dropbox write grant. The inbox reader remains read-only.").font(.callout)
+                        HStack {
+                            Button("Authorize Cleanup…") { status.configureCleanup(reader, forget: false) }
+                            Button("Forget Cleanup Grant") { status.configureCleanup(reader, forget: true) }
+                        }.disabled(!status.canCheck)
+                    }
                     if status.observationFailed {
                         Label("Incomplete storage scan. Previous totals may be stale.", systemImage: "exclamationmark.triangle")
                     }

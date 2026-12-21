@@ -305,6 +305,25 @@ extension Application {
         relaunched.simulatedCheck = { fatalError("Unexpected paused scan") }
         relaunched.prepareBeta()
         precondition(!relaunched.monitoring && !relaunched.working)
+        let history = MaintenanceReport.fixture()
+        let keyURL = try! history.link(for: history.rows[0].id)
+        let url = URL(string: keyURL.text)!
+        var routes = SubmissionRoutes()
+        precondition(routes.receive([url]) == nil)
+        precondition(routes.receive([url]) == nil)
+        let cold = routes.start()
+        precondition(cold == keyURL.text && routes.start() == nil)
+        precondition(routes.receive([url, url]) == "")
+        await relaunched.resolveLink(cold!) { history }
+        precondition(relaunched.destination?.target == history.rows[0].id)
+        let sheet = relaunched.destination?.id
+        await relaunched.resolveLink(routes.receive([url])!) { fatalError("Retargeted open review") }
+        precondition(sheet == relaunched.destination?.id && !relaunched.monitoring && !relaunched.working)
+        relaunched.destination = nil
+        await relaunched.resolveLink(keyURL.text + "?delete") { fatalError("Parsed command") }
+        await relaunched.resolveLink(keyURL.text) { MaintenanceReport.fixture() }
+        precondition(relaunched.destination == nil)
+        await demo.resolveLink(keyURL.text) { fatalError("Demo accessed local history") }
         live.showInbox()
         try! await capture(window, "live-dark", .darkAqua, size: NSSize(width: 570, height: 330))
         let maintenance = NSWindow(contentViewController: NSHostingController(rootView: MaintenanceView(status: status, reader: nil)))
@@ -313,6 +332,9 @@ extension Application {
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             try! await capture(maintenance, appearance == .aqua ? "maintenance" : "maintenance-dark", appearance, size: NSSize(width: 510, height: 540))
             precondition(hasLabel(maintenance, label: "WsprryPi maintenance"))
+            for label in ["Copy Link", "Show in Finder", "Delete from Dropbox…"] {
+                precondition(hasLabel(maintenance, label: label), "Missing accessible action")
+            }
         }
         maintenance.close()
         response = .more

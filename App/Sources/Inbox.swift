@@ -214,14 +214,47 @@ struct InboxRow: Identifiable {
     }
 }
 
+struct ReviewDestination: Identifiable {
+    let id = UUID()
+    var target: UUID?
+    var token: SubmissionLinkToken?
+    var deletion = false
+}
+
 struct LiveInbox: View {
-    @State private var maintaining = false
-    let status: DropboxStatus
+    @Bindable var status: DropboxStatus
     let importFile: () -> Void
     let settings: () -> Void
     @State private var query = ""
     @State private var selection: UUID?
     @State private var order = [KeyPathComparator(\InboxRow.inboxTitle)]
+
+    @ViewBuilder private func commands(_ id: UUID) -> some View {
+        Button("Review in Maintenance…") { review(id, deletion: false) }
+        Button("Copy Link") { perform(id, reveal: false) }.keyboardShortcut("c", modifiers: [.command,.shift])
+        Button("Show in Finder") { perform(id, reveal: true) }.keyboardShortcut("r", modifiers: [.command,.shift])
+        Button("Delete from Dropbox…") { review(id, deletion: true) }
+    }
+
+    private func review(_ id: UUID, deletion: Bool) {
+        guard id == selection, status.candidates.contains(where: { $0.id == id }), !status.demo,
+              status.validateBinding(), status.reader != nil, status.destination == nil else { return }
+        status.destination = ReviewDestination(target: id, deletion: deletion)
+    }
+
+    private func perform(_ id: UUID, reveal: Bool) {
+        guard let reader = status.reader, !status.demo, status.validateBinding() else { return }
+        let scan = status.scanID
+        Task {
+            do {
+                let report = try await reader.maintenance()
+                status.actionMessage = await status.perform(id, report, reader: reader, reveal: reveal) {
+                    selection == id && status.scanID == scan && status.destination == nil &&
+                    rows.contains(where: { $0.id == id })
+                }
+            } catch { status.actionMessage = ActionBlock.unavailable.message }
+        }
+    }
 
     private var rows: [InboxRow] {
         status.candidates.map { InboxRow($0, details: status.pinDetails) }.filter {
@@ -279,6 +312,10 @@ struct LiveInbox: View {
                 }
                 .contextMenu(forSelectionType: UUID.self) { ids in
                     if let item = rows.first(where: { ids.contains($0.id) }) {
+                        if ids.count == 1, selection == item.id {
+                            commands(item.id)
+                            Divider()
+                        }
                         Button("Inspect Submission…") { status.review(item.candidate) }.disabled(status.reviewBusy())
                         if !item.links.isEmpty {
                             Divider()
@@ -291,7 +328,10 @@ struct LiveInbox: View {
                     if let item = rows.first(where: { ids.contains($0.id) }) { status.review(item.candidate) }
                 }
                 HStack {
-                    Text(status.reviewBusy() ? "Inspection in progress…" : status.betaMessage)
+                    Text(status.reviewBusy() ? "Inspection in progress…" : status.betaMessage).lineLimit(2)
+                    if let selection, rows.contains(where: { $0.id == selection }) {
+                        Menu("Actions") { commands(selection) }.fixedSize().accessibilityLabel("Submission actions")
+                    }
                     Spacer()
                     Button("Inspect Submission…") {
                         if let item = rows.first(where: { $0.id == selection }) { status.review(item.candidate) }
@@ -304,18 +344,24 @@ struct LiveInbox: View {
             HStack {
                 if status.working { ProgressView().controlSize(.small) }
                 if !status.candidates.isEmpty { Text("\(rows.count) of \(status.candidates.count)") }
-                Button(status.maintenanceAttention > 0 ? "Maintenance (\(status.maintenanceAttention))…" : "Maintenance…") { maintaining = true }
+                Button(status.maintenanceAttention > 0 ? "Maintenance (\(status.maintenanceAttention))…" : "Maintenance…") { status.destination = ReviewDestination() }
                     .disabled(status.reader == nil || status.demo)
-                    .sheet(isPresented: $maintaining) {
-                        if let reader = status.reader { MaintenanceView(status: status, reader: reader) }
-                    }
+
                 Text(status.monitorLabel)
                 Spacer()
                 Text(status.lastCheckLabel)
             }.font(.callout).padding(12)
         }
+        .sheet(item: $status.destination) { request in
+            if let reader = status.reader { MaintenanceView(status: status, reader: reader, request: request) }
+        }
+        .safeAreaInset(edge: .top) {
+            if !status.actionMessage.isEmpty {
+                Button(status.actionMessage + "  ×") { status.actionMessage = "" }.padding(8)
+            }
+        }
         .frame(minWidth: 570, minHeight: 330)
-        .onChange(of: query) { selection = nil }
+        .onChange(of: query) { selection = nil; status.actionMessage = "" }
         .onChange(of: status.candidates.map(\.id)) {
             if !status.working && !rows.contains(where: { $0.id == selection }) { selection = nil }
         }
@@ -325,7 +371,16 @@ struct LiveInbox: View {
 struct MaintenanceView: View {
     let status: DropboxStatus
     let reader: BetaReader?
-    init(status: DropboxStatus, reader: BetaReader?) {
+    let request: ReviewDestination
+    @State private var reviewing: UUID?
+    @State private var engine: SubmissionActions?
+    @State private var proposed: Int?
+    @State private var confirmation = false
+    @State private var checkingRemoval = false
+
+    init(status: DropboxStatus, reader: BetaReader?, request: ReviewDestination = ReviewDestination()) {
+        self.request = request
+        _selection = State(initialValue: request.target)
         self.status = status
         self.reader = reader
         #if DEBUG
@@ -354,6 +409,11 @@ struct MaintenanceView: View {
                 dismiss()
                 return
             }
+            if report == nil, let token = request.token, (try? next.resolve(token)) != request.target {
+                selection = nil
+                self.error = ActionBlock.unavailable.message
+                return
+            }
             report = next
             status.updateNotice(next)
         } catch {
@@ -362,7 +422,78 @@ struct MaintenanceView: View {
         }
     }
 
+    private func resetReview() {
+        engine?.cancel()
+        engine = nil
+        proposed = nil
+        reviewing = nil
+        checkingRemoval = false
+        confirmation = false
+    }
+
+    private func preview(_ id: UUID, _ report: MaintenanceReport) {
+        guard let reader, selection == id, !saving, status.validateBinding() else { return }
+        resetReview()
+        reviewing = id
+        checkingRemoval = true
+        error = ""
+        let action = reader.actions()
+        engine = action
+        Task {
+            do {
+                let bytes = try await action.preview(id, report: report)
+                if engine === action, status.validateBinding() { checkingRemoval = false; proposed = bytes }
+            } catch {
+                if engine === action {
+                    checkingRemoval = false
+                    self.error = (error as? ActionBlock)?.message ?? ActionBlock.mismatch.message
+                }
+            }
+        }
+    }
+
+    private func reconcile(_ id: UUID) {
+        guard let reader, status.validateBinding(), !saving, selection == id else { return }
+        resetReview()
+        saving = true
+        Task {
+            defer { saving = false }
+            do { error = try await reader.actions().reconcile(id) }
+            catch { self.error = (error as? ActionBlock)?.message ?? "Unable to reconcile. Keep both files." }
+            await refresh()
+        }
+    }
+
+    private func confirm() {
+        guard let id = reviewing, id == selection, let engine, proposed != nil, !saving, status.validateBinding() else { return }
+        saving = true
+        Task {
+            defer { saving = false; resetReview() }
+            do {
+                try await engine.confirm(id)
+                error = "Dropbox confirmed removal. Local archive retained. Check the inbox for current usage."
+                status.checkBeta(resume: false)
+            }
+            catch {
+                self.error = "Removal stopped. Reconcile the operation before continuing."
+                status.checkBeta(resume: false)
+            }
+            await refresh()
+        }
+    }
+
+    private func perform(_ id: UUID, _ report: MaintenanceReport, reveal: Bool) {
+        guard let reader, !saving else { return }
+        let scan = status.scanID
+        Task {
+            error = await status.perform(id, report, reader: reader, reveal: reveal) {
+                selection == id && scan == status.scanID && status.destination?.id == request.id
+            }
+        }
+    }
+
     func apply(_ action: ReviewAction, _ row: ReviewRow) {
+        resetReview()
         guard !saving, let reader, let report, status.validateBinding() else { return }
         saving = true
         error = ""
@@ -378,7 +509,7 @@ struct MaintenanceView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("WsprryPi maintenance").font(.title2.bold()).accessibilityLabel("WsprryPi maintenance")
-            Text("Remote removal unavailable · 0 bytes proposed locally or remotely.")
+            Text("Dropbox removal requires separate approval. The local archive stays on this Mac.")
             if let report {
                 Text(report.summary).font(.callout).foregroundStyle(.secondary)
                 List(report.rows, selection: $selection) { row in
@@ -394,8 +525,28 @@ struct MaintenanceView: View {
                                 .headline)
                             Text("Direct upload · Inspection " + row.check.rawValue)
                             Text("Untrusted diagnostic content. Decisions never grant access to files.").font(.callout)
+                            if row.complete {
+                                HStack {
+                                    Button("Copy Link") { perform(row.id, report, reveal: false) }
+                                        .keyboardShortcut("c", modifiers: [.command,.shift])
+                                        .help("Copy a local reference for this Mac. Clipboard sync may carry it elsewhere.")
+                                    Button("Show in Finder") { perform(row.id, report, reveal: true) }
+                                        .keyboardShortcut("r", modifiers: [.command,.shift])
+                                        .disabled(!row.current || row.check == .quarantine)
+                                    Button("Delete from Dropbox…") { preview(row.id, report) }
+                                }
+                            }
                             ForEach(row.details, id: \.self) { Text($0).monospacedDigit() }
                             Text(row.reason)
+                            if row.complete && reviewing == row.id {
+                                    Text("Synced originals may disappear on all devices. The local archive stays. Quota recovery is unconfirmed.")
+                                    if let proposed {
+                                        Button("Review removal of \(proposed) bytes…") { confirmation = true }
+                                    } else if checkingRemoval {
+                                        ProgressView("Checking Dropbox…").controlSize(.small)
+                                    }
+                                    Button("Reconcile Previous Removal") { reconcile(row.id) }
+                            }
                             if row.complete {
                                 Text("Potential remote savings if eligible: " + String(row.potentialBytes) + " bytes · Local savings: 0 bytes")
                             }
@@ -440,14 +591,58 @@ struct MaintenanceView: View {
             if !error.isEmpty { Text(error) }
             HStack {
                 Button("Refresh") {
+                    resetReview()
                     error = ""
                     Task { await refresh() }
                 }
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-        }.disabled(saving).padding(18).frame(width: 510, height: 540)
-            .task { await refresh() }
-            .onChange(of: status.lastCheck) { Task { await refresh() } }
+        }.interactiveDismissDisabled(saving).disabled(saving).padding(18).frame(width: 510, height: 540)
+            .task {
+                await refresh()
+                if request.deletion, let selection, let report { preview(selection, report) }
+            }
+            .onChange(of: selection) { resetReview(); error = "" }
+            .onChange(of: status.scanID) { resetReview() }
+            .onChange(of: confirmation) { if !confirmation && !saving { resetReview() } }
+            .onDisappear { resetReview() }
+            .alert("Remove these exact Dropbox originals?", isPresented: $confirmation) {
+                Button("Delete from Dropbox", role: .destructive) { confirm() }
+                Button("Cancel", role: .cancel) { resetReview() }
+            } message: {
+                if let row = report?.rows.first(where: { $0.id == reviewing }), let proposed, let engine {
+                    Text((["WsprryPi", row.reference, row.decision.rawValue] + engine.intendedMembers + ["\(proposed) bytes · Keep local archive. Synced originals may disappear on other devices."]).joined(separator: "\n"))
+                }
+            }
+            .onChange(of: status.lastCheck) { resetReview(); Task { await refresh() } }
+    }
+}
+
+extension DropboxStatus {
+    func perform(_ id: UUID, _ report: MaintenanceReport, reader: BetaReader, reveal: Bool,
+                 valid: () -> Bool) async -> String {
+        let choice = folder
+        func current() -> Bool {
+            !demo && validateBinding() && self.reader?.namespace == reader.namespace && valid() &&
+                (!reveal || (choice == folder && !working && !failed && candidates.contains(where: { $0.id == id })))
+        }
+        guard current() else { return ActionBlock.unavailable.message }
+        do {
+            let action = reader.actions()
+            if reveal {
+                guard choice != nil else { return "Choose the synced Incoming folder in Accounts first." }
+                try await action.reveal(id, report: report, folder: choice, valid: current) {
+                    NSWorkspace.shared.activateFileViewerSelecting($0)
+                }
+                return "Finder selection requested."
+            }
+            try await action.copy(id, report: report, valid: current) {
+                let board = NSPasteboard.general
+                board.clearContents()
+                return board.setString($0, forType: .string)
+            }
+            return "Local link copied. Clipboard sync may carry it elsewhere."
+        } catch { return (error as? ActionBlock)?.message ?? ActionBlock.unavailable.message }
     }
 }

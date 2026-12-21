@@ -131,6 +131,8 @@ public actor Discovery {
     private let store: Coordinator
     private var clock: @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) }
     private var busy = false
+    private var editing = 0
+    private var dispatching = false
     private var refreshed = false
     private var completedDirect = Set<UUID>()
 
@@ -162,7 +164,7 @@ public actor Discovery {
     }
 
     public func sync(_ project: Project) async -> SyncStatus {
-        guard !busy else { return .checking }
+        guard !busy, !dispatching else { return .checking }
         busy = true
         refreshed = false
         completedDirect.removeAll()
@@ -373,11 +375,19 @@ public struct DirectSnapshot: Sendable {
 public struct BetaReader: Sendable {
     let client: Client
     private let source: Discovery
+    let removal: DropboxRemoval
 
-    public init(root: URL, app: String, account: String, incoming: String) throws {
+    @MainActor public init(root: URL, app: String, account: String, incoming: String) throws {
         guard incoming.hasPrefix("id:"), account.hasPrefix("dbid:") else { throw SyncError.invalid }
         client = try Client.development(clientID: app, accountID: account, project: .wsprrypi,
                                         environment: .intake, folderID: incoming)
+        let http = HTTPS(cleanup: true)
+        let grant = try OAuth(client: app, account: account, redirect: LoopbackCallback.redirect,
+            secrets: Keychain(app: "beta.login.cleanup", account: client.binding.namespace, loginOnly: true),
+            http: http, cleanup: true)
+        let ledger = InvitationClient(http: HTTPS(invitations: true),
+            secrets: Keychain(app: "invitation.status", account: client.binding.namespace, loginOnly: true))
+        removal = DropboxRemoval(binding: client.binding, oauth: grant, http: http, grants: { try await ledger.grants() })
         let directory = root.appendingPathComponent("Support Inbox Beta " + client.binding.namespace)
         source = try Discovery(provider: client, store: Coordinator(root: directory))
     }
@@ -485,7 +495,7 @@ public struct ReviewRow: Identifiable, Codable, Sendable, Equatable {
         if decision == .active || decision == .kept { return "Active case. Keep both files." }
         if !archived { return "Required local archive outstanding." }
         if check != .passed && decision != .rejected { return "Local checks outstanding." }
-        return "Upload closure and conditional removal unconfirmed."
+        return "Review the grant age and current Dropbox revisions before removal."
     }
 }
 
@@ -526,10 +536,13 @@ public struct MaintenanceReport: Sendable {
         public static func fixture() -> Self {
             let stem = "42-" + UUID().uuidString.lowercased()
             let entry = Entry(
-                tag: "file", path: "/Incoming/" + stem + ".receipt.json", id: "id:fixture", revision: "r", size: 256)
-            let row = ReviewRow(id: UUID(), stem: stem, pair: nil, single: entry, first: 100, last: 100)
+                tag: "file", path: "/Incoming/" + stem + ".receipt.json", id: "id:fixture", revision: "r", hash: String(repeating: "1", count: 64), size: 256)
+            let cipher = Entry(tag: "file", path: "/Incoming/" + stem + ".tar.gz.age", id: "id:cipher",
+                               revision: "c", hash: String(repeating: "2", count: 64), size: 4096)
+            let pair = Pair(receipt: entry, ciphertext: cipher, generation: 1, localReceipt: UUID(), identity: UUID(), artifact: UUID())
+            let row = ReviewRow(id: pair.identity, stem: stem, pair: pair, single: nil, first: 100, last: 100)
             return Self(
-                rows: [row], days: 90, now: 1_500_000, summary: "1 needs review · 1 protected", attention: 1,
+                rows: [row], days: 90, now: 1_500_000, summary: "1 protected · 4,352 bytes observed", attention: 0,
                 completeScan: true, revision: UUID(), generation: 1, before: Data(), namespace: "fixture")
         }
     #endif
@@ -587,6 +600,9 @@ extension Discovery {
         _ item: DirectCandidate, report: MaintenanceReport? = nil, hashes: [String] = [],
         update: (inout ReviewRow, inout Int) throws -> Void
     ) async throws {
+        guard !dispatching else { throw SyncError.busy }
+        editing += 1
+        defer { editing -= 1 }
         let (generation, state) = try await load(.wsprrypi)
         let (before, old) = try await ledger(state)
         if let report {
@@ -691,4 +707,23 @@ extension BetaReader {
     public func inspected(_ item: DirectCandidate, copy: DirectSnapshot, result: InspectionReport?) async throws {
         try await source.inspected(item, copy: copy, result: result)
     }
+}
+
+extension Discovery {
+    func actionStore() -> Coordinator { store }
+
+    // Hold the same discovery fence across the last local check and conditional dispatch.
+    func dispatch(_ plan: Plan, perform: @MainActor @Sendable () async throws -> Bool) async throws -> Bool {
+        guard !busy, !dispatching, editing == 0 else { throw SyncError.busy }
+        dispatching = true
+        defer { dispatching = false }
+        let report = try await maintenance()
+        guard report.completeScan, report.namespace == plan.scope, report.generation == plan.generation,
+              report.revision == plan.revision, report.rows.contains(plan.row) else { throw SyncError.changed }
+        return try await perform()
+    }
+}
+
+extension BetaReader {
+    @MainActor public func actions() -> SubmissionActions { SubmissionActions(source: source, proof: ChosenFolder(), authority: removal) }
 }
