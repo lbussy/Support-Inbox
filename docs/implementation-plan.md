@@ -493,6 +493,8 @@ The proposed reservation lifetimes must be tested against slow upload connection
 
 **Current WsprryPi controlled beta.** Use a dedicated Dropbox App Folder for uploads and monitor its local copy on the Mac. Do not query account space, request quota grants, or gate submissions on a free-space floor. Daily and cumulative pair counters are historical. Preserve individual issue limits, single-use invitations, guessing protections, and local resource checks. If Dropbox rejects a write, report the failure, retain the local export, and reconcile any partial pair before retrying.
 
+**Future unrestricted public submissions.** If the maintainer decides to accept public submissions without a qualifying issue or a maintainer-issued PIN, complete [provider and Free-plan qualification](upload-qualification.md) before enabling that access. This prerequisite is outside the current release scope. The [controlled WsprryPi exceptions](decisions/ADR-027.md) do not extend to unrestricted intake.
+
 **Bounded public transport model only.** The following proposed allocations and ledger rules describe the offline design for unrestricted public intake. They do not establish reserved Dropbox capacity or authorize public intake.
 
 | Allocation | Proposed ceiling |

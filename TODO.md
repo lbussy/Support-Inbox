@@ -26,8 +26,4 @@
 
 - ▧ Phase 12 — Provision and qualify QRSSMac, integrate encrypted submissions, and verify isolation and limits during combined operation.
 
-### Deferred work
-
-- ▧ Complete [provider and Free-plan qualification](docs/upload-qualification.md) before enabling unrestricted public intake.
-
 [Roadmap](ROADMAP.md) · [Implementation plan](docs/implementation-plan.md)
