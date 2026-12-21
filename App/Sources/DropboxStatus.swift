@@ -312,7 +312,7 @@ struct DropboxAccounts: View {
                         Button("Inspect \(item.inboxTitle) · \(item.reference)") { status.review(item) }.disabled(status.reviewBusy())
                     }
                 } header: {
-                    Label("WsprryPi beta · Read only", systemImage: "tray.and.arrow.down")
+                    Label("WsprryPi · Read only", systemImage: "tray.and.arrow.down")
                 } footer: {
                     Text(status.unavailable ? "Monitoring is off." : status.monitoring ? "Checking every five minutes. Monitoring resumes at launch until paused." :
                         "Connect or check to start monitoring, including after restart.")
