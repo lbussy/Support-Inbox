@@ -16,10 +16,14 @@
 | 8.1 | ✅ | [WsprryPi controlled beta with issue and PIN submissions](docs/phase-8-1-10-gate-j.md#activation-result) |
 | 8.2 | ✅ | [Live WsprryPi inbox on macOS](docs/development.md#use-the-wsprrypi-inbox) |
 | 8.3 | ▧ | [Show one macOS pop-up when an inbox check detects new WsprryPi packets ready for inspection](docs/development/new-packet-notifications-prompt.md) |
-| 9 | ▧ | Integrate QRSSMac and verify project isolation and limits during combined operation. |
 | Before 10 | ✅ | [Permanent archive containment](docs/decisions/ADR-028.md) |
 | 10 | ▧ | [Retention, cleanup, and maintenance](docs/development/phase-10-prompt.md) |
+| 10.1 | ▧ | [Clean up engineering documentation and write a getting-started guide for prospective adopters](docs/implementation-plan.md#phase-101--documentation) |
 | 11 | ▧ | Release qualification |
+
+### Post-release
+
+- ▧ Phase 9 — Provision and qualify QRSSMac, integrate encrypted submissions, and verify isolation and limits during combined operation.
 
 ### Deferred work
 
