@@ -99,3 +99,77 @@ private func directory() throws -> URL {
     let other = try SyncFolder(folderURL, namespace: "other")
     await #expect(throws: SyncError.folderIdentity) { try await reader.check(other) }
 }
+
+@Test func localResolutionLifecycle() async throws {
+    let root = try directory()
+    let fm = FileManager.default
+    defer { try? fm.removeItem(at: root) }
+    let files = root.appendingPathComponent("Submissions")
+    try fm.createDirectory(at: files, withIntermediateDirectories: false)
+    let stem = "414-" + UUID().uuidString.lowercased()
+    let cipher = files.appendingPathComponent(stem + ".tar.gz.age")
+    let receipt = files.appendingPathComponent(stem + ".receipt.json")
+    let data = Data("fixture".utf8)
+    try data.write(to: receipt)
+    try data.write(to: cipher)
+
+    func seed() async throws -> (DirectCandidate, String) {
+        let reader = try BetaReader(root: root)
+        let folder = try SyncFolder(files, namespace: reader.namespace)
+        let item = try #require(try await reader.check(folder).1.first)
+        let pending = try await reader.maintenance()
+        await #expect(throws: SyncError.invalid) { try await reader.setResolved(true, for: item, report: pending) }
+        return (item, reader.namespace)
+    }
+    let (item, namespace) = try await seed()
+
+    // Simulate an existing inspection in this disposable ledger without real keys or decryption.
+    func inspectedFixture() async throws {
+        let store = try Coordinator(root: root.appendingPathComponent("Support Inbox Beta " + namespace))
+        let before = try await store.maintenance(.wsprrypi)
+        var ledger = try #require(try JSONSerialization.jsonObject(with: before) as? [String: Any])
+        var rows = try #require(ledger["rows"] as? [[String: Any]])
+        let index = try #require(rows.firstIndex { $0["id"] as? String == item.id.uuidString })
+        rows[index]["check"] = "passed"
+        ledger["rows"] = rows
+        let after = try JSONSerialization.data(withJSONObject: ledger)
+        try await store.saveMaintenance(.wsprrypi, generation: store.dropboxPage(.wsprrypi).generation,
+                                        change: MaintenanceChange(before, after))
+    }
+    try await inspectedFixture()
+
+    func resolveAndArchive() async throws {
+        let reader = try BetaReader(root: root)
+        let folder = try SyncFolder(files, namespace: namespace)
+        _ = try await reader.check(folder)
+        let report = try await reader.maintenance()
+        await #expect(throws: SyncError.invalid) { try await reader.setResolved(false, for: item, report: report) }
+        try await reader.setResolved(true, for: item, report: report)
+        await #expect(throws: SyncError.changed) { try await reader.setResolved(true, for: item, report: report) }
+        let resolved = try await reader.maintenance()
+        #expect(resolved.rows.first { $0.id == item.id }?.decision == .resolved)
+        await #expect(throws: SyncError.invalid) { try await reader.setResolved(true, for: item, report: resolved) }
+        try await reader.archive(item, report: resolved)
+    }
+    try await resolveAndArchive()
+    let reader = try BetaReader(root: root)
+    let folder = try SyncFolder(files, namespace: namespace)
+    _ = try await reader.check(folder)
+    let saved = try await reader.maintenance()
+    #expect(saved.rows.contains { $0.id == item.id && $0.inArchive && $0.decision == .resolved })
+    #expect(try Data(contentsOf: cipher) == data && Data(contentsOf: receipt) == data)
+    try Data("replacement".utf8).write(to: cipher)
+    let replacement = try #require(try await reader.check(folder).1.first)
+    #expect(replacement.id != item.id)
+    await #expect(throws: SyncError.changed) { try await reader.setResolved(false, for: item, report: saved) }
+    try await reader.setResolved(false, for: item, report: reader.maintenance())
+    let reopened = try await reader.maintenance()
+    #expect(reopened.rows.contains { $0.id == item.id && $0.inArchive && $0.check == .passed && $0.decision == .active && $0.resolved == nil })
+    #expect(reopened.rows.contains { $0.id == replacement.id && $0.check == .unchecked && $0.decision == .active })
+    let copy = try await reader.archived(item)
+    try await reader.inspected(item, copy: copy, result: nil)
+    let blocked = try await reader.maintenance()
+    for resolved in [true, false] {
+        await #expect(throws: SyncError.invalid) { try await reader.setResolved(resolved, for: item, report: blocked) }
+    }
+}

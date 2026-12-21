@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Mark as Resolved and Reopen to inspected submissions in Inbox and Archived. Pending and Quarantine remain automatic.
+
 - Live and demo now share the original split inbox. Project and status counts, received dates, and inspection details reflect the selected mailbox. The live toolbar switches between case and contact columns.
 - Delete in Archived now removes the private copy as well as matching originals, including support for deleting an orphaned private copy.
 - Archive now hides submissions from Inbox across folder checks and restarts. Restore to Inbox reverses the move while keeping the private copy.

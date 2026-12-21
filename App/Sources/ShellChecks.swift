@@ -75,6 +75,13 @@ extension Application {
             try! await capture(window, "empty", .aqua, size: NSSize(width: 820, height: 570))
             inbox.query = ""
             inbox.folder = .review
+            inbox.setResolved(true, for: "Case 492")
+            inbox.folder = .resolved
+            try! await capture(window, "resolved", .aqua, size: NSSize(width: 820, height: 570))
+            precondition(submissionTable(window.contentView!)?.numberOfRows == 2)
+            inbox.setResolved(false, for: "Case 492")
+            inbox.folder = .review
+            precondition(inbox.contents(.review).count == 3)
             inbox.moveSample("Case 492")
             inbox.showingArchive = true
             try! await capture(window, "demo-archive", .aqua, size: NSSize(width: 820, height: 570))
@@ -298,6 +305,8 @@ extension Application {
         emptyArchive.close()
         emptyArchive.contentViewController = nil
         status.showingArchive = false
+        status.setResolved(true, for: selected.id)
+        precondition(!status.working && status.records[selected.id]?.decision == .active)
         status.archive(selected.id)
         while status.working { await Task.yield() }
         precondition(status.archives.first?.id == selected.id && status.candidates.isEmpty)
@@ -334,6 +343,9 @@ extension Application {
         status.inboxControls.filter = .quarantine
         try await capture(library, "archive-quarantine", .darkAqua, size: NSSize(width: 820, height: 570))
         precondition(status.records[selected.id]?.check == .quarantine)
+        status.setResolved(true, for: selected.id)
+        status.setResolved(false, for: selected.id)
+        precondition(!status.working && status.records[selected.id]?.decision == .active)
         guard let quarantined = submissionTable(library.contentView!), quarantined.numberOfRows == 1
         else { fatalError("Expected exactly one quarantined submission") }
         quarantined.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
@@ -450,11 +462,11 @@ extension Application {
         book.records = [record]
         status.updateDetails(book, links: [follow.stem: invitation])
         let row = InboxRow(follow, details: status.pinDetails)
-        let passed = QueueRow(row, record: InboxRecord(first: 123, check: .passed, decision: .active))
+        let passed = QueueRow(row, record: InboxRecord(first: 123, check: .passed, decision: .active, canChangeResolution: true))
         precondition(passed.matches(.review) && passed.matches(.pi) && !passed.matches(.qr))
         precondition(passed.received == Date(timeIntervalSince1970: 123))
         precondition(passed.checks.map { $0.1 } == ["Matched", "Successful", "Passed"])
-        precondition(QueueRow(row, record: InboxRecord(first: 123, check: .passed, decision: .resolved)).matches(.resolved))
+        precondition(QueueRow(row, record: InboxRecord(first: 123, check: .passed, decision: .resolved, canChangeResolution: true)).matches(.resolved))
         precondition(QueueRow(row, record: nil).matches(.pending))
         precondition(row.inboxTitle == "PIN submission · #42" && row.person == "Alex Smith · K0ABC")
         precondition(row.links.map(\.id.absoluteString) == [

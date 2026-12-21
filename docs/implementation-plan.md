@@ -1438,7 +1438,7 @@ The initial implementation must preserve the maintainer's ability to review and 
 
 ## 17.1 Local archives
 
-Use Inbox for current arrivals and Archived for retained copies. Archive saves both files, leaves the originals in place, and hides the row from Inbox across checks and restarts. Restore to Inbox returns the matching current row without discarding its private copy. Preserve legacy history internally. Do not display a separate Maintenance window, case decisions, storage counters, or review deadlines. Never delete automatically.
+Use Inbox for current arrivals and Archived for retained copies. Archive saves both files, leaves the originals in place, and hides the row from Inbox across checks and restarts. Restore to Inbox returns the matching current row without discarding its private copy. Preserve legacy history internally. Allow Mark as Resolved and Reopen on inspected submissions in either mailbox. Keep Pending and Quarantine automatic. Do not display a separate Maintenance window, storage counters, or review deadlines. Never delete automatically.
 
 Copy Link copies the original encrypted file’s absolute `file://` URL. A link is independent of Support Inbox and stops working when that path disappears. Preserve inbound compatibility for exact historical application links.
 

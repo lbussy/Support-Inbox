@@ -6,6 +6,7 @@ struct InboxRecord {
     let first: Int64
     let check: LocalCheck
     let decision: CaseDecision
+    let canChangeResolution: Bool
 }
 
 @MainActor @Observable
@@ -149,7 +150,8 @@ final class DropboxStatus {
             guard load == archiveLoad, validateBinding(), self.reader?.namespace == reader.namespace else { return }
             records = Dictionary(uniqueKeysWithValues: report.rows.compactMap { row in
                 guard row.complete && (row.current || row.archived) else { return nil }
-                return (row.id, InboxRecord(first: row.first, check: row.check, decision: row.decision))
+                return (row.id, InboxRecord(first: row.first, check: row.check, decision: row.decision,
+                                            canChangeResolution: row.canChangeResolution))
             })
             let saved = report.rows.filter { $0.complete && $0.archived }
             savedItems = saved.map(\.candidate)
@@ -163,6 +165,28 @@ final class DropboxStatus {
             } else { archivedDetails = [:] }
             archiveError = false
         } catch { if load == archiveLoad { archiveError = true } }
+    }
+
+    func setResolved(_ resolved: Bool, for id: UUID) {
+        guard !demo, !working, !reviewBusy(), validateBinding(), let reader,
+              let item = (showingArchive ? archives : candidates).first(where: { $0.id == id }),
+              let record = records[id], record.canChangeResolution,
+              (record.decision == .resolved) != resolved else { return }
+        betaTask = Task {
+            defer { finishWork() }
+            do {
+                let report = try await reader.maintenance()
+                guard validateBinding(), !reviewBusy() else { return }
+                try await reader.setResolved(resolved, for: item, report: report)
+                await refreshArchives()
+                guard validateBinding() else { return }
+                actionMessage = archiveError ? "Status saved. Check Now to refresh." :
+                    (resolved ? "Marked as resolved." : "Reopened for review.")
+            } catch {
+                await refreshArchives()
+                actionMessage = "Could not change review status. Check Now and try again."
+            }
+        }
     }
 
     func restore(_ id: UUID) {

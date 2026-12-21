@@ -232,7 +232,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             info("Demo · " + inbox.status)
             info("Last sample check: " + (inbox.lastCheck?.formatted() ?? "Never"))
             for project in [Folder.pi, .qr] {
-                let count = inbox.contents(project).filter { $0.outcome.folder == .review }.count
+                let count = inbox.contents(project).filter { $0.folder == .review }.count
                 info("\(project.rawValue) · \(count) for review")
             }
             info("\(inbox.contents(.quarantine).count) in quarantine")

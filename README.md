@@ -12,6 +12,8 @@ Choose the WsprryPi Incoming folder in **Settings → Projects**. Support Inbox 
 
 Live and demo use the same sidebar, sortable table, and detail pane. Choose **Inbox** or **Archived**, filter by project or status, and select a row to see its recorded checks. The contact card button switches to name, callsign, email, and reference columns. [Read the inbox guide](docs/development.md#reviewing-submissions).
 
+After inspection passes, choose **Actions → Mark as Resolved** to finish review or **Reopen** to return a resolved submission to Needs Review. Both work in Inbox and Archived. Pending and Quarantine are automatic.
+
 **Actions → Copy Link** copies the original encrypted file’s `file://` URL for your notes. **Actions → Archive** moves the submission out of Inbox and saves a private copy without changing the originals. In **Archived**, choose **Actions → Restore to Inbox** to bring it back. [Learn how file links and archives differ](docs/maintenance.md#submission-actions-on-this-mac).
 
 Use **Import Submission…** (⌘O) for [offline inspection](docs/development.md#inspect-a-local-submission). The separate window shows collection quality, inventory, and selected plain text. Legacy QRSSMac ZIPs have no external receipt. Encrypted WsprryPi and QRSSMac pairs require local configuration and separate approval. The [verification package](docs/cryptographic-validation.md) distinguishes manual pairs from independently declared submissions.

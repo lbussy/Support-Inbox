@@ -46,13 +46,24 @@ public struct Submission: Identifiable, Sendable {
     public let project: String
     public let received: Date
     public let outcome: Outcome
-    public var status: String { outcome.rawValue }
+    public fileprivate(set) var resolved: Bool
+    private var reviewOutcome: Outcome { outcome == .resolved ? .ready : outcome }
+    public var folder: Folder { resolved ? .resolved : reviewOutcome.folder }
+    public var status: String { resolved ? Outcome.resolved.rawValue : reviewOutcome.rawValue }
+    public var explanation: String {
+        guard resolved else { return reviewOutcome.explanation }
+        switch outcome {
+        case .legacy, .partial: return outcome.explanation
+        default: return Outcome.resolved.explanation
+        }
+    }
 
     public init(_ id: String, project: String, received: Date, outcome: Outcome) {
         self.id = id
         self.project = project
         self.received = received
         self.outcome = outcome
+        resolved = outcome == .resolved
     }
 }
 
@@ -83,7 +94,7 @@ public extension SampleSource {
 
 @MainActor @Observable
 public final class Inbox {
-    public let items: [Submission]
+    public private(set) var items: [Submission]
     public var folder: Folder = .review { didSet { reconcile() } }
     public var query = "" { didSet { reconcile() } }
     public var selection: String?
@@ -113,6 +124,14 @@ public final class Inbox {
         }
     }
 
+    public func setResolved(_ resolved: Bool, for id: String) {
+        guard let item = visible.first(where: { $0.id == id }),
+              item.folder == (resolved ? .review : .resolved),
+              let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].resolved = resolved
+        reconcile()
+    }
+
     public func moveSample(_ id: String) {
         guard visible.contains(where: { $0.id == id }) else { return }
         if showingArchive { saved.remove(id) } else { saved.insert(id) }
@@ -121,7 +140,7 @@ public final class Inbox {
 
     public func contents(_ folder: Folder, archived: Bool = false) -> [Submission] {
         items.filter { saved.contains($0.id) == archived &&
-            (folder == .all || $0.project == folder.rawValue || $0.outcome.folder == folder) }
+            (folder == .all || $0.project == folder.rawValue || $0.folder == folder) }
     }
 
     public var visible: [Submission] {

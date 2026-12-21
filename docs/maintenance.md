@@ -10,6 +10,7 @@ Select one row and open **Actions**, or right-click the selected row.
 
 - **Copy Link** (⇧⌘C) copies a plain-text `file://` URL to the original encrypted `.tar.gz.age` file. Paste it into your notes. The URL works without Support Inbox in apps that open local file URLs. It includes the local path, which can reveal your Mac username. Spaces and special characters are URL-encoded. There is no upload or sharing request.
 - **Show in Finder** (⇧⌘R) selects both originals in the project folder.
+- **Mark as Resolved** moves a submission from Needs Review to Resolved after inspection passes. **Reopen** returns it to Needs Review. Both actions work in either mailbox, including for a saved copy whose originals are gone. The active filter may hide the row after the change. The decision stays with that exact pair across checks and restarts. It does not change files, inspection results, or GitHub issues. Pending and Quarantine are automatic. A legacy hold still locks review status.
 - **Archive** saves a private copy of both files without moving them. The submission disappears from Inbox and appears in Archived, even after folder checks and restarts. Inspect private PIN submissions first to verify redemption. Quarantined submissions cannot be archived.
 - **Restore to Inbox** in Archived returns the submission to Inbox. Both matching originals must be available locally. The app keeps the private copy and never writes files back to the monitored folder. If a later scan finds the originals missing or replaced, the saved copy appears in Archived again. A replacement gets its own Inbox row. If the folder is temporarily unavailable, look in Archived for the saved copy. Restored rows return to Inbox when the same pair is available again after a failed scan.
 - **Delete…** in Inbox moves the originals to Trash and keeps any private copy. In Archived, **Delete…** moves both the matching originals and the private copy to Trash and removes the row. If the originals are already gone or replaced, confirm deletion of just the private copy. A sync client may propagate removal of originals to other devices.
@@ -18,7 +19,7 @@ Copy Link and Show in Finder are disabled if the matching originals are unavaila
 
 A file URL points to a location. Moving or deleting the original breaks the link. Replacing the file at that path changes what the link opens. Archiving does not redirect the URL. Use Archived to inspect the saved copy. Older `support-inbox://submission/…` links still resolve through local history to a matching archive or current submission. Missing records never redirect to another submission.
 
-The former Maintenance window, case decisions, retention reminders, and storage counters have been removed from the interface. Existing history stays in the local database. No automatic deletion runs.
+The former Maintenance window, retention reminders, and storage counters remain retired. Existing history stays in the local database. No automatic deletion runs.
 
 ### Interrupted moves
 

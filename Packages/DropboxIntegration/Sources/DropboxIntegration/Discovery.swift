@@ -460,6 +460,9 @@ public struct ReviewRow: Identifiable, Codable, Sendable, Equatable {
     // Retention survives Restore. Older saved rows have no placement override.
     public fileprivate(set) var archived = false
     fileprivate var restored: Bool?
+    public var canChangeResolution: Bool {
+        complete && (current || archived) && check == .passed && !held && !needsRedemption
+    }
     public var inArchive: Bool { archived && !(current && restored == true) }
     public fileprivate(set) var check = LocalCheck.unchecked
     public var candidate: DirectCandidate { DirectCandidate(id: id, stem: stem) }
@@ -699,6 +702,12 @@ extension BetaReader {
         } else {
             try await source.decide(item, .archive, report: report)
         }
+    }
+    public func setResolved(_ resolved: Bool, for item: DirectCandidate, report: MaintenanceReport) async throws {
+        guard let row = report.rows.first(where: { $0.id == item.id }),
+              row.canChangeResolution, (row.decision == .resolved) != resolved else { throw SyncError.invalid }
+        // decide compares the exact ledger and generation again before committing.
+        try await source.decide(item, resolved ? .resolve : .reopen, report: report)
     }
     public func deleteSaved(_ id: UUID, report: MaintenanceReport) async throws {
         try await source.deleteSaved(id, report: report)

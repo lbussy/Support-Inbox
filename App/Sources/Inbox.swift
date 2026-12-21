@@ -175,8 +175,8 @@ struct QueueRow: Identifiable {
         project = sample.project
         received = sample.received
         status = sample.status
-        explanation = sample.outcome.explanation
-        folder = sample.outcome.folder
+        explanation = sample.explanation
+        folder = sample.folder
         checks = Array(zip(["Receipt", "Ciphertext SHA-256", "Dropbox content hash",
                             "Decryption", "Archive structure"], sample.outcome.results))
         live = nil
@@ -284,6 +284,16 @@ struct InboxView: View {
             .help("Copy a file URL for the original encrypted submission.")
         Button("Show in Finder") { perform(id, reveal: true) }.keyboardShortcut("r", modifiers: [.command,.shift])
             .disabled(!available)
+        if let record = status.records[id], record.check == .passed {
+            Divider()
+            let reopen = record.decision == .resolved
+            Button(reopen ? "Reopen" : "Mark as Resolved") {
+                status.setResolved(!reopen, for: id)
+            }
+            .disabled(!record.canChangeResolution || status.working || status.reviewBusy())
+            .help(record.canChangeResolution ? "Change local review status only." : "Review status is locked for this submission.")
+        }
+        Divider()
         if archived {
             Button("Restore to Inbox") { status.restore(id) }
                 .disabled(!available || !status.canRestore(id) || status.reviewBusy())
@@ -426,7 +436,12 @@ struct InboxView: View {
         }
     }
 
-    private func sampleAction(_ row: QueueRow) -> some View {
+    @ViewBuilder private func sampleAction(_ row: QueueRow) -> some View {
+        if row.folder == .review || row.folder == .resolved {
+            Button(row.folder == .resolved ? "Reopen" : "Mark as Resolved") {
+                inbox?.setResolved(row.folder == .review, for: row.id)
+            }
+        }
         Button(archived ? "Restore to Inbox" : "Archive") {
             inbox?.moveSample(row.id)
         }
@@ -467,7 +482,7 @@ struct InboxView: View {
                     HStack {
                         Text("\(row.project)  /  \(row.title)").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        if row.live == nil { sampleAction(row) }
+                        if row.live == nil { Menu("Actions") { sampleAction(row) }.fixedSize() }
                     }
                     Label(row.status, systemImage: row.folder.symbol).accessibilityLabel(row.status).font(.headline)
                         .foregroundStyle(row.folder == .quarantine ? Color.red : row.folder == .review ? Color.blue : Color.primary)

@@ -37,6 +37,30 @@ struct InboxTests {
         #expect(inbox.contents(.review).count == 3)
     }
 
+    @Test func resolutionKeepsSampleEvidenceAndPlacement() throws {
+        let original = try #require(inbox.visible.first { $0.outcome == .legacy })
+        inbox.selection = original.id
+        inbox.setResolved(true, for: original.id)
+        #expect(inbox.visible.count == 2 && inbox.selected?.id != original.id)
+        inbox.folder = .resolved
+        #expect(inbox.visible.count == 2)
+        inbox.moveSample(original.id)
+        inbox.showingArchive = true
+        #expect(inbox.selected?.folder == .resolved)
+        #expect(inbox.selected?.explanation == original.outcome.explanation)
+        inbox.setResolved(false, for: original.id)
+        #expect(inbox.selected?.status == original.status && inbox.selected?.outcome == .legacy)
+        #expect(inbox.contents(.review, archived: true).count == 1)
+        inbox.showingArchive = false
+        for folder in [Folder.pending, .quarantine] {
+            inbox.folder = folder
+            let id = try #require(inbox.selection)
+            inbox.setResolved(true, for: id)
+            inbox.setResolved(false, for: id)
+            #expect(inbox.selected?.folder == folder)
+        }
+    }
+
     @Test func searchAndSelection() {
         inbox.query = "  PARTIAL "
         #expect(inbox.selected?.id == "Case 491")
