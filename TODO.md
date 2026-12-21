@@ -20,7 +20,7 @@
 | 8.1 | ✅ | WsprryPi controlled beta active · live invitation verified · legacy issuer URLs retired |
 | 8.2 | ✅ | [Live WsprryPi inbox](docs/development.md#use-the-wsprrypi-inbox) by default · privately installed and verified |
 | 9 | ▧ | QRSSMac producer integration |
-| 10 | ▧ | Retention, cleanup, and maintenance |
+| 10 | ▧ | [Retention, cleanup, and maintenance](docs/development/phase-10-prompt.md) |
 | 11 | ▧ | Release qualification |
 
 ### Phase 8.2 — Live Mac inbox
