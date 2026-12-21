@@ -419,6 +419,11 @@ extension Application {
         live.check()
         await finish()
         precondition(checks == 2 && status.summary == "No submissions" && !status.monitoring)
+        status.inboxControls.filter = .pi
+        try! await capture(window, "empty-pi", .aqua, size: NSSize(width: 1050, height: 660))
+        precondition(hasLabel(window, label: "Import Submission…") && !hasLabel(window, label: "No submissions"))
+        try! await capture(window, "empty-pi-dark", .darkAqua, size: NSSize(width: 820, height: 570))
+        status.inboxControls.filter = .all
         live.toggle()
         await finish()
         precondition(status.monitoring)

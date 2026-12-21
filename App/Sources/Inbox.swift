@@ -328,6 +328,10 @@ struct InboxView: View {
         }
     }
 
+    private var centeredImport: Bool {
+        inbox == nil && (folder == .qr || (folder == .pi && !archived && items.isEmpty))
+    }
+
     private var sidebar: some View {
         VStack(spacing: 0) {
             Picker("Mailbox", selection: mailbox) {
@@ -343,7 +347,7 @@ struct InboxView: View {
             }.listStyle(.sidebar)
             if inbox != nil {
                 Label("Sample data", systemImage: "testtube.2").padding()
-            } else if folder != .qr {
+            } else if !centeredImport {
                 Button("Import Submission…", systemImage: "square.and.arrow.down", action: importFile)
                     .help("Import a QRSSMac ZIP or encrypted submission (⌘O)").padding(.vertical, 14)
             }
@@ -502,13 +506,23 @@ struct InboxView: View {
     }
 
     @ViewBuilder private var center: some View {
-        if inbox == nil && folder == .qr {
+        if centeredImport {
             ContentUnavailableView {
-                Label("QRSSMac", systemImage: "waveform")
+                Label(folder.rawValue, systemImage: folder.symbol)
             } description: {
-                Text("Import a QRSSMac ZIP for manual inspection. Imported files open separately.")
+                if folder == .qr {
+                    Text("Import a QRSSMac ZIP for manual inspection. Imported files open separately.")
+                } else {
+                    Text("Select the encrypted file and its matching receipt together. Imported files open separately.")
+                    if status.betaMessage != "No submissions" && status.betaMessage != DropboxStatus.selectionPrompt {
+                        Text(status.summary)
+                    }
+                }
             } actions: {
-                Button("Import Submission…", action: importFile)
+                Button("Import Submission…", action: importFile).help("Import Submission… (⌘O)")
+                if folder == .pi && (!status.configured || status.failed || status.unavailable) {
+                    Button("Open Settings", action: settings)
+                }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if inbox == nil && items.isEmpty {
             if archived {
