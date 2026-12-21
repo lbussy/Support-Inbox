@@ -6,7 +6,7 @@ import IntakeCore
 import IntakeSecurity
 import DropboxIntegration
 
-@MainActor private final class TestLogin: LoginService {
+@MainActor final class TestLogin: LoginService {
     var status = SMAppService.Status.notRegistered
     var fail = false
     func enable() throws {
@@ -39,6 +39,7 @@ extension Application {
         let source = LocalSamples(root: output.appendingPathComponent("Ledger"))
         let inbox = Inbox(items: Samples.cases(), source: source)
         let delegate = Application(inbox: inbox, login: login, inspectionRoot: output.appendingPathComponent("Private"))
+        precondition(delegate.dropbox.alerts == nil)
         app.delegate = delegate
         Task { @MainActor in
             try! await Task.sleep(for: .milliseconds(400))
@@ -154,6 +155,7 @@ extension Application {
             let defaults = UserDefaults(suiteName: suite)!
             defer { defaults.removePersistentDomain(forName: suite) }
             let live = Application(login: login, defaults: defaults, inspectionRoot: output.appendingPathComponent("Offline"))
+            await checkAlerts(output)
             await checkLive(live, defaults)
             live.showInspection()
             guard let inspection = live.inspection else { fatalError("Missing inspection window") }
@@ -325,7 +327,16 @@ extension Application {
         status.review(issue)
         precondition(!status.failed && opened.count == 3)
         live.toggle()
+        let fake = TestAlerts()
+        fake.state = .blocked
+        let preferences = PacketAlerts(client: fake, defaults: defaults, root: URL(filePath: FileManager.default.currentDirectoryPath))
+        status.alerts = preferences
+        preferences.change(true)
+        await preferences.settle()
         live.settings()
+        try! await capture(live.preferences!, "alerts", .aqua, size: NSSize(width: 600, height: 390))
+        try! await capture(live.preferences!, "alerts-dark", .darkAqua, size: NSSize(width: 540, height: 370))
+        precondition(hasLabel(live.preferences!, label: "Notify me of new packets"))
         let accounts = NSWindow(contentViewController: NSHostingController(rootView: DropboxAccounts(status: status)))
         accounts.title = "Accounts"
         accounts.isReleasedWhenClosed = false
@@ -371,16 +382,22 @@ extension Application {
         return zip
     }
 
-    private static func hasArchiveWarning(_ element: Any, depth: Int = 0) -> Bool {
+    private static func hasLabel(_ element: Any, label: String = InspectionReport.warning, depth: Int = 0) -> Bool {
         guard depth < 24, let node = element as? NSObject else { return false }
         func attribute(_ key: String) -> Any? {
             node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil
         }
         // SwiftUI exposes accessibility selectors on nodes that may not formally
         // conform to NSAccessibilityProtocol. Query the rendered label directly.
-        if attribute("accessibilityLabel") as? String == InspectionReport.warning { return true }
+        if attribute("accessibilityLabel") as? String == label { return true }
+        if label != InspectionReport.warning {
+            if attribute("accessibilityTitle") as? String == label { return true }
+            if let title = attribute("accessibilityTitleUIElement") as? NSObject,
+               title.responds(to: NSSelectorFromString("accessibilityValue")),
+               title.value(forKey: "accessibilityValue") as? String == label { return true }
+        }
         let children = attribute("accessibilityChildren") as? [Any] ?? []
-        return children.contains { hasArchiveWarning($0, depth: depth + 1) }
+        return children.contains { hasLabel($0, label: label, depth: depth + 1) }
     }
 
     private static func capture(_ window: NSWindow, _ name: String, _ appearance: NSAppearance.Name,
@@ -391,7 +408,7 @@ extension Application {
         guard let view = window.contentView else { fatalError("Missing content") }
         view.layoutSubtreeIfNeeded()
         if name == "inventory" || name == "preview" {
-            precondition(hasArchiveWarning(window), "Missing accessible archive warning")
+            precondition(hasLabel(window), "Missing accessible archive warning")
         }
         let bounds = view.bounds
         print(name, bounds.size, window.backingScaleFactor, window.windowNumber)

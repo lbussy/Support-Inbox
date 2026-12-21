@@ -49,6 +49,11 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let demo = CommandLine.arguments.contains("--demo")
         let delegate = Application(inbox: demo ? Inbox(items: Samples.cases(), source: LocalSamples(
             root: URL.applicationSupportDirectory.appendingPathComponent("Support Inbox Samples"))) : nil, login: Login())
+        if !demo {
+            delegate.dropbox.alerts = PacketAlerts(client: MacAlerts(), defaults: .standard,
+                root: URL.applicationSupportDirectory.appendingPathComponent("Support Inbox Alerts"))
+            delegate.dropbox.alerts?.refresh()
+        }
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }
@@ -124,6 +129,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func applicationDidBecomeActive(_ notification: Notification) {
         dropbox.validateBinding()
+        dropbox.alerts?.refresh()
     }
 
     private func observeChecks() {

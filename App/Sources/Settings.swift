@@ -76,6 +76,23 @@ struct Preferences: View {
                     } footer: {
                         Text("This changes your Mac’s login items. At login, Support Inbox starts in the menu bar.").foregroundStyle(Color(nsColor: .labelColor))
                     }
+                    if let alerts = dropbox.alerts {
+                        Section {
+                            Toggle("Notify me of new packets", isOn: Binding(
+                                get: { alerts.enabled }, set: alerts.change))
+                                .accessibilityLabel("Notify me of new packets")
+                            if alerts.enabled && !alerts.requesting {
+                                if alerts.access == .blocked {
+                                    Text("Allow alerts and choose a banner or alert style in System Settings → Notifications → Support Inbox.")
+                                } else if alerts.access == .undecided {
+                                    Text("Turn this off and on again to request permission.")
+                                }
+                            }
+                        } footer: {
+                            Text("Alerts follow successful checks and depend on macOS notification settings.")
+                                .foregroundStyle(Color(nsColor: .labelColor))
+                        }
+                    }
                 }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }
                 Form {
                     LabeledContent("WsprryPi", value: "Encrypted TAR.GZ")

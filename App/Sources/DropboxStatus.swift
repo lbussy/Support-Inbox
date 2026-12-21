@@ -11,6 +11,7 @@ final class DropboxStatus {
     private(set) var checked: Date?
     var checking: Bool { task != nil }
 
+    var alerts: PacketAlerts?
     let demo: Bool
     private let defaults: UserDefaults
     private var pauseRevision = 0
@@ -24,6 +25,7 @@ final class DropboxStatus {
     func validateBinding() -> Bool {
         guard let binding else { return !unavailable }
         guard defaults.dictionary(forKey: "WsprryPiBetaReader") as? [String: String] == binding else {
+            alerts?.invalidate()
             reader = nil
             unavailable = true
             self.binding = nil
@@ -152,6 +154,7 @@ final class DropboxStatus {
         let revision = pauseRevision
         candidates = []
         pinDetails = [:]
+        if connect || forget { alerts?.invalidate() }
         if connect || forget { invitationsByStem = [:] }
         failed = false
         if connect || forget {
@@ -190,7 +193,18 @@ final class DropboxStatus {
                 if result != .more {
                     lastCheck = Date()
                     candidates = items
-                    invalidateReview?(Set(items.map(\.id)))
+                    let ids = Set(items.map(\.id))
+                    invalidateReview?(ids)
+                    #if DEBUG
+                    let namespace = simulatedCheck == nil ? reader?.namespace : "offline-shell"
+                    #else
+                    let namespace = reader?.namespace
+                    #endif
+                    if let namespace {
+                        alerts?.observe(ids, namespace: namespace) { [weak status = self] in
+                            status?.validateBinding() == true
+                        }
+                    }
                 }
                 if !monitoring && revision == pauseRevision {
                     if let reader { startTimer(reader.namespace) }
@@ -199,6 +213,7 @@ final class DropboxStatus {
                     #endif
                 }
             } catch SyncError.authorization {
+                alerts?.invalidate()
                 guard validateBinding() else { return }
                 failed = true
                 observation = nil
