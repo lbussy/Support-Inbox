@@ -69,6 +69,8 @@ Apply these checks to Phase 0 documentation and to later work only when its phas
 
 ## Later assignments · select only the explicitly authorized row
 
+The first release covers WsprryPi. Schedule all remaining QRSSMac work, including provisioning, producer changes, and independent and combined qualification, after publication. Keep existing offline compatibility and safety checks for shipped code. Phase 9 retains its original number for traceability.
+
 Read the selected Section 19 phase in full. Verify its dependencies against actual evidence. Apply Sections 20–26 as relevant. The summaries below do not replace task lists, grant permissions, or extend the selected phase.
 
 | Phase | Deliverable and stopping boundary |
@@ -84,9 +86,10 @@ Read the selected Section 19 phase in full. Verify its dependencies against actu
 | 8.1 | Preserve the [verified issue paths](../phase-8-1.md#gate-j-verification-attempt) from [ADR-025](../decisions/ADR-025.md). Follow [ADR-026](../decisions/ADR-026.md) for anonymous invitations and signed protocol eligibility without changing application versions. Keep the LAN UI on HTTP. Preserve the [zero-allowance activation result](../phase-8-1.md#activation-result). Require separate authority for further operational checks or tester access. Stop on failure and preserve recovery state. Keep the [retired legacy URLs](../phase-8-1.md#legacy-issuer-retirement) off. |
 | 8.1.10 | Follow [ADR-027](../decisions/ADR-027.md) for one automatic grant per valid open issue and single-use maintainer PINs. The owner accepted residual storage risk for both. [R19 is closed](../phase-8-1-10-qualification-r19.md#accepted-closeout). Do not rerun it. [Synthetic delivery](../phase-8-1-10-delivery.md) passed Gates B, C, D and F. All three pairs verified through the local issuer. Preserve local verification. Both controlled exceptions were accepted. [Gate J is active](../phase-8-1-10-gate-j.md#activation-result). Preserve usage and require separate authority for changes. |
 | 8.2 | [Live WsprryPi inbox](live-inbox-prompt.md) uses the existing reader. Keep demo explicit and separate installation from offline verification. |
-| 9 | With Gate H, integrate qualified QRSSMac encrypted submission while preserving ZIP export, consent, partial evidence, cancellation, and fallback. |
 | 10 | Implement retention review, cleanup preview, explicit approval, and reconciliation. Gate I controls remote deletion tests. Automatic deletion remains disabled. |
+| 10.1 | Reconcile engineering documentation and verify a prospective adopter can follow the setup and evaluation guide from a clean checkout. |
 | 11 | Qualify installation, migration, recovery, security, dependencies, and distribution. Keep signing, notarization, publication, and production activation separately authorized. |
+| 9 (post-release) | With Gate H, integrate qualified QRSSMac encrypted submission while preserving ZIP export, consent, partial evidence, cancellation, and fallback. |
 
 Gate B covers local implementation and synthetic tests within the selected scope. Gates C, D, E, and F separately govern external account inspection, Dropbox test configuration, isolated Cloudflare deployment, and controlled external benchmarks. Gate J governs production activation and Gate K governs signing, notarization, and publication. Approval for one action does not imply approval for others. Before seeking external authorization, provide all Section 21 details, including purpose, accounts, credentials required, resources, traffic, maximum exposure, cost, accessibility, sensitivity, stop conditions, cleanup, and verification. Never reuse earlier experiment permissions.
 

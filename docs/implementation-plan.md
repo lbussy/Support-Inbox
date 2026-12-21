@@ -1852,6 +1852,8 @@ Add explicit instructions that a plan, roadmap, or future-phase document does no
 
 # 19. Implementation phases
 
+The first release covers WsprryPi. Schedule all remaining QRSSMac work, including provisioning, producer changes, and independent and combined qualification, after publication. Keep existing offline compatibility and safety checks for shipped code. Phase 9 retains its original number for traceability.
+
 Each phase must produce a coherent, independently testable result.
 
 Do not silently advance into a later phase or externally authorized activity.
@@ -2109,7 +2111,7 @@ Live Dropbox validation requires separate authorization.
 
 Apply [ADR-020](decisions/ADR-020.md) and the [authorization plan](phase-7-authorization.md) per project. Qualify WsprryPi first through cleanup and the 7.9 evidence review. Require its own provider and CPU results, local multi-project isolation tests, and combined operating evidence for unrestricted public intake. The approved 7.9 exception satisfies the evidence prerequisite for controlled beta development only. Full storage and CPU requirements still apply to public intake. Use the two-case result for the WsprryPi decision. Report statistical targets that the sample cannot establish as unverified. Do not schedule extended screening.
 
-Defer QRSSMac external work until its account exists. Repeat the gates independently and demonstrate combined operation before closing Phase 7 overall. Preserve both projects in the production definition of done.
+Defer QRSSMac provisioning and external work until after the first release. Repeat the gates independently and demonstrate combined operation before closing Phase 7 overall. Preserve both projects in the production definition of done.
 
 ---
 
@@ -2213,37 +2215,6 @@ The table defines the offline checks. See the Gate B record above for evidence a
 
 Run both unchanged LAN and SSH fixtures through both paths with synthetic GitHub and Dropbox providers. Verify exact request and response compatibility, decryption, byte comparisons, privacy, and late correlation after restart. Repeat assessment after repairs. Subject to the two documented controlled exceptions, before requesting Gate J separately qualify Free-plan costs, lookup limits, migration, operational recovery, and shutdown under the accepted storage exposure in ADR-027 under the applicable Section 21 gates. No live authority follows from this plan.
 
-## Phase 9 — QRSSMac producer integration
-
-- **Objective:** Add secure submission support while preserving ordinary diagnostic ZIP export.
-
-Require QRSSMac qualification, combined operating evidence, and explicit Gate H authorization to modify QRSSMac.
-
-### Tasks
-
-- Preserve the current diagnostic collector.
-- Preserve existing native ZIP creation.
-- Define explicit encrypted support submission.
-- Implement age encryption.
-- Implement receipt generation.
-- Integrate the selected upload transport.
-- Preserve screenshot and crash-report consent.
-- Establish representative artifact-size limits.
-- Support application-only and partial bundles.
-- Maintain cancellation and local fallback.
-- Update tester documentation and release notes.
-
-### Acceptance
-
-- Existing local ZIP export remains functional.
-- Encrypted submissions are independently verifiable.
-- No private decryption key is distributed.
-- QRSSMac-specific limits are enforced.
-- Collection failures remain diagnostically useful.
-- Native UI and accessibility review is completed.
-
----
-
 ## Phase 10 — Retention, cleanup, and maintenance
 
 - **Objective:** Provide safe lifecycle management and remote storage recovery.
@@ -2266,6 +2237,25 @@ Require QRSSMac qualification, combined operating evidence, and explicit Gate H 
 - Failed cleanup preserves the correct accounting.
 - Local and remote retention remain independent.
 - All destructive actions have clear authorization boundaries.
+
+---
+
+## Phase 10.1 — Documentation
+
+### Engineering documentation
+
+- Reconcile the architecture, contracts, build and test instructions, deployment notes, and recovery procedures with the release candidate.
+- Consolidate duplicate guidance, repair links, and label superseded procedures while preserving decision history and qualification evidence.
+
+### Prospective adopter guide
+
+- Link from the README to a guide explaining who the app serves, supported workflows, prerequisites, account requirements, costs, and privacy responsibilities.
+- Walk through an offline evaluation with synthetic data. Explain what changes for live intake, current limitations, troubleshooting, and where to get help. Label QRSSMac integration as post-release.
+
+### Acceptance
+
+- Verify links and follow both the engineering build instructions and the adopter walkthrough from a clean checkout. Record results and any steps that require separate authorization.
+- Check that public examples contain no private data and distinguish available features from planned work.
 
 ---
 
@@ -2295,6 +2285,39 @@ Require QRSSMac qualification, combined operating evidence, and explicit Gate H 
 - Supported deployment environment is documented.
 - Release artifacts are reproducible.
 - Release publication is separately authorized.
+
+---
+
+## Post-release work
+
+## Phase 9 — QRSSMac producer integration
+
+- **Objective:** Add secure submission support while preserving ordinary diagnostic ZIP export.
+
+After the first release, provision QRSSMac under the applicable gates and repeat the provider, storage, and Free-plan checks independently. Verify project isolation and combined operating limits. Require QRSSMac qualification, combined operating evidence, and explicit Gate H authorization to modify QRSSMac.
+
+### Tasks
+
+- Preserve the current diagnostic collector.
+- Preserve existing native ZIP creation.
+- Define explicit encrypted support submission.
+- Implement age encryption.
+- Implement receipt generation.
+- Integrate the selected upload transport.
+- Preserve screenshot and crash-report consent.
+- Establish representative artifact-size limits.
+- Support application-only and partial bundles.
+- Maintain cancellation and local fallback.
+- Update tester documentation and release notes.
+
+### Acceptance
+
+- Existing local ZIP export remains functional.
+- Encrypted submissions are independently verifiable.
+- No private decryption key is distributed.
+- QRSSMac-specific limits are enforced.
+- Collection failures remain diagnostically useful.
+- Native UI and accessibility review is completed.
 
 ---
 
@@ -2581,7 +2604,9 @@ Any proposed paid service, account upgrade, additional storage subscription, or 
 
 # 26. Definition of done
 
-Support Inbox reaches its initial production objective when:
+Phase 11 applies the following criteria to the WsprryPi release scope. QRSSMac integration and combined operation become requirements for the subsequent multi-project release.
+
+Support Inbox reaches its full multi-project production objective when:
 
 - The native menu bar application operates reliably.
 - WsprryPi and QRSSMac submissions are independently recognized.
