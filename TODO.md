@@ -81,7 +81,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
   - ✅ Support Inbox · [Gate B local implementation](docs/invitations.md) covers invitation management, atomic redemption, guess throttling, anonymous pairing, protocol checks, and synthetic uploader interoperability.
   - ✅ [Gate G integrated](docs/invitations.md#final-gate-g-evidence) · devel `387897fd`, 29/29 CI jobs, both final packages verified, and shared uploader matched Gate B.
   - ✅ Gate B · [24-hour single-use PINs and 2099 policy](docs/invitations.md#long-lived-policy) verified offline with the merged console validator and packaged SSH verifier. Signing changes and key rotation are on demand.
-  - ▧ Coordinate tester communication separately before distributing commands.
+  - ▧ In the next WsprryPi release notes, explain how testers can submit one support bundle per valid open WsprryPi GitHub issue or use a one-time maintainer PIN for a follow-up or private submission.
   - ✅ Gate J preflight · Confirmed capacity and the closed legacy File Request, staged signed recovery, verified all three hosted packages, and resumed five-minute read-only monitoring.
   - ✅ Verified generation 7, denial controls, and Cloudflare credential revocation. No PIN, upload link, or diagnostic transfer was issued during generation 7 activation.
   - Historical record only, no retry. First disposable Dropbox capacity check returned HTTP 400. Immediate revocation is unconfirmed for that attempt. The successful retry was revoked. See [access reconciliation](docs/phase-8-1.md#activation-result).
