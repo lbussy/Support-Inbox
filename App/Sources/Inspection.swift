@@ -130,12 +130,12 @@ final class InspectionModel {
               let pin = settings.string(forKey: "InspectionAgeSHA256") else { throw VerificationError.executable }
         let age = try Age(executable: URL(fileURLWithPath: path), sha256: pin)
         let keys = Set(settings.stringArray(forKey: project + "InspectionKeys") ?? [])
-        let approve: @Sendable (String, String) async -> Bool = { id, key in
+        let approve: @Sendable (String, String) async -> Bool = { id, _ in
             await MainActor.run {
                 guard !Task.isCancelled else { return false }
                 let alert = NSAlert()
                 alert.messageText = "Decrypt \(project) case \(id)?"
-                alert.informativeText = "Use \(key) for this inspection only. There is no trusted submission declaration."
+                alert.informativeText = "This bundle was opened manually. Support Inbox cannot independently verify its origin.\n\nOnly decrypt this bundle if you trust its source."
                 alert.addButton(withTitle: "Cancel")
                 alert.addButton(withTitle: "Decrypt")
                 return alert.runModal() == .alertSecondButtonReturn

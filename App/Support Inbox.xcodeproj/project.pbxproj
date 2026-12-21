@@ -19,7 +19,7 @@
             targets = (AAAAAAAAAAAAAAAAAAAAAA06);
         };
         AAAAAAAAAAAAAAAAAAAAAA02 = { isa = XCConfigurationList; buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA07, AAAAAAAAAAAAAAAAAAAAAA08); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-        AAAAAAAAAAAAAAAAAAAAAA03 = { isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAA09, AAAAAAAAAAAAAAAAAAAAAA05); sourceTree = "<group>"; };
+        AAAAAAAAAAAAAAAAAAAAAA03 = { isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAA09, AAAAAAAAAAAAAAAAAAAAAA31, AAAAAAAAAAAAAAAAAAAAAA05); sourceTree = "<group>"; };
         AAAAAAAAAAAAAAAAAAAAAA04 = { isa = XCLocalSwiftPackageReference; relativePath = ../Packages/IntakeCore; };
         AAAAAAAAAAAAAAAAAAAAAA05 = { isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAA10); name = Products; sourceTree = "<group>"; };
         AAAAAAAAAAAAAAAAAAAAAA06 = {
@@ -40,7 +40,9 @@
         AAAAAAAAAAAAAAAAAAAAAA11 = { isa = XCConfigurationList; buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA17, AAAAAAAAAAAAAAAAAAAAAA18); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
         AAAAAAAAAAAAAAAAAAAAAA12 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         AAAAAAAAAAAAAAAAAAAAAA13 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA19, AAAAAAAAAAAAAAAAAAAAAA20, AAAAAAAAAAAAAAAAAAAAAA23, AAAAAAAAAAAAAAAAAAAAAA26); runOnlyForDeploymentPostprocessing = 0; };
-        AAAAAAAAAAAAAAAAAAAAAA14 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        AAAAAAAAAAAAAAAAAAAAAA31 = { isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+        AAAAAAAAAAAAAAAAAAAAAA32 = { isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA31; };
+        AAAAAAAAAAAAAAAAAAAAAA14 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA32); runOnlyForDeploymentPostprocessing = 0; };
         AAAAAAAAAAAAAAAAAAAAAA15 = { isa = XCSwiftPackageProductDependency; package = AAAAAAAAAAAAAAAAAAAAAA04; productName = IntakeCore; };
         AAAAAAAAAAAAAAAAAAAAAA16 = { isa = XCSwiftPackageProductDependency; package = AAAAAAAAAAAAAAAAAAAAAA04; productName = InboxSamples; };
         AAAAAAAAAAAAAAAAAAAAAA19 = { isa = PBXBuildFile; productRef = AAAAAAAAAAAAAAAAAAAAAA15; };
