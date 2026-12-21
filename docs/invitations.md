@@ -2,18 +2,18 @@
 
 **17 December 2026 · Owner decision for support submissions.** Do not check Dropbox account space, request a temporary quota grant, or require a fresh storage reading before opening intake, issuing invitations, or accepting submissions. This supersedes earlier preflight and admission instructions. Keep project limits and existing access controls. If Dropbox rejects a write, report the failure and preserve the local export.
 
-[ADR-026](decisions/ADR-026.md) defines the policy. [Gate J activation](phase-8-1.md#activation-result) verified the deployed denial controls and Mac monitoring. Live invitation delivery remains untested.
+[ADR-026](decisions/ADR-026.md) defines the policy. [Gate J](phase-8-1-10-gate-j.md#activation-result) verified production delivery and decryption for both issue and PIN submissions.
 
-## Local Gate B build
+## Current controlled beta
 
-[Phase 8.1.10](phase-8-1-10.md) adds multiple records and selectable invitations in Accounts. Choose **New** for an unrelated concern. Save optional notes and an issue number, or create a PIN without entering any personal details. For a follow-up, select the existing record before creating another PIN. Correct or add the issue later with **Save**. Status and revocation use the selected invitation. The authenticated reader can refresh grant history against the updated Worker. Check both files before a replacement. The production instructions below describe the preceding build.
+[Phase 8.1.10](phase-8-1-10.md) adds multiple records and selectable invitations in Accounts. Choose **New** for an unrelated concern. Save optional notes and an issue number, or create a PIN without entering any personal details. For a follow-up, select the existing record before creating another PIN. Correct or add the issue later with **Save**. Status and revocation use the selected invitation. The authenticated reader can refresh grant history against the updated Worker. Check both files before a replacement.
 
 ## Operator workflow
 
 The optional Accounts section in the private Mac build depends on a configured WsprryPi beta reader and the local `WsprryPiInvitationManagement` preference. Both are absent by default. Enabling a preference does not provide credentials. The separate Dropbox connection remains read-only.
 
 1. Choose **Create PIN** and confirm creation. Share the six digits privately, including any leading zeroes. The PIN appears once. Use SSH if the local HTTP network is untrusted.
-2. **Check Status** looks up this Mac’s most recent request using its opaque ID. The PIN is never saved in preferences. If creation is uncertain, check status before proceeding. An undisplayed active PIN can be revoked. A second creation while one invitation is active returns a conflict.
+2. **Check Status** looks up the selected request using its opaque ID. The PIN is never saved in preferences. If creation is uncertain, check status before proceeding. An undisplayed active PIN can be revoked. Up to five invitations may be active at once.
 3. **Revoke PIN** prevents redemption of a still-active invitation. A consumed invitation may already have outstanding Dropbox links. Check both objects and the invitation status before considering any replacement. An absent response does not establish failure.
 4. Choose **Inspect anonymous pair** only after both files arrive. The reader requires an authenticated consumed record for the server-generated stem, the same case and artifact IDs, and a null issue URL. A missing or mismatched record blocks inspection through the reader. Manual local import retains its own unverified classification. Neither a consumed PIN nor a matched record proves delivery, content integrity, or reporter identity. Normal ciphertext checks, explicit decryption, and archive inspection still apply.
 
@@ -34,7 +34,7 @@ The generic denial is 403. Creation conflicts return 409. Excess guessing attemp
 
 The [Worker](../Services/Cloudflare/src/direct.mjs) uses three distinct, independently random 256-bit secrets encoded as lowercase hex. `PIN_ADMIN` permits creation and revocation, `PIN_READER` permits status lookup, and `PIN_KEY` is used only on the Worker for domain-separated keyed verifiers. The Mac uses application-restricted login Keychain services `SupportInbox.development.dropbox.invitation.admin` and `SupportInbox.development.dropbox.invitation.status` under the existing reader namespace. Gate J provisioned these credentials separately from the Dropbox reader. Do not reuse Dropbox tokens, deploy secrets in a template, or log HTTP headers or bodies. Rotate the verifier only after reconciling outstanding invitations and the reuse history.
 
-The [ledger](../Services/Cloudflare/src/invitations.mjs) uses the existing direct-beta Durable Object and per-issue counters. There is one active PIN, valid for 24 elapsed hours from creation or until the first successful redemption, whichever comes first. Revocation, shutdown, or superseding policy can block use earlier. Refuse creation if the policy cannot cover a full day. A successful ledger redemption consumes the PIN even if delivery later fails. Five failed guesses per provider-derived network source or ten across the project block further guesses in a rolling 30-minute window. Failed guesses survive invitation replacement. Throttling can deny service to legitimate users. The PIN is a short possession code.
+The [ledger](../Services/Cloudflare/src/invitations.mjs) uses the existing direct-beta Durable Object and per-issue counters. Each PIN is valid for 24 elapsed hours from creation or until the first successful redemption, whichever comes first. Revocation, shutdown, or superseding policy can block use earlier. Refuse creation if the policy cannot cover a full day. A successful ledger redemption consumes the PIN even if delivery later fails. Five failed guesses per provider-derived network source or ten across the project block further guesses in a rolling 30-minute window. Failed guesses survive invitation replacement. Throttling can deny service to legitimate users. The PIN is a short possession code.
 
 The WsprryPi beta has no daily submission ceiling or cumulative pair allowance. Historical day and pair counters stay intact and do not control admission. Each invitation authorizes one encrypted pair. Issue-specific allowances, PIN attempt limits, and artifact validation still apply. Direct Dropbox links cannot bound actual bytes before storage. Retain the local export on provider failure and reconcile any partial delivery before retrying.
 
@@ -46,7 +46,7 @@ Redemption atomically consumes the PIN and records the binding before obtaining 
 
 The beta Worker requires `POLICY_GENERATION` and `POLICY_EXPIRES` (Unix milliseconds) alongside the separate access secrets. A newer observed generation invalidates older active invitations. The ledger rejects rollback. Shutdown blocks creation and redemption. Properly configured status and revocation can still access the same ledger. The repository template remains disabled without secrets or public routes.
 
-The [deployed Option B Worker](implementation-plan.md#option-b) rejects the old empty issue POST without changing invitation redemption. Both RC.2.4 upload paths passed controlled verification. All issue allowances are closed. Opening one requires separate owner approval. Do not treat protocol negotiation as caller authentication. The legacy request was confirmed closed during activation. Reconcile consumed invitations against actual pairs before issuing replacements.
+The [deployed Option B Worker](implementation-plan.md#option-b) rejects the old empty issue POST without changing invitation redemption. Both RC.2.4 upload paths passed controlled verification. Since [Gate J](phase-8-1-10-gate-j.md#activation-result), each valid open WsprryPi issue qualifies automatically once. Follow-ups and private contacts use one-time PINs. Do not treat protocol negotiation as caller authentication. The legacy request was confirmed closed during activation. Reconcile consumed invitations against actual pairs before issuing replacements.
 
 ## Offline verification
 

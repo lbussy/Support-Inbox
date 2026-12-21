@@ -2,7 +2,7 @@
 
 **17 December 2026 · Owner decision for support submissions.** Do not check Dropbox account space, request a temporary quota grant, or require a fresh storage reading before opening intake, issuing invitations, or accepting submissions. This supersedes earlier preflight and admission instructions. Keep project limits and existing access controls. If Dropbox rejects a write, report the failure and preserve the local export.
 
-**WsprryPi controlled beta update.** The deployed Worker no longer applies daily or cumulative submission limits to invitation or issue requests. Keep the historical counters, per-issue allowances, single-use PINs, expiry, guess limits, and per-artifact checks. Earlier references to daily slots and pair reservations describe previous policy. Generation 9 uses protocol 2 with a nonrestrictive required SemVer field (`0.0.0-0`). Option B passed controlled live verification with WsprryPi RC.2.4. Opening any issue allowance requires separate owner approval. Invitation reporting remains available. Issue allowances stay closed.
+**WsprryPi controlled beta update.** The deployed Worker no longer applies daily or cumulative submission limits to invitation or issue requests. Keep the historical counters, per-issue allowances, single-use PINs, expiry, guess limits, and per-artifact checks. Earlier references to daily slots and pair reservations describe previous policy. Generation 9 uses protocol 2 with a nonrestrictive required SemVer field (`0.0.0-0`). Option B passed controlled live verification with WsprryPi RC.2.4. [Gate J](docs/phase-8-1-10-gate-j.md#activation-result) enabled one automatic submission per valid open WsprryPi issue and up to five concurrent single-use PINs for follow-ups and private contacts.
 
 ▧ Open · ⏳ In progress · ✅ Complete
 
@@ -68,7 +68,7 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
 - ✅ Prepare the read-only Mac connection, direct pair inspection, and [original activation request](docs/phase-8-1.md#historical-authorization-request) locally.
 - ✅ 8.1.1–2 · [Preflight](docs/phase-8-1.md#original-execution-log) verified capacity, production folder, reader, and independent writer refresh.
 - ✅ Verify account capacity, create Incoming locally, confirm folder sync, verify the existing support domain and TLS, and confirm zero old issuer allowances.
-- ✅ Create [WsprryPi test issue #493](https://github.com/WsprryPi/WsprryPi/issues/493) and install the signed private Mac build. Issue allowances remain closed.
+- ✅ Create [WsprryPi test issue #493](https://github.com/WsprryPi/WsprryPi/issues/493) and install the signed private Mac build. Issue allowances were closed at that stage.
 - ✅ 8.1.3–5 · Support hostname, deployed SSH package, controlled Worker, signed reader, and restart verified. Reader paused during recovery.
 - ✅ Both original deliveries passed. [Manual fallback blocked activation](docs/phase-8-1.md#operational-results). Signed rollback and Worker shutdown verified.
 - ✅ [Case isolation repair merged into devel](https://github.com/WsprryPi/WsprryPi/commit/322a631a0bcfaca9a832651fe9d43bdc36c1dc24). Local producer regressions reported passing.
@@ -81,21 +81,39 @@ The owner cancelled 7.7. The 7.6 pilot and [7.8 cleanup](docs/phase-7-authorizat
   - ✅ Support Inbox · [Gate B local implementation](docs/invitations.md) covers invitation management, atomic redemption, guess throttling, anonymous pairing, protocol checks, and synthetic uploader interoperability.
   - ✅ [Gate G integrated](docs/invitations.md#final-gate-g-evidence) · devel `387897fd`, 29/29 CI jobs, both final packages verified, and shared uploader matched Gate B.
   - ✅ Gate B · [24-hour single-use PINs and 2099 policy](docs/invitations.md#long-lived-policy) verified offline with the merged console validator and packaged SSH verifier. Signing changes and key rotation are on demand.
-  - ▧ Coordinate tester communication separately before distributing commands. Use invitations for current submissions. All issue allowances are closed.
+  - ▧ Coordinate tester communication separately before distributing commands.
   - ✅ Gate J preflight · Confirmed capacity and the closed legacy File Request, staged signed recovery, verified all three hosted packages, and resumed five-minute read-only monitoring.
   - ✅ Verified generation 7, denial controls, and Cloudflare credential revocation. No PIN, upload link, or diagnostic transfer was issued during generation 7 activation.
   - Historical record only, no retry. First disposable Dropbox capacity check returned HTTP 400. Immediate revocation is unconfirmed for that attempt. The successful retry was revoked. See [access reconciliation](docs/phase-8-1.md#activation-result).
 - ✅ 8.1.9 · [Retired legacy issuer URLs](docs/phase-8-1.md#legacy-issuer-retirement). Verified shutdown, replacement packages, and signed policy. Preserved recovery state.
 - ✅ [Live rc.2.3 invitation](docs/phase-8-1.md#live-invitation-verification) · Removed beta count ceilings, verified one anonymous delivery, and completed authenticated inspection.
 - ✅ [Option B](docs/implementation-plan.md#option-b) · Deployed the Worker and verified both released upload paths through [Mac inspection and byte comparison](docs/phase-8-1.md#option-b-verification). The test allowance is closed.
-- ✅ [8.1.10 policy and design assessment](docs/decisions/ADR-027.md) · Gate B only. Keep deployed issue access closed.
+- ✅ [8.1.10 policy and design assessment](docs/decisions/ADR-027.md) · Gate B covered local work only.
 - ✅ [8.1.10 local implementation and assessment](docs/phase-8-1-10.md) · Gate B, synthetic inputs only.
   - ✅ Verify open WsprryPi issues and atomically charge one lifetime grant. Preserve prior usage and remove manual approval from the future path.
   - ✅ Support concurrent maintainer PINs for private contacts and follow-ups, with individual status and revocation.
   - ✅ Add optional Mac contact notes, late issue linking, delivery history, storage reporting, and partial-transfer review.
   - ✅ Exercise frozen console and SSH upload helper paths, migration, replay, provider failures, shutdown, and recovery offline. Repair and reassess.
   - ✅ Owner accepted residual Dropbox storage risk for both issue and PIN grants under ADR-027.
-  - ▧ Review public issue abuse and PIN concurrency, qualify Free limits, and obtain separate external and activation approvals.
+- ✅ [Q810 R19 · Gates C, E, and F](docs/phase-8-1-10-qualification-r19.md#accepted-closeout) · All three authorization workflows passed with simulated links. Owner accepted the F shutdown 403 after independent containment verification. Closed without rerun.
+- ✅ [Synthetic Dropbox delivery](docs/phase-8-1-10-delivery.md) · B, C, D and F passed. All three pairs verified. No production activation or remote deletion.
+- ✅ [Readiness assessment 1](docs/phase-8-1-10-readiness.md#result) · Signed reader installed. Writer and capacity findings carried into the final assessment.
+- ✅ [Final assessment 1](docs/phase-8-1-10-final.md#result) · Owner accepted [both controlled exceptions](docs/decisions/ADR-027.md#controlled-activation-exceptions).
+- ✅ [Gate J activated](docs/phase-8-1-10-gate-j.md#activation-result) · Automatic issues and five concurrent PINs live. Both production pairs received and decrypted.
+
+Earlier Q810 attempts (historical, superseded by R19)
+
+- [Q810 revision 18](docs/phase-8-1-10-qualification-r18.md) · C passed. E stopped during scripts handoff. Grant revoked, production unchanged. Direct masked transfer passed offline for both roles. Superseded by R19.
+- [Q810 revision 17](docs/phase-8-1-10-qualification-r17.md) · C stopped when the dashboard showed 16 requests instead of 15. No grants issued or Workers changed. R18 removes the count requirement.
+- [Q810 revision 16](docs/phase-8-1-10-qualification-r16.md) · C and E passed. F verified malformed and closed-issue rejections, then stopped at `query.count` with three reported events. Shutdown and denial verified, both grants revoked, and production unchanged.
+- [Q810 revision 15](docs/phase-8-1-10-qualification-r15.md) · C passed. E stopped at `pair.type` after the authenticated probe. Shutdown acknowledged, denial 404, grants revoked, and production unchanged. F did not run.
+- [Q810 revision 14](docs/phase-8-1-10-qualification-r14.md) · Both grants and prior modules verified. E stopped at query.noticeShape. Closure verified. Immediate grant verification passed offline. Rebaseline before fresh authorization.
+- [Q810 revision 13](docs/phase-8-1-10-qualification-r13.md) · Closed in E at query.messagesPresent. Stop acknowledged and grants revoked. Core OFF module read returned 404 (10071).
+- [Q810 revision 12](docs/phase-8-1-10-qualification-r12.md) · C and both grants passed. E stopped at control.transport. Management closure and revocation verified. Object state uncertain.
+- [Q810 revision 11](docs/phase-8-1-10-qualification-r11.md) · Closed at the core Settings text wait in C. No credentials issued on that attempt. Superseded by revision 12.
+- [Q810 revision 10](docs/phase-8-1-10-qualification-r10.md) · C passed. E verified reuse and stopped at telemetry `query.response` (HTTP 200). Closure verified. F pending. See revision 11 for offline recovery.
+- [Q810 revision 9](docs/phase-8-1-10-qualification-r9.md) · Dedicated session verified. Gate C stopped on four applications instead of three. No grants issued. Inventory rules superseded by revision 10.
+- [Q810 revision 8](docs/phase-8-1-10-qualification-r8.md) · Dedicated session passed C. E stopped at `inventory.envelope` before mutation. Both grants revoked and closure verified. Further qualification requires fresh authorization. Gates I and J remain separate.
 
 ### Option A — original offline baseline complete
 

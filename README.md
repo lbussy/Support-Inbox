@@ -4,7 +4,7 @@ Support Inbox is a native macOS menu bar utility for reviewing diagnostic submis
 
 ## Current status
 
-**[WsprryPi controlled beta is active](docs/phase-8-1.md#activation-result).** Activation granted no invitations or issue allowances. Use local export without an explicit grant. The [invitation workflow](docs/invitations.md) requires a protocol 2 client. The legacy Dropbox File Request is closed.
+**[WsprryPi controlled beta is active](docs/phase-8-1-10-gate-j.md#activation-result).** Each valid open WsprryPi issue qualifies automatically for one submission. Use a one-time maintainer PIN for follow-ups or private contact. Local export remains available. The [invitation workflow](docs/invitations.md) requires a protocol 2 client. The legacy Dropbox File Request is closed.
 
 Open **Settings → Accounts** to try [read-only Dropbox discovery](docs/dropbox-integration.md) with local samples. The default build uses samples. The [controlled beta reader](docs/phase-8-1.md) requires separate configuration and approval. Downloaded pairs require independent verification.
 
