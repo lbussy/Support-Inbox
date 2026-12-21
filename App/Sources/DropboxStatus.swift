@@ -56,7 +56,8 @@ final class DropboxStatus {
         let current = mapping.flatMap { $0.belongs(to: reader?.namespace ?? "") ? $0 : nil }
         guard saved == binding, folder == current else {
             alerts?.invalidate()
-            archives = []
+            savedItems = []
+            restoredIDs = []
             archivedInvitations = [:]
             archivedDetails = [:]
             navigation = UUID()
@@ -64,7 +65,7 @@ final class DropboxStatus {
             reader = nil
             unavailable = true
             self.binding = nil
-            candidates = []
+            scanned = []
             updateDetails(SupportBook(), links: [:])
             lastCheck = nil
             invalidateReview?([], [])
@@ -90,6 +91,7 @@ final class DropboxStatus {
     var summary: String {
         if unavailable { return betaMessage }
         if !configured { return "Choose a WsprryPi folder" }
+        if candidates.isEmpty && !scanned.isEmpty { return "Inbox is empty" }
         if candidates.isEmpty { return betaMessage }
         return "WsprryPi · \(candidates.count) ready for inspection"
     }
@@ -110,7 +112,16 @@ final class DropboxStatus {
 
     var reviewBusy: () -> Bool = { false }
     var showingArchive = false
-    private(set) var archives = [DirectCandidate]()
+    private var savedItems = [DirectCandidate]()
+    private var restoredIDs = Set<UUID>()
+    var archives: [DirectCandidate] {
+        // Keep the private copy reachable when no live scan can supply the restored row.
+        let live = Set(scanned.map(\.id))
+        return savedItems.filter { !restoredIDs.contains($0.id) || !live.contains($0.id) }
+    }
+    func canRestore(_ id: UUID) -> Bool {
+        scanned.contains { $0.id == id } && archives.contains { $0.id == id }
+    }
     private(set) var archiveError = false
     private var archivedInvitations = [UUID: UUID]()
     private(set) var archivedDetails = [UUID: Concern]()
@@ -125,7 +136,8 @@ final class DropboxStatus {
             let report = try await reader.maintenance()
             guard load == archiveLoad, validateBinding(), self.reader?.namespace == reader.namespace else { return }
             let saved = report.rows.filter { $0.complete && $0.archived }
-            archives = saved.map(\.candidate)
+            savedItems = saved.map(\.candidate)
+            restoredIDs = Set(saved.filter { !$0.inArchive }.map(\.id))
             archivedInvitations = Dictionary(uniqueKeysWithValues: saved.compactMap { row in
                 row.invitationID.map { (row.id, $0) }
             })
@@ -135,6 +147,23 @@ final class DropboxStatus {
             } else { archivedDetails = [:] }
             archiveError = false
         } catch { if load == archiveLoad { archiveError = true } }
+    }
+
+    func restore(_ id: UUID) {
+        guard !demo, !working, !reviewBusy(), validateBinding(), let reader,
+              let item = archives.first(where: { $0.id == id }),
+              scanned.contains(where: { $0.id == id }) else { return }
+        betaTask = Task {
+            defer { finishWork() }
+            do {
+                let report = try await reader.maintenance()
+                guard validateBinding() else { return }
+                try await reader.restore(item, report: report)
+                await refreshArchives()
+                guard !archiveError, validateBinding() else { throw ActionBlock.unavailable }
+                actionMessage = "Restored to Inbox."
+            } catch { actionMessage = "Check the original files and try Check Now." }
+        }
     }
 
     func archive(_ id: UUID) {
@@ -157,7 +186,8 @@ final class DropboxStatus {
                 }
                 try await reader.archive(item, report: report)
                 await refreshArchives()
-                actionMessage = "Saved both files in Archived."
+                guard !archiveError, validateBinding() else { throw ActionBlock.unavailable }
+                actionMessage = "Moved to Archived."
             } catch { actionMessage = "Could not archive. Check the files and available space." }
         }
     }
@@ -173,7 +203,11 @@ final class DropboxStatus {
     var unavailable = false
     private(set) var reader: BetaReader?
     private var betaTask: Task<Void, Never>?
-    private(set) var candidates = [DirectCandidate]()
+    private var scanned = [DirectCandidate]()
+    var candidates: [DirectCandidate] {
+        let hidden = Set(archives.map(\.id))
+        return scanned.filter { !hidden.contains($0.id) }
+    }
     private var invitationsByStem = [String: UUID]()
     private(set) var pinDetails = [String: Concern]()
 
@@ -266,7 +300,7 @@ final class DropboxStatus {
             checkBeta()
         } catch {
             failed = true
-            candidates = []
+            scanned = []
             betaMessage = "Cannot monitor this folder. Check access or choose it again."
         }
     }
@@ -304,26 +338,28 @@ final class DropboxStatus {
                     else if unmatched > 0 { betaMessage = "\(unmatched) awaiting a matching file." }
                     else { betaMessage = items.isEmpty ? "No submissions" : "Select a submission for inspection." }
                 case .review: betaMessage = items.isEmpty ? "Check intake files and local storage." : "Select a submission for inspection."
-                case .more: candidates = []; betaMessage = "More changes pending."; return
+                case .more: scanned = []; betaMessage = "More changes pending."; return
                 case .offline: throw SyncError.offline
                 default: throw SyncError.invalid
                 }
                 await refreshArchives()
                 guard validateBinding() else { return }
+                guard !archiveError else { throw SyncError.invalid }
                 retriedChange = false
                 lastCheck = Date()
-                candidates = items
+                scanned = items
                 let ids = Set(items.map(\.id))
-                invalidateReview?(ids, Set(archives.map(\.id)))
+                let retained = Set(savedItems.map(\.id))
+                invalidateReview?(ids, retained)
                 if monitoring {
-                    alerts?.observe(ids, namespace: reader?.namespace ?? "offline-shell") { [weak status = self] in
+                    alerts?.observe(ids.subtracting(retained), namespace: reader?.namespace ?? "offline-shell") { [weak status = self] in
                         status?.validateBinding() == true && status?.monitoring == true
                     }
                 }
             } catch {
                 guard validateBinding() else { return }
                 failed = true
-                candidates = []
+                scanned = []
                 invalidateReview?([], [])
                 if error as? SyncError == .changed {
                     betaMessage = "Files changed during the scan. Check again."
@@ -410,7 +446,7 @@ final class DropboxStatus {
         pause()
         defaults.set(data, forKey: "LocalIncoming." + reader.namespace)
         folder = choice
-        candidates = []
+        scanned = []
         invalidateReview?([], [])
         lastCheck = nil
         updateDetails(SupportBook(), links: [:])

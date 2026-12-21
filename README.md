@@ -10,7 +10,7 @@ Support Inbox is a native macOS menu bar utility for reviewing diagnostic submis
 
 Choose the WsprryPi Incoming folder in **Settings → Projects**. Support Inbox watches that local folder for matching receipts and encrypted files. If you use Dropbox, keep the folder available offline in Dropbox desktop. The Mac app needs no Dropbox login. Select a submission and choose **Inspect Submission…** to review it. See the [inbox guide](docs/development.md#use-the-wsprrypi-inbox) and [PIN workflow](docs/invitations.md).
 
-**Actions → Copy Link** copies the original encrypted file’s `file://` URL for your notes. **Actions → Archive** saves a private copy of both files in **Archived**. [Learn how file links and archives differ](docs/maintenance.md#submission-actions-on-this-mac).
+**Actions → Copy Link** copies the original encrypted file’s `file://` URL for your notes. **Actions → Archive** moves the submission out of Inbox and saves a private copy without changing the originals. In **Archived**, choose **Actions → Restore to Inbox** to bring it back. [Learn how file links and archives differ](docs/maintenance.md#submission-actions-on-this-mac).
 
 Use **Import Submission…** (⌘O) for [offline inspection](docs/development.md#inspect-a-local-submission). The separate window shows collection quality, inventory, and selected plain text. Legacy QRSSMac ZIPs have no external receipt. Encrypted WsprryPi and QRSSMac pairs require local configuration and separate approval. The [verification package](docs/cryptographic-validation.md) distinguishes manual pairs from independently declared submissions.
 

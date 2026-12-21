@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Archive now hides submissions from Inbox across folder checks and restarts. Restore to Inbox reverses the move while keeping the private copy.
 - Replaced Maintenance with Inbox and Archived. Copy Link now puts the encrypted original’s local file URL on the clipboard. Previously copied Support Inbox links still open matching submissions.
 
 - Replaced Dropbox sign-in and five-minute polling in the Mac inbox with [local folder monitoring](docs/development.md#use-the-wsprrypi-inbox). Moved folder setup to Projects and the optional invitation tools to PINs.

@@ -457,7 +457,10 @@ public struct ReviewRow: Identifiable, Codable, Sendable, Equatable {
     var proof: InvitationRecord?
     public fileprivate(set) var decision = CaseDecision.active
     public fileprivate(set) var held = false
+    // Retention survives Restore. Older saved rows have no placement override.
     public fileprivate(set) var archived = false
+    fileprivate var restored: Bool?
+    public var inArchive: Bool { archived && !(current && restored == true) }
     public fileprivate(set) var check = LocalCheck.unchecked
     public var candidate: DirectCandidate { DirectCandidate(id: id, stem: stem) }
     public var complete: Bool { pair != nil }
@@ -595,6 +598,15 @@ extension Discovery {
         }
     }
 
+    func placeSaved(_ item: DirectCandidate, inArchive: Bool, report: MaintenanceReport) async throws {
+        _ = try await snapshot(item)
+        _ = try await snapshot(item, retained: true)
+        try await edit(item, report: report) { row, _ in
+            guard row.current, row.archived, row.inArchive != inArchive else { throw SyncError.changed }
+            row.restored = !inArchive
+        }
+    }
+
     func decide(_ item: DirectCandidate, _ action: ReviewAction, report: MaintenanceReport) async throws {
         var hashes = [String]()
         if case .archive = action {
@@ -663,7 +675,14 @@ extension Discovery {
 extension BetaReader {
     public func maintenance() async throws -> MaintenanceReport { try await source.maintenance() }
     public func archive(_ item: DirectCandidate, report: MaintenanceReport) async throws {
-        try await source.decide(item, .archive, report: report)
+        if report.rows.contains(where: { $0.id == item.id && $0.archived }) {
+            try await source.placeSaved(item, inArchive: true, report: report)
+        } else {
+            try await source.decide(item, .archive, report: report)
+        }
+    }
+    public func restore(_ item: DirectCandidate, report: MaintenanceReport) async throws {
+        try await source.placeSaved(item, inArchive: false, report: report)
     }
     public func archived(_ item: DirectCandidate) async throws -> DirectSnapshot {
         try await source.snapshot(item, retained: true)

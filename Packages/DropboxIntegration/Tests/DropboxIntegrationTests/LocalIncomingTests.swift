@@ -33,10 +33,22 @@ private func directory() throws -> URL {
     let link = try report.link(for: item.id)
     try await reader.archive(item, report: report)
     #expect(try await reader.check(folder).1.first?.id == item.id)
+    let saved = try await reader.maintenance()
+    #expect(saved.rows.first { $0.id == item.id }?.inArchive == true)
+    await #expect(throws: (any Error).self) { try await reader.restore(item, report: report) }
+    try await reader.restore(item, report: saved)
+    let restored = try await reader.maintenance()
+    #expect(restored.rows.first { $0.id == item.id }?.inArchive == false)
+    #expect(try await reader.archived(item).cipher == data)
+    await #expect(throws: (any Error).self) { try await reader.restore(item, report: restored) }
     try Data("replaced".utf8).write(to: archive, options: .atomic)
+    await #expect(throws: (any Error).self) { try await reader.archive(item, report: restored) }
     await #expect(throws: (any Error).self) { try await reader.snapshot(item) }
     let replaced = try await reader.check(folder)
     #expect(replaced.1.count == 1 && replaced.1.first?.id != item.id)
+    let afterReplacement = try await reader.maintenance()
+    #expect(afterReplacement.rows.first { $0.id == item.id }?.inArchive == true)
+    await #expect(throws: (any Error).self) { try await reader.restore(item, report: afterReplacement) }
     try fm.removeItem(at: receipt)
     #expect(try await reader.check(folder).1.isEmpty)
     #expect(try await reader.maintenance().resolve(link) == item.id)

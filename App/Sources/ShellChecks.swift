@@ -200,15 +200,56 @@ extension Application {
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         let savedID = try await exerciseFolder(folder, root: root, defaults: defaults)
+        try await archiveReplacement(root: root, defaults: defaults, savedID: savedID)
+        try await checkPlacement(root: root, defaults: defaults, id: savedID)
+        let restored = DropboxStatus(demo: false, root: root, defaults: defaults)
+        restored.prepareBeta(storageRoot: root)
+        while restored.working { await Task.yield() }
+        precondition(restored.candidates.first?.id == savedID && restored.archives.count == 1)
+        restored.resume()
+        while restored.working { await Task.yield() }
+        precondition(restored.monitoring && restored.candidates.first?.id == savedID)
+        restored.pause()
+        let offline = folder.appendingPathExtension("offline")
+        try FileManager.default.moveItem(at: folder, to: offline)
+        defer { try? FileManager.default.moveItem(at: offline, to: folder) }
+        restored.checkBeta()
+        while restored.working { await Task.yield() }
+        precondition(restored.candidates.isEmpty && restored.archives.count == 2)
+        precondition(!restored.canRestore(savedID))
+        try FileManager.default.moveItem(at: offline, to: folder)
+        restored.checkBeta()
+        while restored.working { await Task.yield() }
+        precondition(restored.candidates.first?.id == savedID && restored.archives.count == 1)
+    }
+
+    private static func archiveReplacement(root: URL, defaults: UserDefaults, savedID: UUID) async throws {
         let reopened = DropboxStatus(demo: false, root: root, defaults: defaults)
         reopened.prepareBeta(storageRoot: root)
         while reopened.working { await Task.yield() }
         precondition(!reopened.monitoring && reopened.candidates.first?.id == savedID)
         precondition(reopened.archives.count == 1 && reopened.archives.first?.id != savedID)
-        reopened.resume()
+        reopened.archive(savedID)
         while reopened.working { await Task.yield() }
-        precondition(reopened.monitoring && reopened.candidates.first?.id == savedID)
-        reopened.pause()
+        precondition(reopened.candidates.isEmpty && reopened.archives.count == 2)
+    }
+
+    private static func checkPlacement(root: URL, defaults: UserDefaults, id: UUID) async throws {
+        let fresh = DropboxStatus(demo: false, root: root, defaults: defaults)
+        fresh.prepareBeta(storageRoot: root)
+        while fresh.working { await Task.yield() }
+        precondition(!fresh.failed && fresh.candidates.isEmpty && fresh.archives.count == 2)
+        precondition(fresh.canRestore(id))
+        fresh.restore(id)
+        while fresh.working { await Task.yield() }
+        precondition(fresh.candidates.first?.id == id && fresh.archives.count == 1)
+        fresh.archive(id)
+        while fresh.working { await Task.yield() }
+        precondition(fresh.candidates.isEmpty && fresh.archives.count == 2)
+        precondition(fresh.canRestore(id))
+        fresh.restore(id)
+        while fresh.working { await Task.yield() }
+        precondition(fresh.candidates.first?.id == id && fresh.archives.count == 1)
     }
 
     private static func exerciseFolder(_ folder: URL, root: URL, defaults: UserDefaults) async throws -> UUID {
@@ -249,10 +290,14 @@ extension Application {
         precondition(board.string(forType: .string) == cipher.absoluteString)
         status.archive(selected.id)
         while status.working { await Task.yield() }
-        precondition(status.archives.first?.id == selected.id && status.candidates.count == 1)
+        precondition(status.archives.first?.id == selected.id && status.candidates.isEmpty)
+        status.checkBeta()
+        while status.working { await Task.yield() }
+        precondition(status.candidates.isEmpty && status.archives.count == 1)
         precondition(FileManager.default.fileExists(atPath: cipher.path))
+        let beforeRemoval = status.lastCheck
         try FileManager.default.removeItem(at: cipher)
-        try await waitForChange { status.candidates.isEmpty }
+        try await waitForChange { status.lastCheck != beforeRemoval && status.candidates.isEmpty }
         var opened: UUID?
         status.openReview = { _, item, retained in
             precondition(retained)

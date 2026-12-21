@@ -297,11 +297,14 @@ struct LiveInbox: View {
             .help("Copy a file URL for the original encrypted submission.")
         Button("Show in Finder") { perform(id, reveal: true) }.keyboardShortcut("r", modifiers: [.command,.shift])
             .disabled(!available)
-        if !archived {
-            let saved = status.archives.contains { $0.id == id }
-            Button(saved ? "Archived" : "Archive") { status.archive(id) }
-                .disabled(!available || saved || status.reviewBusy())
-                .help("Save a private copy of both files. The originals stay in the folder.")
+        if archived {
+            Button("Restore to Inbox") { status.restore(id) }
+                .disabled(!available || !status.canRestore(id) || status.reviewBusy())
+                .help("Return this submission to Inbox. Both originals must be available.")
+        } else {
+            Button("Archive") { status.archive(id) }
+                .disabled(!available || status.reviewBusy())
+                .help("Move to Archived and save a private copy. The originals stay in the folder.")
             Divider()
             Button("Delete…") { pending = pair }
                 .disabled(!available || !deletable)
@@ -455,12 +458,12 @@ struct LiveInbox: View {
             pending = nil
             pair = nil
             status.actionMessage = ""
-            if archived { Task { await status.refreshArchives() } }
+            if archived && !status.working { Task { await status.refreshArchives() } }
         }
         .frame(minWidth: 570, minHeight: 330)
         .onChange(of: query) { selection = nil; status.actionMessage = "" }
         .onChange(of: items.map(\.id)) {
-            if !status.working && !rows.contains(where: { $0.id == selection }) { selection = nil }
+            if !rows.contains(where: { $0.id == selection }) { selection = nil }
         }
     }
 }
