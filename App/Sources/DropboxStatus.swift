@@ -3,7 +3,6 @@ import DropboxIntegration
 
 @MainActor @Observable
 final class DropboxStatus {
-    var destination: ReviewDestination?
     @ObservationIgnored private var clearFeedback: Task<Void, Never>?
     private var feedback = ""
     var actionMessage: String {
@@ -44,7 +43,7 @@ final class DropboxStatus {
     private(set) var folderError = ""
     private(set) var lastCheck: Date?
     private(set) var failed = false
-    var invalidateReview: ((Set<UUID>) -> Void)?
+    var invalidateReview: ((Set<UUID>, Set<UUID>) -> Void)?
     private var binding: [String: String]?
 
     // Never apply a result to a replacement account. Rebuild the reader on relaunch.
@@ -57,7 +56,10 @@ final class DropboxStatus {
         let current = mapping.flatMap { $0.belongs(to: reader?.namespace ?? "") ? $0 : nil }
         guard saved == binding, folder == current else {
             alerts?.invalidate()
-            destination = nil
+            archives = []
+            archivedInvitations = [:]
+            archivedDetails = [:]
+            navigation = UUID()
             folder = nil
             reader = nil
             unavailable = true
@@ -65,7 +67,7 @@ final class DropboxStatus {
             candidates = []
             updateDetails(SupportBook(), links: [:])
             lastCheck = nil
-            invalidateReview?([])
+            invalidateReview?([], [])
             stopWatching()
             betaMessage = "Reader configuration changed. Quit and reopen Support Inbox."
             return false
@@ -107,9 +109,62 @@ final class DropboxStatus {
     #endif
 
     var reviewBusy: () -> Bool = { false }
-    private(set) var maintenanceAttention = 0
-    func updateNotice(_ report: MaintenanceReport) {
-        if maintenanceAttention != report.attention { maintenanceAttention = report.attention }
+    var showingArchive = false
+    private(set) var archives = [DirectCandidate]()
+    private(set) var archiveError = false
+    private var archivedInvitations = [UUID: UUID]()
+    private(set) var archivedDetails = [UUID: Concern]()
+    private var archiveLoad = UUID()
+    private var bookRoot = URL.applicationSupportDirectory
+
+    func refreshArchives() async {
+        guard let reader, validateBinding() else { return }
+        let load = UUID()
+        archiveLoad = load
+        do {
+            let report = try await reader.maintenance()
+            guard load == archiveLoad, validateBinding(), self.reader?.namespace == reader.namespace else { return }
+            let saved = report.rows.filter { $0.complete && $0.archived }
+            archives = saved.map(\.candidate)
+            archivedInvitations = Dictionary(uniqueKeysWithValues: saved.compactMap { row in
+                row.invitationID.map { (row.id, $0) }
+            })
+            if !archivedInvitations.isEmpty {
+                let book = try? BookStore(root: bookRoot, namespace: reader.namespace).load()
+                updateDetails(book ?? SupportBook())
+            } else { archivedDetails = [:] }
+            archiveError = false
+        } catch { if load == archiveLoad { archiveError = true } }
+    }
+
+    func archive(_ id: UUID) {
+        guard !demo, !working, !reviewBusy(), validateBinding(), let reader,
+              let item = candidates.first(where: { $0.id == id }),
+              !archives.contains(where: { $0.id == id }) else { return }
+        betaTask = Task {
+            defer { finishWork() }
+            do {
+                let report = try await reader.maintenance()
+                guard validateBinding(), let row = report.rows.first(where: { $0.id == id && $0.current })
+                else { throw ActionBlock.unavailable }
+                if row.needsRedemption {
+                    actionMessage = "Inspect this PIN submission before archiving."
+                    return
+                }
+                if row.check == .quarantine {
+                    actionMessage = "Quarantined submissions cannot be archived."
+                    return
+                }
+                try await reader.archive(item, report: report)
+                await refreshArchives()
+                actionMessage = "Saved both files in Archived."
+            } catch { actionMessage = "Could not archive. Check the files and available space." }
+        }
+    }
+
+    private func finishWork() {
+        betaTask = nil
+        if rescan { rescan = false; resumeIfMonitoring() }
     }
 
     var openReview: ((BetaReader, DirectCandidate, Bool) -> Void)?
@@ -128,6 +183,7 @@ final class DropboxStatus {
             record.invitations.map { ($0, record) }
         })
         pinDetails = invitationsByStem.compactMapValues { records[$0] }
+        archivedDetails = archivedInvitations.compactMapValues { records[$0] }
     }
 
     var working: Bool { betaTask != nil }
@@ -135,6 +191,7 @@ final class DropboxStatus {
 
     func prepareBeta(storageRoot: URL = .applicationSupportDirectory) {
         guard !demo, reader == nil, !configured else { return }
+        bookRoot = storageRoot
         let config = defaults.dictionary(forKey: "WsprryPiBetaReader")
         #if DEBUG
         if simulatedCheck != nil {
@@ -155,6 +212,7 @@ final class DropboxStatus {
                 value = try BetaReader(root: storageRoot)
             }
             reader = value
+            Task { await refreshArchives() }
             guard let data = defaults.data(forKey: "LocalIncoming." + value.namespace) else { return }
             let choice = try JSONDecoder().decode(SyncFolder.self, from: data)
             guard choice.belongs(to: value.namespace) else {
@@ -234,10 +292,7 @@ final class DropboxStatus {
         failed = false
         betaMessage = "Checking folder…"
         betaTask = Task {
-            defer {
-                betaTask = nil
-                if rescan { rescan = false; resumeIfMonitoring() }
-            }
+            defer { finishWork() }
             guard validateBinding() else { return }
             do {
                 let (result, items) = try await scan()
@@ -253,13 +308,13 @@ final class DropboxStatus {
                 case .offline: throw SyncError.offline
                 default: throw SyncError.invalid
                 }
-                if let reader, let report = try? await reader.maintenance() { updateNotice(report) }
+                await refreshArchives()
                 guard validateBinding() else { return }
                 retriedChange = false
                 lastCheck = Date()
                 candidates = items
                 let ids = Set(items.map(\.id))
-                invalidateReview?(ids)
+                invalidateReview?(ids, Set(archives.map(\.id)))
                 if monitoring {
                     alerts?.observe(ids, namespace: reader?.namespace ?? "offline-shell") { [weak status = self] in
                         status?.validateBinding() == true && status?.monitoring == true
@@ -269,7 +324,7 @@ final class DropboxStatus {
                 guard validateBinding() else { return }
                 failed = true
                 candidates = []
-                invalidateReview?([])
+                invalidateReview?([], [])
                 if error as? SyncError == .changed {
                     betaMessage = "Files changed during the scan. Check again."
                     if monitoring && !retriedChange {
@@ -294,40 +349,41 @@ final class DropboxStatus {
         let result = try await reader.check(folder)
         let links = try await reader.knownInvitations()
         guard validateBinding() else { throw SyncError.changed }
-        let book = links.isEmpty ? nil : try? BookStore(root: .applicationSupportDirectory, namespace: reader.namespace).load()
+        let book = links.isEmpty ? nil : try? BookStore(root: bookRoot, namespace: reader.namespace).load()
         updateDetails(book ?? SupportBook(), links: links)
         return result
     }
 
+    // Older notes may contain opaque application URLs. Resolve exact records only.
     func follow(_ text: String) {
-        guard let reader else { actionMessage = ActionBlock.unavailable.message; return }
+        guard let reader, let token = SubmissionLinkToken(text), !demo, validateBinding(), !reviewBusy() else {
+            actionMessage = ActionBlock.unavailable.message
+            return
+        }
+        let nonce = UUID()
+        navigation = nonce
         Task {
-            await resolveLink(text) {
-                let report = try await reader.maintenance()
-                guard self.reader?.namespace == reader.namespace else { throw ActionBlock.unavailable }
-                return report
+            await betaTask?.value
+            do {
+                let history = try await reader.maintenance()
+                let id = try history.resolve(token)
+                guard nonce == navigation, !working, validateBinding(), !reviewBusy(),
+                      let row = history.rows.first(where: { $0.id == id }), row.check != .quarantine
+                else { throw ActionBlock.unavailable }
+                if row.archived {
+                    openReview?(reader, row.candidate, true)
+                } else if row.current, candidates.contains(where: { $0.id == id }) {
+                    review(row.candidate)
+                } else { throw ActionBlock.unavailable }
+            } catch {
+                if navigation == nonce { actionMessage = ActionBlock.unavailable.message }
             }
         }
     }
 
-    func resolveLink(_ text: String, history: () async throws -> MaintenanceReport) async {
-        let nonce = UUID()
-        navigation = nonce
-        guard !demo, destination == nil, !reviewBusy(), validateBinding(),
-              let token = SubmissionLinkToken(text) else {
-            actionMessage = ActionBlock.unavailable.message
-            return
-        }
-        let id = try? await history().resolve(token)
-        guard navigation == nonce, destination == nil, validateBinding(), !reviewBusy() else { return }
-        guard let id else { actionMessage = ActionBlock.unavailable.message; return }
-        actionMessage = ""
-        destination = ReviewDestination(target: id, token: token)
-    }
-
     func rememberInvitation(_ id: UUID, for item: DirectCandidate) {
         guard validateBinding(), let reader, candidates.contains(where: { $0.id == item.id }),
-              let book = try? BookStore(root: .applicationSupportDirectory, namespace: reader.namespace).load() else { return }
+              let book = try? BookStore(root: bookRoot, namespace: reader.namespace).load() else { return }
         invitationsByStem[item.stem] = id
         updateDetails(book)
     }
@@ -347,7 +403,7 @@ final class DropboxStatus {
 
     func setFolder(_ choice: SyncFolder) throws {
         guard !demo, validateBinding(), let reader, choice.belongs(to: reader.namespace), !working,
-              !reviewBusy(), destination == nil else { throw SyncError.busy }
+              !reviewBusy() else { throw SyncError.busy }
         guard choice.accessible else { throw SyncError.folderIdentity }
         folderError = ""
         let data = try JSONEncoder().encode(choice)
@@ -355,21 +411,22 @@ final class DropboxStatus {
         defaults.set(data, forKey: "LocalIncoming." + reader.namespace)
         folder = choice
         candidates = []
-        invalidateReview?([])
+        invalidateReview?([], [])
         lastCheck = nil
         updateDetails(SupportBook(), links: [:])
         configured = true
         resume()
     }
 
-    func review(_ item: DirectCandidate) {
-        guard !demo, !working, !reviewBusy(), validateBinding(), let current = candidates.first(where: {
+    func review(_ item: DirectCandidate, archived: Bool = false) {
+        let available = archived ? archives : candidates
+        guard !demo, !working, !reviewBusy(), validateBinding(), let current = available.first(where: {
             $0.id == item.id && $0.stem == item.stem
         }) else { return }
         #if DEBUG
         if let simulatedReview { simulatedReview(current); return }
         #endif
-        if let reader { openReview?(reader, current, false) }
+        if let reader { openReview?(reader, current, archived) }
     }
 
     func refresh() {
@@ -409,7 +466,7 @@ struct DropboxAccounts: View {
                         }
                         HStack {
                             Button(status.folder == nil ? "Choose Folder…" : "Change Folder…") { status.chooseFolder(for: reader) }
-                                .disabled(status.working || status.reviewBusy() || status.destination != nil)
+                                .disabled(status.working || status.reviewBusy())
                             if let folder = status.folder {
                                 Button("Show in Finder") {
                                     if folder.accessible { NSWorkspace.shared.activateFileViewerSelecting([folder.location]) }

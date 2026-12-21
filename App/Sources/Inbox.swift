@@ -214,12 +214,6 @@ struct InboxRow: Identifiable {
     }
 }
 
-struct ReviewDestination: Identifiable {
-    let id = UUID()
-    var target: UUID?
-    var token: SubmissionLinkToken?
-}
-
 private struct LocalTarget: Equatable {
     let id: UUID?
     let folder: SyncFolder?
@@ -292,21 +286,26 @@ struct LiveInbox: View {
     @State private var pending: FinderSelection?
     @State private var deletable = false
     @State private var selection: UUID?
+    private var archived: Bool { status.showingArchive }
+    private var items: [DirectCandidate] { archived ? status.archives : status.candidates }
     @State private var order = [KeyPathComparator(\InboxRow.inboxTitle)]
 
     @ViewBuilder private func commands(_ id: UUID) -> some View {
-        Button("Review in Maintenance…") { review(id) }
+        let available = !status.working && pair?.available(in: status.folder, for: id) == true
         Button("Copy Link") { perform(id, reveal: false) }.keyboardShortcut("c", modifiers: [.command,.shift])
+            .disabled(!available)
+            .help("Copy a file URL for the original encrypted submission.")
         Button("Show in Finder") { perform(id, reveal: true) }.keyboardShortcut("r", modifiers: [.command,.shift])
-            .disabled(status.working || pair?.available(in: status.folder, for: id) != true)
-        Button("Delete…") { pending = pair }
-            .disabled(status.working || pair?.available(in: status.folder, for: id) != true || !deletable)
-    }
-
-    private func review(_ id: UUID) {
-        guard id == selection, status.candidates.contains(where: { $0.id == id }), !status.demo,
-              status.validateBinding(), status.reader != nil, status.destination == nil else { return }
-        status.destination = ReviewDestination(target: id)
+            .disabled(!available)
+        if !archived {
+            let saved = status.archives.contains { $0.id == id }
+            Button(saved ? "Archived" : "Archive") { status.archive(id) }
+                .disabled(!available || saved || status.reviewBusy())
+                .help("Save a private copy of both files. The originals stay in the folder.")
+            Divider()
+            Button("Delete…") { pending = pair }
+                .disabled(!available || !deletable)
+        }
     }
 
     private func perform(_ id: UUID, reveal: Bool) {
@@ -316,7 +315,7 @@ struct LiveInbox: View {
             do {
                 let report = try await reader.maintenance()
                 status.actionMessage = await status.perform(id, report, reader: reader, reveal: reveal) {
-                    selection == id && status.scanID == scan && status.destination == nil &&
+                    selection == id && status.scanID == scan &&
                     rows.contains(where: { $0.id == id })
                 }
             } catch { status.actionMessage = ActionBlock.unavailable.message }
@@ -324,7 +323,10 @@ struct LiveInbox: View {
     }
 
     private var rows: [InboxRow] {
-        status.candidates.map { InboxRow($0, details: status.pinDetails) }.filter {
+        items.map { item in
+            let details = archived ? status.archivedDetails[item.id].map { [item.stem: $0] } ?? [:] : status.pinDetails
+            return InboxRow(item, details: details)
+        }.filter {
             $0.person.localizedCaseInsensitiveContains(query) || $0.email.localizedCaseInsensitiveContains(query) ||
             query.isEmpty || $0.inboxTitle.localizedCaseInsensitiveContains(query)
                 || $0.reference.localizedCaseInsensitiveContains(query)
@@ -334,9 +336,12 @@ struct LiveInbox: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text("WsprryPi").font(.headline)
+                Picker("Submissions", selection: $status.showingArchive) {
+                    Text("Inbox").tag(false)
+                    Text("Archived").tag(true)
+                }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer()
-                TextField("Search submissions", text: $query).textFieldStyle(.roundedBorder)
+                TextField("Search", text: $query).textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 210).accessibilityLabel("Search submissions")
                 Button("Import Submission…", systemImage: "square.and.arrow.down", action: importFile)
                     .labelStyle(.iconOnly).help("Import Submission… (⌘O)")
@@ -346,7 +351,12 @@ struct LiveInbox: View {
                     .labelStyle(.iconOnly).help("Settings (⌘,)")
             }.padding(14)
             Divider()
-            if status.candidates.isEmpty {
+            if archived && items.isEmpty {
+                ContentUnavailableView(status.archiveError ? "Archive unavailable" : "No archived submissions",
+                    systemImage: "archivebox",
+                    description: Text(status.archiveError ? "Check local storage and try again." :
+                        "Select a submission in Inbox and choose Actions → Archive to save both files on this Mac."))
+            } else if items.isEmpty {
                 ContentUnavailableView {
                     Label(status.summary, systemImage: status.icon)
                 } description: {
@@ -383,7 +393,7 @@ struct LiveInbox: View {
                             commands(item.id)
                             Divider()
                         }
-                        Button("Inspect Submission…") { status.review(item.candidate) }.disabled(status.reviewBusy())
+                        Button("Inspect Submission…") { status.review(item.candidate, archived: archived) }.disabled(status.working || status.reviewBusy())
                         if !item.links.isEmpty {
                             Divider()
                             ForEach(item.links) { link in
@@ -392,28 +402,25 @@ struct LiveInbox: View {
                         }
                     }
                 } primaryAction: { ids in
-                    if let item = rows.first(where: { ids.contains($0.id) }) { status.review(item.candidate) }
+                    if let item = rows.first(where: { ids.contains($0.id) }) { status.review(item.candidate, archived: archived) }
                 }
                 HStack {
-                    Text(status.reviewBusy() ? "Inspection in progress…" : status.betaMessage).lineLimit(2)
+                    Text(status.reviewBusy() ? "Inspection in progress…" : archived ? "Saved on this Mac" : status.betaMessage).lineLimit(2)
                     if let selection, rows.contains(where: { $0.id == selection }) {
                         Menu("Actions") { commands(selection) }.fixedSize().accessibilityLabel("Submission actions")
                     }
                     Spacer()
                     Button("Inspect Submission…") {
-                        if let item = rows.first(where: { $0.id == selection }) { status.review(item.candidate) }
+                        if let item = rows.first(where: { $0.id == selection }) { status.review(item.candidate, archived: archived) }
                     }
                     .keyboardShortcut(.return, modifiers: [.command])
-                    .disabled(status.reviewBusy() || !rows.contains(where: { $0.id == selection }))
+                    .disabled(status.working || status.reviewBusy() || !rows.contains(where: { $0.id == selection }))
                 }.padding(12)
             }
             Divider()
             HStack {
                 if status.working { ProgressView().controlSize(.small) }
-                if !status.candidates.isEmpty { Text("\(rows.count) of \(status.candidates.count)") }
-                Button(status.maintenanceAttention > 0 ? "Maintenance (\(status.maintenanceAttention))…" : "Maintenance…") { status.destination = ReviewDestination() }
-                    .disabled(status.reader == nil || status.demo)
-
+                if !items.isEmpty { Text("\(rows.count) of \(items.count)") }
                 if status.actionMessage.isEmpty {
                     ViewThatFits(in: .horizontal) {
                         HStack {
@@ -442,186 +449,29 @@ struct LiveInbox: View {
             }.font(.callout).lineLimit(1).padding(12)
         }
         .modifier(LocalActions(status: status, selection: selection, pair: $pair, pending: $pending, message: $status.actionMessage, deletable: $deletable))
-        .sheet(item: $status.destination) { request in
-            if let reader = status.reader { MaintenanceView(status: status, reader: reader, request: request) }
+        .onChange(of: archived) {
+            selection = nil
+            query = ""
+            pending = nil
+            pair = nil
+            status.actionMessage = ""
+            if archived { Task { await status.refreshArchives() } }
         }
         .frame(minWidth: 570, minHeight: 330)
         .onChange(of: query) { selection = nil; status.actionMessage = "" }
-        .onChange(of: status.candidates.map(\.id)) {
+        .onChange(of: items.map(\.id)) {
             if !status.working && !rows.contains(where: { $0.id == selection }) { selection = nil }
         }
     }
 }
 
-struct MaintenanceView: View {
-    let status: DropboxStatus
-    let reader: BetaReader?
-    let request: ReviewDestination
-    init(status: DropboxStatus, reader: BetaReader?, request: ReviewDestination = ReviewDestination()) {
-        self.request = request
-        _selection = State(initialValue: request.target)
-        self.status = status
-        self.reader = reader
-        #if DEBUG
-            if reader == nil {
-                let sample = MaintenanceReport.fixture()
-                _report = State(initialValue: sample)
-                _selection = State(initialValue: sample.rows.first?.id)
-            }
-        #endif
-    }
-    @Environment(\.dismiss) var dismiss
-    @State private var report: MaintenanceReport?
-    @State private var pair: FinderSelection?
-    @State private var pending: FinderSelection?
-    @State private var deletable = false
-    @State private var selection: UUID?
-    @State private var error = ""
-    @State private var saving = false
-
-    func refresh() async {
-        guard status.validateBinding() else {
-            dismiss()
-            return
-        }
-        guard let reader else { return }
-        do {
-            let next = try await reader.maintenance()
-            guard status.validateBinding() else {
-                dismiss()
-                return
-            }
-            if report == nil, let token = request.token, (try? next.resolve(token)) != request.target {
-                selection = nil
-                self.error = ActionBlock.unavailable.message
-                return
-            }
-            report = next
-            status.updateNotice(next)
-        } catch {
-            report = nil
-            self.error = "Local history unavailable. Check storage and reopen."
-        }
-    }
-
-    private func perform(_ id: UUID, _ report: MaintenanceReport, reveal: Bool) {
-        guard let reader, !saving else { return }
-        let scan = status.scanID
-        Task {
-            error = await status.perform(id, report, reader: reader, reveal: reveal) {
-                selection == id && scan == status.scanID && status.destination?.id == request.id
-            }
-        }
-    }
-
-    func apply(_ action: ReviewAction, _ row: ReviewRow) {
-        guard !saving, let reader, let report, status.validateBinding() else { return }
-        saving = true
-        error = ""
-        Task {
-            defer { saving = false }
-            do { try await reader.decide(row.candidate, action, report: report) } catch {
-                self.error = "Change blocked. Check the latest listing, local storage, and PIN validation."
-            }
-            await refresh()
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("WsprryPi maintenance").font(.title2.bold()).accessibilityLabel("WsprryPi maintenance")
-            Text("Finder and Delete use the original files in your project folder.")
-            if let report {
-                Text(report.summary).font(.callout).foregroundStyle(.secondary)
-                List(report.rows, selection: $selection) { row in
-                    VStack(alignment: .leading) {
-                        Text(row.reference + " · " + row.decision.rawValue + (row.held ? " · held" : ""))
-                        Text(row.review(at: report.now, days: report.days)).foregroundStyle(.secondary)
-                    }.tag(row.id)
-                }.frame(height: 96).accessibilityLabel("Submission history")
-                if let row = report.rows.first(where: { $0.id == selection }) {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 9) {
-                            Text(row.reference + " · " + (row.archived ? "Archive recorded" : "No pinned archive")).font(
-                                .headline)
-                            Text("Direct upload · Inspection " + row.check.rawValue)
-                            Text("Untrusted diagnostic content. Decisions never grant access to files.").font(.callout)
-                            if row.complete {
-                                HStack {
-                                    Button("Copy Link") { perform(row.id, report, reveal: false) }
-                                        .keyboardShortcut("c", modifiers: [.command,.shift])
-                                        .help("Copy a local reference for this Mac. Clipboard sync may carry it elsewhere.")
-                                    Button("Show in Finder") { perform(row.id, report, reveal: true) }
-                                        .keyboardShortcut("r", modifiers: [.command,.shift])
-                                        .disabled(status.working || pair?.available(in: status.folder, for: row.id) != true)
-                                    Button("Delete…") { pending = pair }
-                                        .disabled(status.working || pair?.available(in: status.folder, for: row.id) != true || !deletable)
-                                }
-                            }
-                            ForEach(row.details, id: \.self) { Text($0).monospacedDigit() }
-                            Text(row.reason)
-                            Text(
-                                "Hold blocks decisions. Keep or reopen clears resolution. Resolve starts a reminder. Reject flags this pair for review."
-                            )
-                            HStack {
-                                Button(row.held ? "Release Hold" : "Hold") { apply(row.held ? .release : .hold, row) }
-                                ControlGroup {
-                                    Button("Keep") { apply(.keep, row) }
-                                    Button("Resolve") { apply(.resolve, row) }.disabled(row.decision == .resolved)
-                                    Button("Reject") { apply(.reject, row) }
-                                    Button("Reopen") { apply(.reopen, row) }
-                                }.disabled(row.held || !row.complete)
-                            }
-                            Stepper(
-                                "Review all resolved cases after \(report.days) days",
-                                value: Binding(get: { report.days }, set: { apply(.interval($0), row) }), in: 30...90)
-                            if row.archived {
-                                Button("Inspect Local Archive…") {
-                                    guard let reader, status.validateBinding() else { return }
-                                    dismiss()
-                                    status.openReview?(reader, row.candidate, true)
-                                }.disabled(status.reviewBusy() || row.check == .quarantine)
-                            } else if row.complete && row.current {
-                                Button("Archive Both Files") { apply(.archive, row) }
-                                    .disabled(row.check == .quarantine || row.needsRedemption ||
-                                        !status.candidates.contains(where: { $0.id == row.id }))
-                                if !status.candidates.contains(where: { $0.id == row.id }) {
-                                    Text("Check the inbox for both local files before archiving.")
-                                }
-                                Text(
-                                    "Saves a private copy of both files. Private submissions require a validated PIN redemption from inspection."
-                                ).font(.callout)
-                            }
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                    }.frame(minHeight: 190)
-                } else {
-                    Text("Select one observation to review its files and protection.").frame(minHeight: 190)
-                }
-            }
-            if !error.isEmpty { Text(error) }
-            HStack {
-                Button("Refresh") {
-                                error = ""
-                    Task { await refresh() }
-                }
-                Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
-            }
-        }.interactiveDismissDisabled(saving).disabled(saving).padding(18).frame(width: 510, height: 540)
-            .modifier(LocalActions(status: status, selection: selection, pair: $pair, pending: $pending, message: $error, deletable: $deletable))
-            .task { await refresh() }
-            .onChange(of: selection) { error = "" }
-            .onChange(of: status.lastCheck) { Task { await refresh() } }
-    }
-}
-
 extension DropboxStatus {
     func perform(_ id: UUID, _ report: MaintenanceReport, reader: BetaReader, reveal: Bool,
-                 valid: () -> Bool) async -> String {
+                 valid: () -> Bool, pasteboard: NSPasteboard = .general) async -> String {
         let choice = folder
         func current() -> Bool {
             !demo && validateBinding() && self.reader?.namespace == reader.namespace && valid() &&
-                (!reveal || (choice == folder))
+                choice == folder && !working
         }
         guard current() else { return ActionBlock.unavailable.message }
         do {
@@ -633,12 +483,11 @@ extension DropboxStatus {
                 }
                 return "Sent both files to Finder."
             }
-            try await action.copy(id, report: report, valid: current) {
-                let board = NSPasteboard.general
-                board.clearContents()
-                return board.setString($0, forType: .string)
+            try await action.copy(id, report: report, folder: choice, valid: current) {
+                pasteboard.clearContents()
+                return pasteboard.setString($0, forType: .string)
             }
-            return "Submission link copied."
+            return "File link copied."
         } catch { return (error as? ActionBlock)?.message ?? ActionBlock.unavailable.message }
     }
 }

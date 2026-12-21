@@ -198,10 +198,7 @@ private func entries(_ prefix: String = "42") -> [Entry] {
             await mock.add([files[0]], "a")
             _ = await source.sync(.wsprrypi)
             let partial = try #require(try await source.maintenance().rows.first)
-            #expect(partial.details.count == 1)
-            #expect(partial.review(at: 100 + 14 * 86400 - 1, days: 90).hasPrefix("Retain"))
-            #expect(partial.review(at: 100 + 14 * 86400, days: 90).hasPrefix("Review due"))
-            #expect(partial.review(at: 99, days: 90).hasPrefix("Manual"))
+            #expect(partial.members.count == 1 && !partial.complete && partial.first == 100)
             await mock.add([files[1]] + entries("anonymous") + entries("anonymous"), "b")
             _ = await source.sync(.wsprrypi)
             await mock.add([], "c")
@@ -221,7 +218,7 @@ private func entries(_ prefix: String = "42") -> [Entry] {
             #expect(after.days == 30)
             #expect(after.rows.filter { $0.complete && $0.decision == .active }.count == 2)
             let row = try #require(after.rows.first { $0.id == item.id })
-            #expect(row.review(at: 100 + 30 * 86400, days: after.days).hasPrefix("Review due"))
+            #expect(row.archived && row.resolved == 100)
             try await source.decide(item, .reopen, report: after)
             let token = try await commandSequence(source,item,files,files.map { SampleProvider.bytes($0.path) })
             await mock.add(files.map { Entry(tag: "deleted", path: $0.path) }, "gone")
@@ -300,7 +297,7 @@ func retainedRedemption(_ proof: InvitationRecord, receipt: Data, stem: String) 
         await mock.add([], "last")
         _ = await next.sync(.wsprrypi)
         let after = try await next.maintenance()
-        #expect(after.rows.first?.first == 100 && after.attention == 1)
+        #expect(after.rows.first?.first == 100 && after.rows.first?.last == 100 + 14 * 86400)
         #expect(after.rows.first?.id == report.rows.first?.id)
         let other = try Mock(.intake, client: "different")
         let changed = Discovery(provider: other, store: store)
@@ -331,25 +328,35 @@ private struct LocalProof: SyncProvenance {
                                         _ files: [Entry], _ bytes: [Data]) async throws -> SubmissionLinkToken {
     let report = try await source.maintenance()
     let parent = URL(fileURLWithPath:"/private/tmp").appendingPathComponent(UUID().uuidString)
-    let folder = parent.appendingPathComponent("Incoming")
+    let folder = parent.appendingPathComponent("Incoming #1 % ? café")
     let fm = FileManager.default
     try fm.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
     defer { try? fm.removeItem(at:parent) }
     let mapping = try SyncFolder(folder,namespace:report.namespace)
     let action = SubmissionActions(source:source,proof:ChosenFolder())
     let live = SubmissionActions(source:source)
-    var clipboard = "unchanged"
-    do {
-        try await action.copy(item.id, report:report,valid:{false}) { clipboard=$0; return true }
-        Issue.record("invalid selection")
-    } catch {}
-    #expect(clipboard == "unchanged")
-    try await action.copy(item.id, report:report,valid:{true}) { clipboard=$0; return true }
-    let token = try #require(SubmissionLinkToken(clipboard))
+    let token = try report.link(for: item.id)
     #expect(try report.resolve(token) == item.id)
-    #expect(!clipboard.contains(item.stem))
     let urls = files.map { folder.appendingPathComponent(String($0.path.dropFirst("/Incoming/".count))) }
+    var clipboard = "unchanged"
+    func copy(_ folder: SyncFolder?, valid: Bool = true) async throws {
+        try await action.copy(item.id, report: report, folder: folder, valid: { valid }) {
+            clipboard = $0
+            return true
+        }
+    }
+    await #expect(throws: (any Error).self) { try await copy(mapping) }
     for (url,data) in zip(urls,bytes) { try data.write(to:url) }
+    await #expect(throws: (any Error).self) { try await copy(nil) }
+    await #expect(throws: (any Error).self) { try await copy(mapping, valid: false) }
+    #expect(clipboard == "unchanged")
+    try await copy(mapping)
+    let fileLink = try #require(URL(string: clipboard))
+    #expect(clipboard.hasPrefix("file:///") && !clipboard.contains(" "))
+    #expect(fileLink.fragment == nil && fileLink.query == nil)
+    #expect(fileLink.path == urls[1].path && fileLink.path.hasSuffix(".tar.gz.age"))
+    #expect(try Data(contentsOf: fileLink) == bytes[1])
+    clipboard = "unchanged"
     var probe = LocalFileProbe()
     func needsCheck() -> Bool { probe.needsCheck(item.id, report: report, folder: mapping) }
     #expect(needsCheck())
@@ -385,6 +392,8 @@ private struct LocalProof: SyncProvenance {
     try fm.removeItem(at:urls[0])
     try Data(repeating:0,count:bytes[0].count).write(to:urls[0])
     await denied(action,mapping)
+    await #expect(throws: (any Error).self) { try await copy(mapping) }
+    #expect(clipboard == "unchanged")
     try bytes[0].write(to:urls[0])
     let snapshot = try FinderSelection.inspect(mapping,row:try #require(report.rows.first { $0.id == item.id }),
         scope:report.namespace,proof:LocalProof(original:mapping))

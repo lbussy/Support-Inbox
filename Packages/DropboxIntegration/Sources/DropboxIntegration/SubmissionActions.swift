@@ -252,11 +252,14 @@ public struct FinderSelection: Sendable, Equatable {
         self.proof = proof
     }
 
-    public func copy(_ id: UUID, report: MaintenanceReport, valid: () -> Bool,
-                     write: (String) -> Bool) async throws {
-        let link = try report.link(for: id)
-        guard try await source.maintenance().matches(report), !Task.isCancelled, valid(), write(link.text)
+    public func copy(_ id: UUID, report: MaintenanceReport, folder: SyncFolder?,
+                     valid: () -> Bool, write: (String) -> Bool) async throws {
+        let selection = try await localSelection(id, report: report, folder: folder)
+        let encrypted = selection.files.filter { $0.lastPathComponent.hasSuffix(".tar.gz.age") }
+        guard encrypted.count == 1, let original = encrypted.first, original.isFileURL, valid()
         else { throw ActionBlock.unavailable }
+        try selection.recheck()
+        guard write(original.absoluteString) else { throw ActionBlock.unavailable }
     }
 
     public func reveal(_ id: UUID, report: MaintenanceReport, folder: SyncFolder?,

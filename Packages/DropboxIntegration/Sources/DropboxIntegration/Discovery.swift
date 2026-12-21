@@ -439,7 +439,7 @@ public struct BetaReader: Sendable {
 
 public enum CaseDecision: String, Codable, Sendable { case active, kept, resolved, rejected }
 public enum LocalCheck: String, Codable, Sendable { case unchecked, passed, quarantine }
-public enum ReviewAction: Sendable {
+enum ReviewAction: Sendable {
     case keep, hold, release, resolve, reject, reopen, archive
     case interval(Int)
 }
@@ -461,51 +461,9 @@ public struct ReviewRow: Identifiable, Codable, Sendable, Equatable {
     public fileprivate(set) var check = LocalCheck.unchecked
     public var candidate: DirectCandidate { DirectCandidate(id: id, stem: stem) }
     public var complete: Bool { pair != nil }
-    public var potentialBytes: Int64 {
-        guard current, let pair, let r = pair.receipt.size, let c = pair.ciphertext.size,
-              (1...16384).contains(r), c > 0, c <= Project.wsprrypi.encryptedLimit else { return 0 }
-        return Int64(r) + Int64(c)
-    }
     public var needsRedemption: Bool { candidate.invitationStem != nil && proof == nil }
-    public var reference: String { (candidate.issue.map { "#" + $0 } ?? "Private") + " · " + id.uuidString.prefix(12) }
+    public var invitationID: UUID? { proof.flatMap { UUID(uuidString: $0.id) } }
     var members: [Entry] { pair.map { [$0.receipt, $0.ciphertext] } ?? [single].compactMap { $0 } }
-    public var details: [String] {
-        members.map {
-            ($0.path.hasSuffix(".receipt.json") ? "Receipt" : "Ciphertext") + " · "
-                + ($0.size.map(String.init) ?? "unknown") + " bytes · "
-                + String(
-                    Fingerprint.calculate(Data(($0.id ?? "").utf8) + Data([0]) + Data(($0.revision ?? "").utf8)).sha256
-                        .prefix(12))
-        }
-    }
-    private func age(at now: Int64) -> Int64? {
-        let base = resolved ?? first
-        guard !suspect, first > 0, base >= first, now >= last, now >= base,
-              (decision == .resolved) == (resolved != nil) else { return nil }
-        return (now - base) / 86400
-    }
-
-    func needsReview(at now: Int64, days: Int) -> Bool {
-        guard complete || current else { return false }
-        guard let age = age(at: now) else { return true }
-        return check == .quarantine || decision == .rejected || (!complete && age >= 14)
-            || (resolved != nil && age >= days)
-    }
-
-    public func review(at now: Int64, days: Int) -> String {
-        guard let age = age(at: now) else { return "Manual review · uncertain date" }
-        let basis = resolved == nil ? "first observation" : "resolution"
-        let status = !complete && !current ? "Earlier observation" : (needsReview(at: now, days: days) ? "Review due" : "Retain")
-        return "\(status) · \(age) days since " + basis
-    }
-    public var reason: String {
-        if held { return "On hold. Release to resume review." }
-        if check == .quarantine { return "Quarantined. Review isolation before proceeding." }
-        if !current && !complete { return "Historical member. Check the latest observation." }
-        if !complete { return "Incomplete or invalid evidence. No confirmed pair." }
-        if !current { return "Previous observation. Pair missing or changed." }
-        return archived ? "Local archive retained." : "Archiving is optional."
-    }
 }
 
 private struct ReviewLedger: Codable {
@@ -551,15 +509,13 @@ public struct MaintenanceReport: Sendable {
             let pair = Pair(receipt: entry, ciphertext: cipher, generation: 1, localReceipt: UUID(), identity: UUID(), artifact: UUID())
             let row = ReviewRow(id: pair.identity, stem: stem, pair: pair, single: nil, first: 100, last: 100)
             return Self(
-                rows: [row], days: 90, now: 1_500_000, summary: "1 recorded · 4,352 bytes observed", attention: 0,
+                rows: [row], days: 90, now: 1_500_000,
                 completeScan: true, revision: UUID(), generation: 1, before: Data(), namespace: "fixture")
         }
     #endif
     public let rows: [ReviewRow]
     public let days: Int
     public let now: Int64
-    public let summary: String
-    public let attention: Int
     let completeScan: Bool
     let revision: UUID
     let generation: Int64
@@ -583,24 +539,11 @@ extension Discovery {
         let (generation, state) = try await load(.wsprrypi)
         let (before, book) = try await ledger(state)
         let now = clock()
-        let local = try await store.usage()
-        let staging = try await store.reconciliationCount()
         guard try await store.dropboxPage(.wsprrypi).generation == generation else { throw SyncError.changed }
         let known = refreshed && !busy && !state.more && !state.invalid && !state.rebuilding && !before.isEmpty
-        let usage =
-            known
-            ? "\(state.files.values.reduce(Int64(0)) { $0 + Int64($1.size ?? 0) }) bytes observed"
-            : "Scan incomplete · usage unknown"
-        let due = book.rows.filter { $0.needsReview(at: now, days: book.days) }.count
-        let isolated = book.rows.filter { $0.check == .quarantine }.count
-        let held = book.rows.filter(\.held).count
-        let legacy = before.isEmpty && generation > 0 ? "Earlier inventory requires a new check. " : ""
-        let summary = legacy +
-            "\(due) need review · \(held) held · \(isolated) quarantined · \(book.rows.count) recorded · \(staging) staging files to reconcile\n\(local.stored) bytes in reader storage · "
-            + usage
         return MaintenanceReport(
             rows: book.rows.sorted { $0.first != $1.first ? $0.first > $1.first : $0.id.uuidString < $1.id.uuidString },
-            days: book.days, now: now, summary: summary, attention: due + staging + (known ? 0 : 1),
+            days: book.days, now: now,
             completeScan: known, revision: book.revision, generation: generation, before: before,
             namespace: state.namespace)
     }
@@ -719,8 +662,8 @@ extension Discovery {
 
 extension BetaReader {
     public func maintenance() async throws -> MaintenanceReport { try await source.maintenance() }
-    public func decide(_ item: DirectCandidate, _ action: ReviewAction, report: MaintenanceReport) async throws {
-        try await source.decide(item, action, report: report)
+    public func archive(_ item: DirectCandidate, report: MaintenanceReport) async throws {
+        try await source.decide(item, .archive, report: report)
     }
     public func archived(_ item: DirectCandidate) async throws -> DirectSnapshot {
         try await source.snapshot(item, retained: true)

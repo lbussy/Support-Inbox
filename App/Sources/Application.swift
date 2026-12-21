@@ -32,7 +32,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         super.init()
         dropbox.reviewBusy = { [weak self] in self?.inspector.busy ?? true }
         inspector.onInvitation = { [weak self] id, item in self?.dropbox.rememberInvitation(id, for: item) }
-        dropbox.invalidateReview = { [weak self] retained in self?.inspector.invalidateDirect(unlessIn: retained) }
+        dropbox.invalidateReview = { [weak self] live, saved in self?.inspector.invalidateDirect(live: live, saved: saved) }
         dropbox.openReview = { [weak self] reader, item, retained in
             guard let self, self.inbox == nil else { return }
             self.showInspection()
@@ -117,7 +117,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private func navigate(_ text: String) {
         guard lockFD >= 0, inbox == nil else { return }
         showInbox()
-        guard mainWindow?.attachedSheet == nil, !inspector.busy, dropbox.destination == nil else {
+        guard mainWindow?.attachedSheet == nil, !inspector.busy else {
             dropbox.actionMessage = "Finish the current task and open the link again."
             return
         }

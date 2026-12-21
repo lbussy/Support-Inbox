@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Replaced Maintenance with Inbox and Archived. Copy Link now puts the encrypted original’s local file URL on the clipboard. Previously copied Support Inbox links still open matching submissions.
+
 - Replaced Dropbox sign-in and five-minute polling in the Mac inbox with [local folder monitoring](docs/development.md#use-the-wsprrypi-inbox). Moved folder setup to Projects and the optional invitation tools to PINs.
 
 - [Show in Finder and Delete](docs/maintenance.md#submission-actions-on-this-mac) now use the chosen local Incoming folder. Delete moves both originals to Trash after confirmation. Removed Dropbox cleanup authorization.

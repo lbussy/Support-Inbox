@@ -20,8 +20,9 @@ final class InspectionModel {
     init(root: URL) { reviewer = ManualInspection(root: root) }
 
     private var directReview: UUID?
-    func invalidateDirect(unlessIn retained: Set<UUID>) {
-        if let directReview, !retained.contains(directReview) { clear() }
+    private var archivedReview = false
+    func invalidateDirect(live: Set<UUID>, saved: Set<UUID>) {
+        if let directReview, !(archivedReview ? saved : live).contains(directReview) { clear() }
     }
 
     func clear() {
@@ -52,6 +53,7 @@ final class InspectionModel {
         guard !busy else { return }
         clear()
         directReview = direct?.1.id
+        archivedReview = retained
         work = Task {
             defer {
                 work = nil

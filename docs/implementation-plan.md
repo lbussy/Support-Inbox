@@ -803,7 +803,7 @@ Provide:
 - Retry controls.
 - Explicit decryption.
 - Show selected, bounded plain text inside Support Inbox. Never reveal members in Finder.
-- Resolution and retention controls.
+- Local file links and an Archived view.
 
 ## 9.3 Settings
 
@@ -1436,19 +1436,11 @@ Before production use, perform adversarial review of:
 
 The initial implementation must preserve the maintainer's ability to review and recover received evidence.
 
-## 17.1 Proposed default policy
+## 17.1 Local archives
 
-| Material | Default handling |
-|---|---|
-| Incomplete submissions | Review at 14 days |
-| Unmatched receipts | Review at 14 days |
-| Quarantined material | Explicit maintainer review |
-| Active support cases | Retain while active |
-| Resolved cases | Configurable review at 30–90 days |
-| Interrupted staging files | Reconcile before removal |
-| Processing history | Bounded and privacy-conscious |
+Use Inbox for current arrivals and Archived for retained copies. Archive saves both files and leaves the originals in place. Preserve legacy history internally. Do not display a separate Maintenance window, case decisions, storage counters, or review deadlines. Never delete automatically.
 
-These are review intervals. They do not authorize automatic deletion.
+Copy Link copies the original encrypted file’s absolute `file://` URL. A link is independent of Support Inbox and stops working when that path disappears. Preserve inbound compatibility for exact historical application links.
 
 ## 17.2 Local file actions
 
@@ -2136,13 +2128,13 @@ Run both unchanged LAN and SSH fixtures through both paths with synthetic GitHub
 
 ### Tasks
 
-- Implement retention policies.
+- Preserve explicitly archived submissions and prior history.
 - Implement cleanup preview.
 - Confirm local moves to Trash.
 - Implement local archive disposition.
-- Implement storage accounting reconciliation.
+- Keep internal storage checks independent of the inbox interface.
 - Implement ambiguous deletion recovery.
-- Implement maintenance notifications.
+- Provide Inbox and Archived views without retention reminders.
 - Implement privacy-conscious support diagnostics.
 
 ### Acceptance

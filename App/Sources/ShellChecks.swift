@@ -204,6 +204,7 @@ extension Application {
         reopened.prepareBeta(storageRoot: root)
         while reopened.working { await Task.yield() }
         precondition(!reopened.monitoring && reopened.candidates.first?.id == savedID)
+        precondition(reopened.archives.count == 1 && reopened.archives.first?.id != savedID)
         reopened.resume()
         while reopened.working { await Task.yield() }
         precondition(reopened.monitoring && reopened.candidates.first?.id == savedID)
@@ -239,8 +240,39 @@ extension Application {
         try await capture(settings, "local-folder-dark", .darkAqua, size: NSSize(width: 550, height: 350))
         settings.close()
         settings.contentViewController = nil
+        let selected = status.candidates[0]
+        let history = try await reader.maintenance()
+        let oldLink = try history.link(for: selected.id)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        _ = await status.perform(selected.id, history, reader: reader, reveal: false, valid: { true }, pasteboard: board)
+        precondition(board.string(forType: .string) == cipher.absoluteString)
+        status.archive(selected.id)
+        while status.working { await Task.yield() }
+        precondition(status.archives.first?.id == selected.id && status.candidates.count == 1)
+        precondition(FileManager.default.fileExists(atPath: cipher.path))
         try FileManager.default.removeItem(at: cipher)
         try await waitForChange { status.candidates.isEmpty }
+        var opened: UUID?
+        status.openReview = { _, item, retained in
+            precondition(retained)
+            opened = item.id
+        }
+        status.follow(oldLink.text)
+        try await waitForChange { opened == selected.id }
+        let saved = try await reader.archived(selected)
+        precondition(saved.cipher == Data("edit".utf8))
+        status.showingArchive = true
+        let library = NSWindow(contentViewController: NSHostingController(rootView:
+            LiveInbox(status: status, importFile: {}, settings: {})))
+        library.isReleasedWhenClosed = false
+        library.makeKeyAndOrderFront(nil)
+        try await capture(library, "archived", .aqua, size: NSSize(width: 830, height: 420))
+        try await capture(library, "archived-dark", .darkAqua, size: NSSize(width: 570, height: 330))
+        precondition(!hasLabel(library, label: "Maintenance…"))
+        library.close()
+        library.contentViewController = nil
+        status.showingArchive = false
         status.pause()
         precondition(!status.monitoring && defaults.object(forKey: "WsprryPiMonitoring") == nil)
         try Data("back".utf8).write(to: cipher)
@@ -249,6 +281,11 @@ extension Application {
         status.checkBeta()
         while status.working { await Task.yield() }
         precondition(status.candidates.count == 1 && !status.monitoring)
+        board.clearContents()
+        board.setString("unchanged", forType: .string)
+        let refreshed = try await reader.maintenance()
+        _ = await status.perform(selected.id, refreshed, reader: reader, reveal: false, valid: { true }, pasteboard: board)
+        precondition(board.string(forType: .string) == "unchanged")
         return status.candidates[0].id
     }
 
@@ -388,29 +425,11 @@ extension Application {
         let cold = routes.start()
         precondition(cold == keyURL.text && routes.start() == nil)
         precondition(routes.receive([url, url]) == "")
-        await relaunched.resolveLink(cold!) { history }
-        precondition(relaunched.destination?.target == history.rows[0].id)
-        let sheet = relaunched.destination?.id
-        await relaunched.resolveLink(routes.receive([url])!) { fatalError("Retargeted open review") }
-        precondition(sheet == relaunched.destination?.id && !relaunched.monitoring && !relaunched.working)
-        relaunched.destination = nil
-        await relaunched.resolveLink(keyURL.text + "?delete") { fatalError("Parsed command") }
-        await relaunched.resolveLink(keyURL.text) { MaintenanceReport.fixture() }
-        precondition(relaunched.destination == nil)
-        await demo.resolveLink(keyURL.text) { fatalError("Demo accessed local history") }
+        precondition(SubmissionLinkToken(keyURL.text + "?delete") == nil)
+        demo.follow(keyURL.text)
+        precondition(!demo.monitoring && !demo.working)
         live.showInbox()
         try! await capture(window, "live-dark", .darkAqua, size: NSSize(width: 570, height: 330))
-        let maintenance = NSWindow(contentViewController: NSHostingController(rootView: MaintenanceView(status: status, reader: nil)))
-        maintenance.isReleasedWhenClosed = false
-        maintenance.makeKeyAndOrderFront(nil)
-        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-            try! await capture(maintenance, appearance == .aqua ? "maintenance" : "maintenance-dark", appearance, size: NSSize(width: 510, height: 540))
-            precondition(hasLabel(maintenance, label: "WsprryPi maintenance"))
-            for label in ["Copy Link", "Show in Finder", "Delete…"] {
-                precondition(hasLabel(maintenance, label: label), "Missing accessible action")
-            }
-        }
-        maintenance.close()
         response = .more
         live.check()
         status.review(issue)

@@ -1,16 +1,25 @@
-# Phase 10 · Local maintenance and recovery
+# Inbox, Archived, and recovery
 
-## Operator guide
+## Submission actions on this Mac
 
-Open **Maintenance** in the WsprryPi inbox. The count flags review reminders, staging files, and incomplete reconciliation. Refresh reads local history. Use **Check Now** in the inbox for a new inventory. A completed listing can still have incomplete pairs. Unknown usage means the scan cannot establish a total. Local storage covers the reader vault, excluding the separate inspection store, database, and backups.
+**Inbox** lists complete submissions in the WsprryPi folder selected under **Settings → Projects**. **Archived** lists private copies saved on this Mac, including copies whose originals are gone. Search or sort either list. Double-click a row or press ⌘Return to inspect it. Archive contents remain untrusted. Decryption still requires approval.
 
-Choose one observation by its reference. Private submissions use local references. The short codes beside sizes distinguish observed IDs and revisions without exposing paths. The stored evidence includes the full scope, IDs, revisions, sizes, and content hashes. A missing partner may arrive later. Historical observations remain separate from current candidates. Replacements get separate records. Age begins at observation by this workflow, never at a guessed upload date.
+Select one row and open **Actions**, or right-click the selected row.
 
-- Keep retains an active case. Hold blocks disposition changes until released. Resolve starts the review interval. Reopen or keep clears it. Reject records an explicit review decision. No case decision changes transport, grants permission to open a member, or removes a file.
-- Incomplete observations are due at 14 days. Resolved cases default to 90 days. Adjust the reader-wide reminder between 30 and 90 days. Quarantine, rejection, and suspect dates need manual review. Dates never grant cleanup authority.
-- **Archive Both Files** saves a private copy of the current receipt and ciphertext. For private submissions first use the ordinary inspector to validate the redemption. The contact book is insufficient. Archiving frees zero bytes and performs no decryption.
-- **Inspect Local Archive** rechecks both members and the saved private binding even after disappearance. Approval, decryption, and structural checks run through the same inspector. All diagnostic content stays untrusted. A blocked copy requires investigation. Do not move files to Retained or Verified.
-- Deleting synced originals leaves existing archives, spent grants, and PIN history unchanged. The app cannot establish remote usage.
+- **Copy Link** (⇧⌘C) copies a plain-text `file://` URL to the original encrypted `.tar.gz.age` file. Paste it into your notes. The URL works without Support Inbox in apps that open local file URLs. It includes the local path, which can reveal your Mac username. Spaces and special characters are URL-encoded. There is no upload or sharing request.
+- **Show in Finder** (⇧⌘R) selects both originals in the project folder.
+- **Archive** saves a private copy of both files without moving them. The submission remains in Inbox while the originals are present. Inspect private PIN submissions first to verify redemption. Quarantined submissions cannot be archived.
+- **Delete…** in Inbox confirms both filenames and moves the originals to Trash. A sync client may propagate the change to other devices. Existing archives stay on this Mac.
+
+Copy Link and Show in Finder are disabled if the matching originals are unavailable, even when viewing a saved copy. Make online-only files available locally. Delete also requires permission to remove both files. Archive and Delete are available only in Inbox.
+
+A file URL points to a location. Moving or deleting the original breaks the link. Replacing the file at that path changes what the link opens. Archiving does not redirect the URL. Use Archived to inspect the saved copy. Older `support-inbox://submission/…` links still resolve through local history to a matching archive or current submission. Missing records never redirect to another submission.
+
+The former Maintenance window, case decisions, retention reminders, and storage counters have been removed from the interface. Existing history stays in the local database. No automatic deletion runs.
+
+### Interrupted moves
+
+The two moves are separate. If interrupted, check Incoming and Trash for both names. Restore the receipt from Trash if only the receipt moved and you want the pair back. The app never retries automatically or falls back to permanent deletion. It never uses old cleanup credentials. Removing the workflow does not revoke previously issued credentials.
 
 ## Recovery
 
@@ -22,33 +31,8 @@ Use the existing coordinator backup API with a fresh private sibling. Check for 
 
 The [recovery engine](../Packages/DropboxIntegration/Tests/DropboxIntegrationTests/SimulatedRemoval.swift) remains available to synthetic tests. There is no production Dropbox removal adapter. Preserve legacy operation journals for investigation. Never replay them.
 
-### Adversarial findings and corrections
-
-- **High** · The first recovery matrix stopped with a pending second member on replacement drift. Validate before marking pending and again at dispatch. Require operation-bound proof for survivor eligibility after a listing refresh. Preserve liabilities for lost responses on either member.
-- **High** · A size-only backup read could propagate same-length corruption. Recheck the inspected download digest inside the archive transaction and the pinned digest before backup. Test a failed second pin, low space, corrupted bytes, and interruption during the backup write.
-- **Medium** · Final-page-only observation could postpone a reminder across an interrupted scan. Persist isolated observations with the page checkpoint. Preserve age across restart. A policy or disposition change followed by reversal now invalidates the old preview through a fresh durable revision.
-- **Medium** · The first maintenance accessibility check missed the rendered title. Add an explicit label and check accessible text values. Limit list height to leave the reminder visible. The synthetic shell checks both appearances.
-
 ### Local evidence
 
 Use the [development commands](development.md) and [offline contract launcher](../Tests/Contracts/README.md). The version 2 fixture faults the version 3 transaction and verifies the original and pre-upgrade backup independently. The archive tests cover restart, PIN binding, disappearance, corruption, and isolated backup restoration. The encrypted contract probe restores a retained pair and repeats refusal and approval through direct inspection. The offline fault matrix exercises restart, backup, stale approvals, provider drift, conditional targeting, cancellation, failed dispatch, lost responses, and repeated reconciliation.
 
 No real profile, installed app, interactive VoiceOver session, live provider qualification, distribution signing, or deployment was used. The existing metadata limit still applies. Preserve evidence and investigate storage errors if history fills the database. A provider would need independent authority and atomic compare-and-remove before any live work could be considered.
-
-## Submission actions on this Mac
-
-Select one WsprryPi issue or private submission. Use **Actions**, right-click the selected row, or open **Maintenance**. **Review in Maintenance** selects the matching durable pair. The short reference distinguishes follow-ups. All content remains untrusted. This follow-up is local source work and has not been installed.
-
-- **Copy Link** (⇧⌘C) copies a local Support Inbox URL. Paste it into a note. Opening it on this Mac with the matching installation and reader history brings up the record, including a retained record after disappearance. It never grants access or starts inspection. Other apps and clipboard sync can carry the reference elsewhere. A different account, missing history, or malformed link should produce an unavailable message. Finish an active review before opening another link.
-- **Show in Finder** (⇧⌘R) selects the original receipt and encrypted bundle together.
-- **Delete…** shows both filenames. Choose **Move to Trash** to move them out of Incoming on this Mac. Cancel leaves both in place. Dropbox desktop can sync these changes to other devices. The app does not verify remote deletion or reclaimed space.
-
-### Setup and recovery
-
-In **Settings → Projects**, choose the actual WsprryPi Incoming folder. An identical copy also passes the file checks. Verify the location with **Show in Finder**. Use **Change Folder…** if it moves. The monitoring switch controls automatic scans.
-
-Both actions are gray until the selected current pair matches the recorded names, sizes, and content hashes and both files are readable locally. Make online-only files available offline. Delete also requires permission to remove both files. Unlock locked files in Finder. Neither action requests Dropbox access. Folder monitoring also runs locally.
-
-Case decisions, holds, inspection, archiving, and upload age do not gate local file operations. If you want a pinned archive, use **Archive Both Files** before deleting. Delete leaves existing archives and history alone. The next local scan updates the list independently of Dropbox sync.
-
-The two moves are separate. If interrupted, check Incoming and Trash for both names. Restore the receipt from Trash if only the receipt moved and you want the pair back. The app never retries automatically or falls back to permanent deletion. It never uses old cleanup credentials. Removing the workflow does not revoke previously issued credentials.

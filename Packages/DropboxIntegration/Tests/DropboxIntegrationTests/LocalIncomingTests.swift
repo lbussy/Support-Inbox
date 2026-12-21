@@ -31,7 +31,7 @@ private func directory() throws -> URL {
     #expect(snapshot.cipher == data && snapshot.receipt == data)
     let report = try await reader.maintenance()
     let link = try report.link(for: item.id)
-    try await reader.decide(item, .archive, report: report)
+    try await reader.archive(item, report: report)
     #expect(try await reader.check(folder).1.first?.id == item.id)
     try Data("replaced".utf8).write(to: archive, options: .atomic)
     await #expect(throws: (any Error).self) { try await reader.snapshot(item) }
