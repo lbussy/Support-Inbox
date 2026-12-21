@@ -2,6 +2,7 @@
 Incoming/
 Staging/
 Verified/
+Retained/
 Quarantine/
 Resolved/
 
@@ -18,6 +19,10 @@ Resolved/
 **/Sources/**/Verified/**
 !**/Sources/**/Verified/**/
 !**/Sources/**/Verified/**/*.swift
+!**/Sources/**/Retained/
+**/Sources/**/Retained/**
+!**/Sources/**/Retained/**/
+!**/Sources/**/Retained/**/*.swift
 !**/Sources/**/Quarantine/
 **/Sources/**/Quarantine/**
 !**/Sources/**/Quarantine/**/

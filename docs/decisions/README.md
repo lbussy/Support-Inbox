@@ -30,6 +30,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-024 · WsprryPi controlled beta activation](ADR-024.md) | Controlled beta active | 8.1 |
 | [ADR-025 · Shared Pi-side uploads](ADR-025.md) | Gate G complete, live deliveries verified, consent repair verified | 8.1 |
 | [ADR-026 · Six-digit invitations and protocol eligibility](ADR-026.md) | Gate J active, zero issue allowances and no invitations at activation | 8.1.8 |
+| [ADR-028 · All diagnostic content remains untrusted](ADR-028.md) | Selected | Before 10 and throughout retention |
 | [ADR-027 · WsprryPi issue and PIN intake](ADR-027.md) | Storage risk accepted for both paths, [R19 closed](../phase-8-1-10-qualification-r19.md#accepted-closeout), delivery verified, controlled exceptions accepted, [Gate J active](../phase-8-1-10-gate-j.md#activation-result) | 8.1.10 |
 
 ## Owner decisions and working assumptions

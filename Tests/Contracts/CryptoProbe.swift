@@ -69,6 +69,7 @@ struct Probe {
         let tool = try Age(executable: URL(fileURLWithPath: string("tool")), sha256: string("pin"))
         let imported = try await reviewer.encrypted(binary, receipt: receipt, wsprrypi: true,
                                                      approvedKeys: [historical.key], age: tool, identities: identity) { _, _ in true }
+        try require(imported.checks == .encrypted)
         try require(imported.origin == .localPair && imported.entries.count == 2)
         print("Historical 27 MiB WsprryPi import passed")
         print("Swift differential receipt checks passed (\(count))")
@@ -199,16 +200,22 @@ struct Probe {
                                                         approvedKeys: [selected], age: age, identities: source) {
                     $0 == original.caseID && $1 == selected
                 }
-                try require(result.origin == .localPair && result.duplicate == (i > 0))
+                try require(result.origin == .localPair && result.checks == .encrypted && result.duplicate == (i > 0))
             }
             if project == .wsprrypi {
+                // A completed manual review must never authorize decryption on a new delivery.
+                do {
+                    _ = try await manual.direct(cipher, receipt: raw, issue: "123", approvedKeys: [selected],
+                                                age: age, identities: source) { _, _ in false }
+                    throw Failure.expectation
+                } catch VerificationError.denied {}
                 for issue in ["124", "123"] {
                     do {
                         let result = try await manual.direct(cipher, receipt: raw, issue: issue,
                             approvedKeys: [selected], age: age, identities: source) { id, key in
                                 id == original.caseID && key == selected
                             }
-                        try require(issue == "123" && result.origin == .localPair && result.duplicate)
+                        try require(issue == "123" && result.origin == .dropbox && result.checks == .encrypted && result.duplicate)
                     } catch VerificationError.binding {
                         try require(issue == "124")
                     }
@@ -245,6 +252,7 @@ struct Probe {
                 if variant == .revokedDuringApproval { trust.revoke() }
                 return $0 == record && variant != .denied
             }
+            try require(result.inspection?.checks == .declared)
             try require(result.inspection?.origin == .declared && result.inspection?.quality == .full)
             try require((variant == .valid || variant == .rotated) && result.sha256 == original.archiveHash && result.size == original.archiveSize)
         } catch InspectionFailure.unsafe where variant == .hostile {
@@ -293,7 +301,7 @@ struct Probe {
         if [.denied, .cancelled, .missing, .wrongPin, .timeout].contains(variant) {
             try require(state.disposition == "open")
         }
-        for path in ["Verified/WsprryPi", "Verified/QRSSMac", "Staging"] {
+        for path in ["Retained/WsprryPi", "Retained/QRSSMac", "Staging"] {
             try require(FileManager.default.contentsOfDirectory(atPath: base.appendingPathComponent(path).path).isEmpty)
         }
     }

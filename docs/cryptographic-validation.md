@@ -1,5 +1,7 @@
 # Cryptographic validation boundaries
 
+[ADR-028](decisions/ADR-028.md) separates delivery evidence from producer identity. A supplied receipt can agree with a fabricated archive. Independently bound transport checks can establish agreement with recorded bytes. Neither result authorizes file access. Direct Dropbox and local pairs share inspection checks but display different delivery paths.
+
 [IntakeSecurity](../Packages/IntakeSecurity/Package.swift) implements local verification through archive digest comparison. The [manual inspection window](development.md#inspect-a-local-submission) uses a development Keychain reader only on explicit approval and has no live trusted intake. The [offline tests](../Tests/Contracts/README.md) use synthetic identities, reference implementations, and in-memory trust assertions. They do not qualify an application or provider.
 
 1. Resolve the trusted project independently of client metadata. Require a current [authenticated declaration and completion](../Contracts/Common/declaration.md). Read at most the allowed receipt size and reject overflow. Hash the exact original bytes before parsing or normalization. Compare the expected length and digest. Verify each provider object’s role, namespace, destination, ID, revision, and metadata.

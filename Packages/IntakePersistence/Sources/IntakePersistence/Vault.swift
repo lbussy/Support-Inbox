@@ -20,7 +20,7 @@ final class Vault {
     private let staging: Int32
     private let incoming: Int32
     private static let folders = ["Database", "Incoming", "Staging", "Quarantine", "Resolved", "Diagnostics",
-                                  "Verified", "Verified/WsprryPi", "Verified/QRSSMac"]
+                                  "Retained", "Retained/WsprryPi", "Retained/QRSSMac"]
 
     init(root: URL, backupOf source: URL? = nil) throws {
         guard root.isFileURL, !root.path.utf8.contains(0) else { throw StoreError.unsafePath }
@@ -177,13 +177,27 @@ final class Vault {
     func inventory() throws -> [String: Int64] {
         try validateHandles()
         var files: [String: Int64] = [:]
-        for folder in Self.folders where folder != "Database" {
+        // Old vaults reserved this empty tree. Never create, move, or accept files in it.
+        let legacy = ["Verified", "Verified/WsprryPi", "Verified/QRSSMac"]
+        let folders = Self.folders + legacy
+        for folder in folders where folder != "Database" {
             let path = root.appendingPathComponent(folder)
-            try Self.directory(path)
+            if legacy.contains(folder) {
+                var info = stat()
+                if lstat(path.path, &info) != 0 {
+                    guard errno == ENOENT else { throw StoreError.unsafePath }
+                    continue
+                }
+                guard info.st_uid == geteuid(), info.st_mode & S_IFMT == S_IFDIR,
+                      info.st_mode & 0o777 == 0o700 else { throw StoreError.unsafePath }
+            } else {
+                try Self.directory(path)
+            }
             for name in try FileManager.default.contentsOfDirectory(atPath: path.path) {
                 let relative = folder + "/" + name
-                if Self.folders.contains(relative) { continue }
-                guard !folder.hasPrefix("Verified"), let length = try Self.size(path.appendingPathComponent(name))
+                if folders.contains(relative) { continue }
+                guard !legacy.contains(folder), !folder.hasPrefix("Retained"),
+                      let length = try Self.size(path.appendingPathComponent(name))
                 else { throw StoreError.unsafePath }
                 files[relative] = length
             }

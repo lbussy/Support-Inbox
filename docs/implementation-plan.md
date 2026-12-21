@@ -223,7 +223,7 @@ Existing operator-managed Dropbox transfers must remain available during migrati
 3. Support automatic discovery of pending Dropbox submissions.
 4. Independently validate incoming diagnostic artifacts.
 5. Preserve end-to-end encryption and maintainer-controlled decryption.
-6. Prevent unverified artifacts from being accepted as trustworthy.
+6. Treat all archives as permanently untrusted under [ADR-028](decisions/ADR-028.md).
 7. Enforce bounded local and remote resource consumption.
 8. Recover safely from application crashes, network outages, and interrupted operations.
 9. Preserve the existing WsprryPi diagnostic receipt contract.
@@ -320,7 +320,7 @@ Deploy one project per configuration. Bind its project identity, endpoint, signi
  │  │ SQLite ledger  │      │ macOS Keychain         │  │
  │  └────────────────┘      └────────────────────────┘  │
  │                                                      │
- │  Verified storage · Quarantine · Retention · Alerts   │
+ │  Retained cases · Quarantine · Retention · Alerts     │
  └──────────────────────────────────────────────────────┘
 ```
 
@@ -542,7 +542,7 @@ Implement:
 - Server-generated filenames and paths.
 - Existing issue-specific restrictions where applicable.
 - Bounded authorization and completion payloads.
-- No automatic notification of unverified submissions.
+- No automatic notification before the required delivery checks pass.
 - No unrestricted GitHub posting mechanism.
 
 A public endpoint can still consume request capacity through rejected traffic. No architecture should promise immunity from Free-plan denial of service.
@@ -776,12 +776,12 @@ Recommended layout:
 │ All Projects  │ Search submissions…                     │
 │               ├──────────────────────────────────────────┤
 │ WsprryPi      │ Project   Case       Received   Status   │
-│ QRSSMac       │ WsprryPi  492        Today      Verified │
+│ QRSSMac       │ WsprryPi  492        Today      Reviewed │
 │               │ QRSSMac   Anonymous  Today      Pending  │
 │ ───────────   │ WsprryPi  490        Yesterday  Review   │
 │ Needs Review  ├──────────────────────────────────────────┤
 │ Pending       │ Submission details                       │
-│ Verified      │                                          │
+│ Reviewed      │                                          │
 │ Quarantine    │ Receipt                     Valid        │
 │ Resolved      │ Ciphertext SHA-256          Matched      │
 │               │ Dropbox content hash        Matched      │
@@ -802,7 +802,7 @@ Provide:
 - Actionable failure explanations.
 - Retry controls.
 - Explicit decryption.
-- Reveal verified files in Finder.
+- Show selected, bounded plain text inside Support Inbox. Never reveal members in Finder.
 - Resolution and retention controls.
 
 ## 9.3 Settings
@@ -880,7 +880,7 @@ Downloaded
 Verifying transport
     │
     ▼
-Transport verified
+Transport checks passed
     │
     ▼
 Awaiting decryption
@@ -910,7 +910,7 @@ Alternative states include:
 - Offline.
 - Authorization required.
 - Unsupported format.
-- Legacy unverified.
+- Unencrypted legacy ZIP.
 - Quarantined.
 - Rejected.
 - Cleanup pending.
@@ -922,13 +922,13 @@ Alternative states include:
 |---|---|
 | Received | Remote objects have been discovered |
 | Downloaded | Local bytes are present |
-| Transport verified | Required transport hashes and metadata agree |
+| Transport checks passed | Required transport hashes and metadata agree |
 | Decrypted | Authenticated decryption completed successfully |
 | Inspected | Archive structure and applicable content checks passed |
 | Ready for review | Automated acceptance prerequisites passed |
 | Accepted | Maintainer explicitly accepted the submission |
 | Quarantined | A security or integrity condition requires review |
-| Legacy unverified | Existing material lacks independent sender-side verification |
+| Unencrypted legacy ZIP | No external receipt or encryption |
 
 Do not collapse these into a single generic success indicator.
 
@@ -1135,7 +1135,7 @@ Reject or safely handle:
 - Conflicting archive metadata.
 - Attempts to overwrite existing files.
 
-Do not invoke Finder, Quick Look, external viewers, or shell interpreters automatically on untrusted files.
+Never pass archive members to Finder, Quick Look, external viewers, or shell interpreters. Any future raw export requires separate design and approval.
 
 Validate structural bounds during actual extraction, independently of header declarations.
 
@@ -1202,7 +1202,7 @@ Perform:
 
 Clearly identify them as:
 
-> Legacy submission — sender integrity unverified.
+> Manual import · Unencrypted legacy ZIP
 
 Never retroactively label these submissions cryptographically verified.
 
@@ -1312,7 +1312,7 @@ Proposed default location:
 │   └── support-inbox.sqlite
 ├── Incoming/
 ├── Staging/
-├── Verified/
+├── Retained/
 │   ├── WsprryPi/
 │   └── QRSSMac/
 ├── Quarantine/
@@ -1793,7 +1793,7 @@ Private/
 LocalData/
 Incoming/
 Staging/
-Verified/
+Retained/
 Quarantine/
 Resolved/
 *.receipt.json
@@ -1969,7 +1969,7 @@ Do not silently advance into a later phase or externally authorized activity.
 - Duplicate imports remain idempotent.
 - Invalid transitions are rejected.
 - Database migrations are tested.
-- Unverified artifacts cannot enter verified storage.
+- Successful checks never relax containment or confer trust. Retention records a workflow decision only.
 - Local storage exhaustion fails safely.
 
 ---
@@ -2030,7 +2030,7 @@ Do not silently advance into a later phase or externally authorized activity.
 - Malicious archive fixtures are rejected safely.
 - No archive member escapes the staging directory.
 - No archive contents are executed.
-- Legacy submissions retain their unverified classification.
+- All inspected submissions retain the warning. Legacy ZIPs retain their format label.
 
 **At this point, Support Inbox provides a useful offline maintainer application without Cloudflare or Dropbox integration.**
 
@@ -2138,7 +2138,7 @@ The [Phase 8 producer integration](phase-8.md) was completed under Gate G. Furth
 - Existing valid receipts remain accepted.
 - Local export remains available during service outages.
 - No client receives Dropbox credentials.
-- No unverified upload is reported as maintainer accepted.
+- Only an explicit maintainer decision can mark a submission accepted for support. All content remains untrusted.
 - Existing production protections remain intact.
 
 ---
@@ -2502,6 +2502,7 @@ Initial proposed records:
 | ADR-025 | Shared Pi-side upload transport | [Implemented in WsprryPi, live deliveries verified, consent repair verified](decisions/ADR-025.md) |
 | ADR-026 | Six-digit anonymous invitations and protocol eligibility | [Deployed, tester access pending](decisions/ADR-026.md) |
 | ADR-027 | Automatic first issue grant and maintainer PINs | [Gate B complete locally](decisions/ADR-027.md) |
+| ADR-028 | All diagnostic content remains untrusted | [Selected](decisions/ADR-028.md) |
 
 ---
 

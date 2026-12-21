@@ -110,11 +110,12 @@ struct InboxView: View {
                     Label(item.status, systemImage: item.outcome.folder.symbol)
                         .font(.headline)
                         .foregroundStyle(statusColor(item.outcome))
+                    Text("All diagnostic content remains untrusted.").font(.callout)
                     Text(item.outcome.explanation).fixedSize(horizontal: false, vertical: true)
                     Divider()
                     Grid(alignment: .leading, horizontalSpacing: 32, verticalSpacing: 8) {
                         ForEach(Array(zip(["Receipt", "Ciphertext SHA-256", "Dropbox content hash",
-                                           "Decryption", "Archive inspection"], item.outcome.results)), id: \.0) { name, result in
+                                           "Decryption", "Archive structure"], item.outcome.results)), id: \.0) { name, result in
                             GridRow {
                                 Text(name)
                                 Label {
@@ -143,11 +144,11 @@ struct InboxView: View {
 
     private func resultIcon(_ result: String) -> some View {
         let mark: (symbol: String, color: Color) = switch result {
-        case "Valid", "Matched", "Authenticated", "Passed": ("checkmark.circle.fill", .green)
+        case "Valid", "Matched", "Successful", "Passed": ("checkmark.circle.fill", .green)
         case "Mismatch": ("xmark.circle.fill", .red)
         case "Blocked": ("exclamationmark.triangle.fill", .orange)
         case "Pending": ("clock.fill", .blue)
-        case "Unavailable", "Unverified", "Unencrypted": ("minus.circle", .secondary)
+        case "Unavailable", "Unencrypted": ("minus.circle", .secondary)
         default: ("questionmark.circle", .secondary)
         }
         return Image(systemName: mark.symbol).foregroundStyle(mark.color)

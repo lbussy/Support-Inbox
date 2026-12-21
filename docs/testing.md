@@ -1,5 +1,7 @@
 # Testing and qualification strategy
 
+Exercise [ADR-028](decisions/ADR-028.md) across all delivery paths. Check the warning and the named results independently in both appearances, including repeat imports, review, and restart. Verify reserved storage rejects unexpected files and links without altering evidence.
+
 Use [Section 20 of the plan](implementation-plan.md) for the full size matrix, threat cases, metrics, and review loop. Select only checks permitted for the current assignment. Record revision, dirty inputs, toolchain, configuration, test population, and exclusions. Separate observed results from proposed tests.
 
 ## Scope and evidence
@@ -84,3 +86,11 @@ Review tracked diffs and untracked files separately. Inspect every repository-re
 Run the [offline contract checks](../Tests/Contracts/README.md) against pinned local clones. The suite compares both WsprryPi receipt writers, invokes the inspector, runs native QRSSMac manifest tests, checks all collection modes and the draft receipt, and exercises storage and declaration doubles. Test a missing reference by substituting a local repository without the pinned object. Require network denial followed by a nonzero Git failure before generated inputs are consumed.
 
 The [submission lifecycle](submission-lifecycle.md) and [threat cases](threat-model.md) define expected outcomes for subsequent integration tests. No local mock run qualifies production transport, parser isolation, or application recovery.
+
+## Pre-Phase 10 archive review
+
+On 21 December 2026, local changes based on `09d5d62` passed 57 Swift tests across four packages, recovery checks, unsigned Debug and Release builds, and the offline contract launcher. Both projects passed 34 verification scenarios each. The launcher also compared 121 receipt cases, rejected 57 hostile archives, and checked the historical 27 MiB WsprryPi import.
+
+Review separated delivery labels from completed checks. The direct Dropbox duplicate test requires fresh consent even after manual inspection. Structural inspection alone cannot claim encryption checks. Encrypted hostile archives reached quarantine. Both reserved directory layouts rejected unexpected content without removing it. A legacy symlink stopped inventory.
+
+The initial accessibility assertion skipped SwiftUI nodes. After correcting traversal, the Debug shell found the full warning in the light inventory and dark selected preview. Visual review used the synthetic QRSSMac ZIP at 2×, including a 760 × 480 point preview. Encrypted paths used offline contract probes. No live provider, installed app, real submission, or interactive VoiceOver session was tested. Phase 10 retention and restore scenarios remain future work.

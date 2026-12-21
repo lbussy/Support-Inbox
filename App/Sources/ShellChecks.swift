@@ -3,6 +3,7 @@ import SwiftUI
 import ServiceManagement
 import InboxSamples
 import IntakeCore
+import IntakeSecurity
 import DropboxIntegration
 
 @MainActor private final class TestLogin: LoginService {
@@ -161,6 +162,8 @@ extension Application {
             live.inspector.load([sample])
             while live.inspector.busy { try! await Task.sleep(for: .milliseconds(20)) }
             precondition(live.inspector.report?.entries.count == 2)
+            precondition(live.inspector.report?.origin == .legacy)
+            precondition(live.inspector.report?.checks == .structure)
             precondition(live.inspector.selected == nil)
             try! await capture(inspection, "inventory", .aqua, size: NSSize(width: 910, height: 560))
             live.inspector.selected = "support-summary.txt"
@@ -336,6 +339,18 @@ extension Application {
         return zip
     }
 
+    private static func hasArchiveWarning(_ element: Any, depth: Int = 0) -> Bool {
+        guard depth < 24, let node = element as? NSObject else { return false }
+        func attribute(_ key: String) -> Any? {
+            node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil
+        }
+        // SwiftUI exposes accessibility selectors on nodes that may not formally
+        // conform to NSAccessibilityProtocol. Query the rendered label directly.
+        if attribute("accessibilityLabel") as? String == InspectionReport.warning { return true }
+        let children = attribute("accessibilityChildren") as? [Any] ?? []
+        return children.contains { hasArchiveWarning($0, depth: depth + 1) }
+    }
+
     private static func capture(_ window: NSWindow, _ name: String, _ appearance: NSAppearance.Name,
                                 size: NSSize) async throws {
         window.appearance = NSAppearance(named: appearance)
@@ -343,6 +358,9 @@ extension Application {
         try! await Task.sleep(for: .milliseconds(450))
         guard let view = window.contentView else { fatalError("Missing content") }
         view.layoutSubtreeIfNeeded()
+        if name == "inventory" || name == "preview" {
+            precondition(hasArchiveWarning(window), "Missing accessible archive warning")
+        }
         let bounds = view.bounds
         print(name, bounds.size, window.backingScaleFactor, window.windowNumber)
         let process = Process()

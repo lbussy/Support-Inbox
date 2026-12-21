@@ -135,9 +135,9 @@ final class InspectionModel {
                 guard !Task.isCancelled else { return false }
                 let alert = NSAlert()
                 alert.messageText = "Decrypt \(project) case \(id)?"
-                alert.informativeText = "This bundle was opened manually. Support Inbox cannot independently verify its origin.\n\nOnly decrypt this bundle if you trust its source."
+                alert.informativeText = InspectionReport.warning + "\n\nSupport Inbox will decrypt and inspect this archive locally without running its contents."
                 alert.addButton(withTitle: "Cancel")
-                alert.addButton(withTitle: "Decrypt")
+                alert.addButton(withTitle: "Decrypt and Inspect")
                 return alert.runModal() == .alertSecondButtonReturn
             }
         }
@@ -157,7 +157,7 @@ struct InspectionView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Manual inspection").font(.headline)
+                Text("Archive inspection").font(.headline)
                 Spacer()
                 if model.busy {
                     ProgressView().controlSize(.small)
@@ -193,18 +193,24 @@ struct InspectionView: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text(report.project).font(.title2.bold())
-                if report.duplicate { Text("Previously imported").foregroundStyle(.secondary) }
+                if report.duplicate { Text("Previously received").foregroundStyle(.secondary) }
                 Spacer()
-                Label("Archive inspected", systemImage: "checkmark.circle.fill")
-                    .labelStyle(InspectionLabel(color: .green))
+                Text(report.origin.rawValue).foregroundStyle(.secondary)
             }
+            Label(InspectionReport.warning, systemImage: "exclamationmark.triangle.fill")
+                .labelStyle(InspectionLabel(color: .orange))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(InspectionReport.warning)
+                .accessibilityIdentifier("archive-content-warning")
+            Label(report.checks.rawValue, systemImage: "checkmark.circle.fill")
+                .labelStyle(InspectionLabel(color: .green))
+                .fixedSize(horizontal: false, vertical: true)
             if let note = model.localContext, !note.isEmpty {
                 DisclosureGroup("Local notes · Maintainer supplied") {
                     ScrollView { Text(verbatim: note).textSelection(.enabled) }.frame(maxHeight: 90)
                 }
             }
-            Label(report.origin.rawValue, systemImage: "exclamationmark.triangle.fill")
-                .labelStyle(InspectionLabel(color: .orange))
             HStack {
                 Text(report.quality.rawValue)
                 if report.warnings > 0 {

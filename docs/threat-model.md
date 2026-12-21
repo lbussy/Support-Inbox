@@ -1,5 +1,7 @@
 # Threat model
 
+**Fabricated but valid submission.** An attacker can create a conforming archive, encrypt it for the correct recipient, and deliver it through an authorized channel. Treat even fully matching diagnostics as claims. Keep previews literal, bounded, and isolated under [ADR-028](decisions/ADR-028.md).
+
 Assume an anonymous reporter controls the client, headers, hashes, archive, timing, and retry behavior. Consent belongs to the producer. Hash agreement establishes consistency only. The following controls span the implemented local workflow and future provider integration. The offline lab covers a subset under mocks.
 
 | Compromised boundary | Potential impact | Prevention and recovery |

@@ -1,5 +1,7 @@
 # Local data model and recovery
 
+[ADR-028](decisions/ADR-028.md) makes trust independent of workflow. New vaults reserve empty `Retained/` project directories. If an older `Verified/` tree exists, validate its ownership, permissions, and empty project directories in place. Unexpected files block inventory. Preserve them for investigation. No disposition promotes an archive into these directories.
+
 ## Scope and ownership
 
 [Coordinator](../Packages/IntakePersistence/Sources/IntakePersistence/Coordinator.swift) is a Swift actor for one private root. A nonblocking directory lock excludes another cooperative owner. Its synchronous transactions contain no suspension points. The [database adapter](../Packages/IntakePersistence/Sources/IntakePersistence/Database.swift) uses system SQLite, bound values, foreign keys, full synchronization, a rollback journal, and strict tables. Only this module opens the database. No external database server or package download is required.
@@ -53,7 +55,7 @@ The [profiles](../Packages/IntakePersistence/Sources/IntakePersistence/Coordinat
 | Running intent without either file | Invalidate the lease and schedule a bounded retry or review. |
 | Partial or complete staged file, or move completed before database commit | Keep the bytes in place, record logical quarantine, and block further automatic processing. Never adopt based on length. |
 | Completed job with missing, duplicated, or wrong-length evidence | Quarantine the record. Matching length alone still leaves verification unchecked. |
-| Unmatched file | Count its bytes and preserve it for review. Reject unsafe paths and unexpected verified content. |
+| Unmatched file | Count its bytes and preserve it for review. Reject unsafe paths and unexpected files in reserved directories. |
 | Verification, decryption, or inspection interrupted | Keep the original, discard the transient result, require fresh approval for decryption, and recheck the exact inputs. No plaintext tree is promoted. |
 | Future acknowledgment or remote cleanup | Unavailable. Preserve uncertainty and reconcile against the exact remote identity before any repeat. |
 

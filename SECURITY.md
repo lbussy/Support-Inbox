@@ -1,5 +1,7 @@
 # Security reporting
 
+[ADR-028](docs/decisions/ADR-028.md) applies throughout the archive lifecycle. Treat every diagnostic file and claim as untrusted, including after successful decryption, inspection, and human review. Report any path that bypasses containment or opens a member in another application.
+
 Support Inbox is a research and planning repository. There is no supported application release or production intake endpoint here. Treat the [qualification lab](Development/Qualification/README.md) as experimental code.
 
 ## Report privately

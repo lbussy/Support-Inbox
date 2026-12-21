@@ -72,12 +72,15 @@ public struct Evidence: Sendable {
     }
 }
 
+/// Evidence of delivery consistency for one revision. Never authenticates the producer.
 public struct TransportCheck: Sendable {
     public let commitment: Commitment
     fileprivate let evidence: Evidence
     fileprivate let owner: UUID
 }
 
+/// Authenticated decryption and receipt agreement only. Without inspection there is no inventory.
+/// Even an inspected archive remains untrusted and grants no external file access.
 public struct ArchiveCheck: Sendable {
     public let transport: TransportCheck
     public let size: Int
@@ -192,7 +195,7 @@ public actor Verifier {
         guard inspect else { return ArchiveCheck(check, receipt, nil) }
         do {
             let report = try await Inspector.shared.inspect(archive, project: binding.project, receipt: receipt,
-                                                            origin: .declared, duplicate: false)
+                                                            origin: .declared, duplicate: false, checks: .declared)
             try await recheck(evidence, binding)
             return ArchiveCheck(check, receipt, report)
         } catch let failure as InspectionFailure {

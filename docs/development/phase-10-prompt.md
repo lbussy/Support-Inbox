@@ -1,5 +1,9 @@
 # Phase 10 implementation prompt — Retention, cleanup, and maintenance
 
+**Permanent containment requirement.** Follow [ADR-028](../decisions/ADR-028.md). Keep delivery, check results, and disposition separate. A decision to keep, accept, resolve, or remove a case grants no permission to open members. Never interpret a folder name or a successful check as trust or deletion authority. Preserve the empty legacy `Verified/` tree if present and stop on unexpected contents. Do not migrate it automatically.
+
+Test duplicates, restart, backup restore, retention, resolution, and reopening against synthetic submissions. Assert that the warning persists on every preview, mandatory checks still run, and no action exposes raw members, launches an external handler, or bypasses quarantine.
+
 ## Assignment and stopping point
 
 When the owner authorizes **Phase 10 under Gate B**, implement the smallest complete maintenance workflow for the Phase 8.2 Mac inbox. The maintainer must be able to see what needs review, keep or resolve a case, preserve required evidence, preview recoverable space, and understand exactly what is protected and why. Implement and test the remote approval and recovery workflow against a synthetic provider only. The installed reader stays read-only. This prompt grants no execution authority.

@@ -1,5 +1,7 @@
 # Submission lifecycle and outcomes
 
+Every state preserves the [untrusted-content policy](decisions/ADR-028.md). Acceptance records a support decision only. Quarantine blocks processing of suspect material. Other material still requires containment.
+
 This is a behavioral specification. The [Phase 3 implementation](data-model.md) covers synthetic acquisition, retries, storage, and recovery up to unverified possession. The [Phase 4 verifier](cryptographic-validation.md) returns transient transport and archive digest results. Manual [inspection](archive-inspection.md) adds transient inventory and collection quality plus durable local duplicate and quarantine handling. The sample inbox uses fictional cases. Each transition is conditional on the same [trusted identity](../Contracts/Common/declaration.md), job owner, and current object revisions. Repeated observations of an identical revision are idempotent.
 
 ## Three independent dimensions
@@ -7,12 +9,12 @@ This is a behavioral specification. The [Phase 3 implementation](data-model.md) 
 | Dimension | Allowed progression | Guard |
 |---|---|---|
 | Transport | Discovered → awaiting counterpart → ready to download → downloading → downloaded | Match both roles to one project and submission. Persist metadata with each discovery cursor. Check revisions and actual byte limits before marking local possession. |
-| Verification | Not checked → verifying transport → transport verified → awaiting decryption → decrypting → decrypted → inspecting archive → inspected → ready for review | Each mandatory [cryptographic check](cryptographic-validation.md) and [archive rule](archive-inspection.md) must pass in order. Initial decryption requires explicit maintainer approval. |
+| Verification | Not checked → verifying transport → transport checks passed → awaiting decryption → decrypting → decrypted → inspecting archive → inspected → ready for review | Each mandatory [cryptographic check](cryptographic-validation.md) and [archive rule](archive-inspection.md) must pass in order. Initial decryption requires explicit maintainer approval. |
 | Disposition | Unreviewed → accepted → resolved → retention review | Only an explicit maintainer decision can accept a ready submission. Rejection is separate. Review intervals never imply deletion. |
 
 Track per-check results as pending, passed, failed, blocked, or not applicable, with the reason, profile version, input revisions, and time. A failed or blocked mandatory result prevents promotion. Never convert missing evidence into not applicable. The coordinator’s committed state describes remote availability only. Receipt arrival, download, decryption, and inspection must remain distinguishable.
 
-Manual ordinary QRSSMac ZIP import enters downloaded with a local fingerprint and **Legacy submission — sender integrity unverified.** Record inspection and human review independently, retain the label even after resolution, and never award trusted transport or encrypted acceptance. Historical encrypted pairs without declarations may be preserved for explicit review but cannot pass declaration verification.
+Manual ordinary QRSSMac ZIP import enters downloaded with a local fingerprint and **Manual import · Unencrypted legacy ZIP** Record inspection and human review independently, retain the label even after resolution, and never claim independent delivery evidence or encrypted acceptance. Historical encrypted pairs without declarations may be preserved for explicit review but cannot pass declaration verification.
 
 ## Failure policy
 

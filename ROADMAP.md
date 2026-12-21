@@ -1,5 +1,7 @@
 # Support Inbox roadmap
 
+[ADR-028](docs/decisions/ADR-028.md) applies before Phase 10 and throughout retention. All diagnostic archives remain untrusted.
+
 [Section 19 of the plan](docs/implementation-plan.md) defines acceptance for each phase. Work requires explicit selection and the relevant Section 21 gates. The [research lab](Development/Qualification/README.md) is independent historical evidence. Its presence does not count as product implementation.
 
 | Phase | Scope | Status | Acceptance focus |
@@ -20,6 +22,6 @@
 | 10 | Retention, cleanup, and maintenance | Not started | Cleanup preview, durable accounting, explicit approval, and Gate I for remote deletion tests |
 | 11 | Release qualification | Not started | Security, installation, migration, recovery, and reproducibility. Gates J and K remain separate |
 
-The [Phase 1 contracts](Contracts/README.md) and [offline checks](Tests/Contracts/README.md) establish a baseline for future implementation. The [Phase 2 app](docs/development.md) runs with synthetic data only. The [Phase 3 ledger](docs/data-model.md) keeps synthetic jobs and unverified files. [Phase 4](docs/cryptographic-validation.md) verifies synthetic encrypted pairs with disposable identities through archive hashing. [Phase 5](docs/archive-inspection.md) adds manual local inspection, bounded in-memory extraction, and quarantine. [Phase 6](docs/dropbox-integration.md) adds read-only discovery, downloads, and recovery validated against local mocks. Live Dropbox qualification remains separate. [Phase 7](docs/upload-qualification.md) completed the local simulation and [offline Worker rehearsal](docs/phase-7-worker.md). The [Option A rehearsal](docs/option-a.md) separates project ledgers. Provider and Free-plan qualification remain open. No subsequent work is authorized by this roadmap.
+The [Phase 1 contracts](Contracts/README.md) and [offline checks](Tests/Contracts/README.md) establish a baseline for future implementation. The [Phase 2 app](docs/development.md) runs with synthetic data only. The [Phase 3 ledger](docs/data-model.md) keeps synthetic jobs and downloaded files. [Phase 4](docs/cryptographic-validation.md) verifies synthetic encrypted pairs with disposable identities through archive hashing. [Phase 5](docs/archive-inspection.md) adds manual local inspection, bounded in-memory extraction, and quarantine. [Phase 6](docs/dropbox-integration.md) adds read-only discovery, downloads, and recovery validated against local mocks. Live Dropbox qualification remains separate. [Phase 7](docs/upload-qualification.md) completed the local simulation and [offline Worker rehearsal](docs/phase-7-worker.md). The [Option A rehearsal](docs/option-a.md) separates project ledgers. Provider and Free-plan qualification remain open. No subsequent work is authorized by this roadmap.
 
 Review [open decisions](docs/decisions/README.md) before dependent work. A failed public transport gate leaves manual intake available. Describe any limited offline release accurately and obtain separate release authorization.

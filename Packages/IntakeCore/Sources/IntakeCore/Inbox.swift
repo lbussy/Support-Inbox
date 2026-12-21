@@ -24,7 +24,7 @@ public enum Outcome: String, Sendable {
         switch self {
         case .ready: "All sample checks passed. Maintainer acceptance is still pending."
         case .partial: "Runtime export failed. Review the available app diagnostics."
-        case .legacy: "Legacy submission — sender integrity unverified."
+        case .legacy: "Unencrypted legacy ZIP. No receipt or independent hash is available."
         case .mismatch: "The ciphertext digest differs from the receipt. Keep this sample quarantined."
         case .waiting: "Transport checks passed. Decryption requires maintainer approval."
         case .resolved: "The sample case was accepted and resolved. No files were removed."
@@ -33,10 +33,10 @@ public enum Outcome: String, Sendable {
 
     public var results: [String] {
         switch self {
-        case .legacy: ["Unavailable", "Unverified", "Unavailable", "Unencrypted", "Passed"]
+        case .legacy: ["Unavailable", "Unavailable", "Unavailable", "Unencrypted", "Passed"]
         case .mismatch: ["Valid", "Mismatch", "Matched", "Blocked", "Blocked"]
         case .waiting: ["Valid", "Matched", "Matched", "Pending", "Pending"]
-        default: ["Valid", "Matched", "Matched", "Authenticated", "Passed"]
+        default: ["Valid", "Matched", "Matched", "Successful", "Passed"]
         }
     }
 }

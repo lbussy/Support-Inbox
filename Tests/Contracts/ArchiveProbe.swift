@@ -26,7 +26,7 @@ enum ArchiveProbe {
         let initial = try await ManualInspection(root: restart).legacyZIP(source)
         try check(!initial.duplicate)
         let reopened = try await ManualInspection(root: restart).legacyZIP(source)
-        try check(reopened.duplicate && reopened.origin == .legacy)
+        try check(reopened.duplicate && reopened.origin == .legacy && reopened.checks == .structure)
         let normal = try Coordinator(root: root.appendingPathComponent("normal"))
         let oversize = Declaration(project: .wsprrypi, identity: UUID(), revision: 1, artifact: UUID(),
                                    bytes: 27 * 1024 * 1024)
@@ -37,7 +37,7 @@ enum ArchiveProbe {
         let tar = try Data(contentsOf: root.appendingPathComponent("valid.tar.gz"))
         let report = try await Inspector.shared.inspect(tar, project: .wsprrypi, receipt: receipt,
                                                         origin: .localPair, duplicate: false)
-        try check(report.entries.count == 2)
+        try check(report.entries.count == 2 && report.checks == .structure)
         var expired = ArchiveReader(pi: true, deadline: .now - .seconds(1))
         do { try expired.tar(tar); throw Failure.expectation } catch InspectionFailure.limit {}
         let bad = try fm.contentsOfDirectory(at: root.appendingPathComponent("bad"), includingPropertiesForKeys: nil)
@@ -58,7 +58,7 @@ enum ArchiveProbe {
                 } catch is InspectionFailure {}
             }
         }
-        for folder in ["Staging", "Verified/QRSSMac", "Verified/WsprryPi"] {
+        for folder in ["Staging", "Retained/QRSSMac", "Retained/WsprryPi"] {
             try check(try fm.contentsOfDirectory(atPath: store.appendingPathComponent(folder).path).isEmpty)
         }
         try check(!fm.fileExists(atPath: root.appendingPathComponent("escape").path))

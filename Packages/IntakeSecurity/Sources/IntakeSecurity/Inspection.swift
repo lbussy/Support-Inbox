@@ -4,9 +4,10 @@ import Foundation
 import IntakePersistence
 
 public enum InspectionOrigin: String, Sendable {
-    case legacy = "Legacy submission — sender integrity unverified."
-    case localPair = "Manual encrypted pair — no trusted declaration."
-    case declared = "Transport verified · Awaiting maintainer review"
+    case legacy = "Manual import · Unencrypted legacy ZIP"
+    case localPair = "Manual import · Encrypted pair"
+    case dropbox = "Dropbox · Direct upload"
+    case declared = "Independently declared upload"
 }
 
 public struct InventoryEntry: Identifiable, Sendable {
@@ -16,9 +17,19 @@ public struct InventoryEntry: Identifiable, Sendable {
     public let preview: String?
 }
 
+/// The caller supplies only checks completed before entering the archive reader.
+/// A report exists only after structural inspection succeeds.
+public enum InspectionChecks: String, Sendable {
+    case structure = "Archive structure passed"
+    case encrypted = "Hashes matched receipt · Decryption succeeded · Archive structure passed"
+    case declared = "Transport checks passed · Hashes matched receipt · Decryption succeeded · Archive structure passed"
+}
+
 public struct InspectionReport: Sendable {
     public let project: String
     public let origin: InspectionOrigin
+    public static let warning = "Untrusted diagnostic content. Support Inbox cannot confirm which software created this archive."
+    public let checks: InspectionChecks
     public let quality: CollectionQuality
     public let warnings: Int
     public let fingerprint: String
@@ -30,7 +41,7 @@ actor Inspector {
     static let shared = Inspector()
 
     func inspect(_ data: Data, project: Project, receipt: Receipt?, origin: InspectionOrigin,
-                 duplicate: Bool) throws -> InspectionReport {
+                 duplicate: Bool, checks: InspectionChecks = .structure) throws -> InspectionReport {
         try Task.checkCancellation()
         let pi = project == .wsprrypi
         guard data.count <= (pi ? 64 : 50) * ArchiveReader.mib else { throw InspectionFailure.limit }
@@ -41,7 +52,7 @@ actor Inspector {
             InventoryEntry(path: $0.key, bytes: $0.value.size, preview: $0.value.preview)
         }.sorted { $0.path < $1.path }
         try archive.checkpoint()
-        return InspectionReport(project: pi ? "WsprryPi" : "QRSSMac", origin: origin, quality: quality,
+        return InspectionReport(project: pi ? "WsprryPi" : "QRSSMac", origin: origin, checks: checks, quality: quality,
                                 warnings: warnings, fingerprint: SHA256.hash(data: data).hex,
                                 duplicate: duplicate, entries: entries)
     }
@@ -78,7 +89,7 @@ public actor ManualInspection {
         busy = true
         defer { busy = false }
         let bytes = try read(url, maximum: Int(Project.qrssmac.manualLimit))
-        return try await review(bytes, project: .qrssmac, receipt: nil, decrypt: nil)
+        return try await review(bytes, project: .qrssmac, receipt: nil, origin: .legacy, decrypt: nil)
     }
 
     /// A flat Dropbox pair has an issue or invitation binding but no authenticated declaration.
@@ -96,7 +107,7 @@ public actor ManualInspection {
             throw VerificationError.binding
         }
         guard approvedKeys.contains(parsed.key) else { throw VerificationError.unapprovedKey }
-        return try await inspectPair(selected, bytes, parsed, .wsprrypi, age, identities, approve)
+        return try await inspectPair(selected, bytes, parsed, .wsprrypi, .dropbox, age, identities, approve)
     }
 
     public func encrypted(_ url: URL, receipt: URL, wsprrypi: Bool, approvedKeys: Set<String>,
@@ -116,19 +127,20 @@ public actor ManualInspection {
               names.contains(where: { receipt.lastPathComponent.utf8.elementsEqual($0.utf8) })
         else { throw VerificationError.binding }
         let selected = try read(url, maximum: parsed.encryptedSize)
-        return try await inspectPair(selected, bytes, parsed, project, age, identities, approve)
+        return try await inspectPair(selected, bytes, parsed, project, .localPair, age, identities, approve)
     }
 
     private func inspectPair(_ selected: Data, _ bytes: Data, _ parsed: Receipt, _ project: Project,
+                             _ origin: InspectionOrigin,
                              _ age: Age, _ identities: any Identities,
                              _ approve: @Sendable (String, String) async -> Bool) async throws -> InspectionReport {
         guard selected.count == parsed.encryptedSize, SHA256.hash(data: selected).hex == parsed.encryptedHash
         else { throw VerificationError.ciphertextHash }
         guard await approve(parsed.caseID, parsed.key) else { throw VerificationError.denied }
-        return try await review(selected, project: project, receipt: bytes, decrypt: (parsed, age, identities))
+        return try await review(selected, project: project, receipt: bytes, origin: origin, decrypt: (parsed, age, identities))
     }
 
-    private func review(_ data: Data, project: Project, receipt: Data?,
+    private func review(_ data: Data, project: Project, receipt: Data?, origin: InspectionOrigin,
                         decrypt: (Receipt, Age, any Identities)?) async throws -> InspectionReport {
         try Task.checkCancellation()
         let digest = SHA256.hash(data: data)
@@ -167,11 +179,11 @@ public actor ManualInspection {
                         try Task.checkCancellation()
                     }
                     return try await Inspector.shared.inspect(plain, project: project, receipt: parsed,
-                                                              origin: .localPair, duplicate: duplicate)
+                                                              origin: origin, duplicate: duplicate, checks: .encrypted)
                 }
             }
             return try await Inspector.shared.inspect(data, project: project, receipt: nil,
-                                                      origin: .legacy, duplicate: duplicate)
+                                                      origin: origin, duplicate: duplicate)
         } catch let failure as InspectionFailure {
             try await coordinator.quarantine(item)
             throw ImportFailure.quarantined(failure)

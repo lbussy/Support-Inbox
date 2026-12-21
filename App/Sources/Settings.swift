@@ -82,7 +82,7 @@ struct Preferences: View {
                     LabeledContent("QRSSMac", value: "ZIP and proposed encrypted ZIP")
                 }.formStyle(.grouped).tabItem { Label("Projects", systemImage: "folder") }
                 DropboxAccounts(status: dropbox).tabItem { Label("Accounts", systemImage: "person.crop.circle") }
-                note("Security", "lock.shield", "Manual inspection", "Dropbox checks are read-only. Encrypted imports require your approval and a configured development identity. Legacy ZIPs remain unverified.")
+                note("Security", "lock.shield", "Archive inspection", "All archives remain untrusted, even after review. Dropbox checks are read-only. Decryption requires your approval and a configured identity.")
             }
             .padding().frame(minWidth: 550, minHeight: 350)
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

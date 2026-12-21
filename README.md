@@ -1,5 +1,7 @@
 # Support Inbox
 
+**All diagnostic content remains untrusted.** Support Inbox checks specific properties of an archive and shows selected plain text. Even a correctly encrypted, intact submission can contain fabricated or malicious diagnostics. See [ADR-028](docs/decisions/ADR-028.md).
+
 Support Inbox is a native macOS menu bar utility for reviewing diagnostic submissions from WsprryPi and QRSSMac. The maintainer’s Mac can inspect local exports and decrypt configured encrypted pairs with explicit approval. The upload service must independently limit remote storage use while the Mac is offline.
 
 ## Current status
@@ -8,7 +10,7 @@ Support Inbox is a native macOS menu bar utility for reviewing diagnostic submis
 
 The current Mac source opens the [WsprryPi inbox](docs/development.md#use-the-wsprrypi-inbox) by default. Use **Check Now** (⌘R) with a configured reader, then select an issue or PIN submission and choose **Inspect Submission…**. Downloading a pair does not verify its contents. Manage the reader and invitations under **Settings → Accounts**. Only explicit demo mode loads samples.
 
-Use **Import Submission…** (⌘O) for [offline inspection](docs/development.md#inspect-a-local-submission). The separate window shows collection quality, inventory, and selected plain text. Legacy QRSSMac ZIPs remain unverified. Encrypted WsprryPi and QRSSMac pairs require local configuration and separate approval. The [verification package](docs/cryptographic-validation.md) distinguishes manual pairs from independently declared submissions.
+Use **Import Submission…** (⌘O) for [offline inspection](docs/development.md#inspect-a-local-submission). The separate window shows collection quality, inventory, and selected plain text. Legacy QRSSMac ZIPs have no external receipt. Encrypted WsprryPi and QRSSMac pairs require local configuration and separate approval. The [verification package](docs/cryptographic-validation.md) distinguishes manual pairs from independently declared submissions.
 
 The [local coordinator](docs/data-model.md) persists synthetic jobs, file markers, and processing history. The [macOS demo](docs/development.md#using-the-sample-inbox) opens Needs Review with six synthetic cases across the inbox. The menu bar, search, settings, and simulated checks are available for local evaluation. The [contracts](Contracts/README.md) and [offline tests](Tests/Contracts/README.md) document and exercise synthetic submissions from both projects. The proposed architecture uses Cloudflare Workers Free for bounded upload coordination and Dropbox for temporary encrypted storage. The Mac can be offline during intake. The design preserves anonymous reporting, local export, and project-specific validation while targeting $0 additional recurring infrastructure expense.
 

@@ -35,7 +35,7 @@ Native split panes and dividers separate the work areas. The inbox adds no custo
 
 **Demo inspection record** — Follow the status with a wrapping explanation. Give receipt, ciphertext SHA-256, Dropbox content hash, decryption, and archive inspection separate rows. Expose each name and result together to assistive technology.
 
-**Inspection** — Open a separate window with Import in the header. Keep project, origin, and collection quality above the inventory. Use a green check for structural success and a simultaneous orange warning for unverified origin. Show plain text only on selection. Quarantine replaces the inventory with a reason and recovery action. Clear private content on close.
+**Inspection** — Open a separate window with Import in the header. Keep project, origin, and collection quality above the inventory. Keep the untrusted-content warning visible above every preview. Use accessible text with an orange warning icon. A green check applies only to the named checks. Show delivery independently of collection quality and review status. Show plain text only on selection. Quarantine replaces the inventory with a reason and recovery action. Clear private content on close.
 
 **Settings** — Live Accounts uses the shared reader and PIN controls. General handles login items. Demo exposes only sample storage and simulation.
 

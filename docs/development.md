@@ -1,5 +1,7 @@
 # Local macOS development
 
+For every delivery path, confirm that **Untrusted diagnostic content** remains visible during preview. Direct Dropbox review and manual import have different labels, even for identical bytes. Decryption consent authorizes one local inspection. It cannot establish the producer’s identity.
+
 The Mac app uses Swift 6, SwiftUI, AppKit, and ServiceManagement. Use an Apple silicon Mac with Xcode 16 or later and a macOS 14 or newer SDK. macOS 14 is the deployment target for Observation and the native empty state. Only the current development host has been exercised. The identifier `local.development.SupportInbox` is for local builds. Distribution identity, sandbox policy, signing, and notarization remain open.
 
 ## Build and run
@@ -40,8 +42,8 @@ In [demo mode](#using-the-sample-inbox), open **Settings → Simulation** and se
 
 Open **Import Submission…** (⌘O) from the menu bar or use the inbox import button. **Show Inspection** (⌘2) brings the separate window forward. The six example cases, background checks, activity, and sample storage display stay independent of actual imports. Only select material you intend to keep locally.
 
-- **Legacy QRSSMac** — Select one ordinary diagnostic ZIP. No account, key, or network is required. The label **Legacy submission — sender integrity unverified.** remains visible after structural inspection and repeated imports.
-- **Encrypted pair** — Select the binary .age file and matching .receipt.json together. Choose the expected project independently, then check the case and recipient before approving decryption. WsprryPi accepts the browser stem plus .receipt.json or the SSH encrypted filename plus .receipt.json. QRSSMac uses the latter convention. Manual pairs have no authenticated declaration. A successful inspection cannot establish reporter identity.
+- **Legacy QRSSMac** — Select one ordinary diagnostic ZIP. No account, key, or network is required. The label **Manual import · Unencrypted legacy ZIP** remains visible after structural inspection and repeated imports.
+- **Encrypted pair** — Select the binary .age file and matching .receipt.json together. Choose the expected project independently, then check the project and case before approving decryption. WsprryPi accepts the browser stem plus .receipt.json or the SSH encrypted filename plus .receipt.json. QRSSMac uses the latter convention. Manual pairs have no authenticated declaration. A successful inspection cannot establish reporter identity.
 - **Review** — Check collection mode and warnings. Application-only means Runtime was omitted. Partial means Runtime export failed. Select an inventory row for a bounded plain-text preview. The footer identifies the unencrypted archive by SHA-256. Images, executables, and unsupported content are never opened. Closing the window cancels outstanding inspection and clears the in-memory report. Reimport to inspect again.
 - **Recovery** — A structural rejection blocks that local submission from further processing. Preserve the original and request a corrected export. Missing configuration, canceled approval, and credential failures require separate attention. No review decision deletes anything.
 

@@ -60,8 +60,29 @@ private func expectFailure(_ expected: StoreError, _ operation: () async throws 
         #expect(state.transport == "downloaded" && state.verification == "unchecked" && state.job == "done")
         let usage = try await store.usage()
         #expect(usage.stored == 4 && usage.reserved == 0)
-        let verified = root.appendingPathComponent("Verified/WsprryPi")
-        #expect(try FileManager.default.contentsOfDirectory(atPath: verified.path).isEmpty)
+        let retained = root.appendingPathComponent("Retained/WsprryPi")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: retained.path).isEmpty)
+    }
+}
+
+@Test func reservedStorageNeverAcceptsContent() async throws {
+    try await fixture { root in
+        let vault = try Vault(root: root)
+        let fm = FileManager.default
+        let legacy = root.appendingPathComponent("Verified")
+        #expect(!fm.fileExists(atPath: legacy.path))
+        try fm.createDirectory(at: legacy, withIntermediateDirectories: false,
+                               attributes: [.posixPermissions: 0o700])
+        _ = try vault.inventory()
+        for folder in ["Retained/WsprryPi", "Verified"] {
+            let file = root.appendingPathComponent(folder + "/unexpected")
+            try Data([42]).write(to: file)
+            #expect(throws: StoreError.unsafePath) { try vault.inventory() }
+            #expect(try Data(contentsOf: file) == Data([42]))
+            try fm.removeItem(at: file)
+        }
+        try fm.createSymbolicLink(at: legacy.appendingPathComponent("QRSSMac"), withDestinationURL: root)
+        #expect(throws: StoreError.unsafePath) { try vault.inventory() }
     }
 }
 
@@ -213,7 +234,7 @@ func interruption(_ point: Checkpoint) async throws {
     }
     try await fixture { root in
         let store = try Coordinator(root: root)
-        for (path, mode) in [("Database/support-inbox.sqlite", 0o600), ("Incoming", 0o700), ("Verified", 0o700)] {
+        for (path, mode) in [("Database/support-inbox.sqlite", 0o600), ("Incoming", 0o700), ("Retained", 0o700)] {
             let attrs = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent(path).path)
             #expect(attrs[.posixPermissions] as? Int == mode)
         }
@@ -293,7 +314,7 @@ func interruption(_ point: Checkpoint) async throws {
         let state = try await store.snapshot(lease.submission)
         #expect(state.disposition == "quarantine")
         await expectFailure(.conflict) {
-            try await store.backup(to: root.appendingPathComponent("Verified/backup"))
+            try await store.backup(to: root.appendingPathComponent("Retained/backup"))
         }
     }
 }
