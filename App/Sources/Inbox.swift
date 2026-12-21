@@ -272,12 +272,13 @@ private struct LocalActions: ViewModifier {
                     defer { pair = nil }
                     do {
                         try approved.moveToTrash()
-                        message = "Both originals moved to Trash. Dropbox sync is unconfirmed."
+                        message = "Moved both files to Trash."
+                        if !status.monitoring { status.checkBeta() }
                     } catch { message = (error as? ActionBlock)?.message ?? ActionBlock.localFiles.message }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { approved in
-                Text(approved.names.joined(separator: "\n") + "\nDropbox may sync this deletion to other devices. Existing archives stay on this Mac.")
+                Text(approved.names.joined(separator: "\n") + "\nThis deletion can sync to other devices. Existing archives stay on this Mac.")
             }
     }
 }
@@ -350,9 +351,9 @@ struct LiveInbox: View {
                     Label(status.summary, systemImage: status.icon)
                 } description: {
                     if !status.configured {
-                        Text("Configure the Dropbox reader and Incoming folder on this Mac.")
+                        Text("Choose the folder where WsprryPi submissions arrive in Settings → Projects.")
                     } else if status.failed || status.unavailable {
-                        Text("Review the WsprryPi reader in Settings → Accounts.")
+                        Text("Check the WsprryPi folder in Settings → Projects.")
                     }
                 } actions: {
                     if !status.configured || status.failed || status.unavailable {
@@ -413,19 +414,36 @@ struct LiveInbox: View {
                 Button(status.maintenanceAttention > 0 ? "Maintenance (\(status.maintenanceAttention))…" : "Maintenance…") { status.destination = ReviewDestination() }
                     .disabled(status.reader == nil || status.demo)
 
-                Text(status.monitorLabel)
-                Spacer()
-                Text(status.lastCheckLabel)
-            }.font(.callout).padding(12)
+                if status.actionMessage.isEmpty {
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Text(status.monitorLabel).fixedSize()
+                            Spacer()
+                            Text(status.lastCheckLabel).fixedSize()
+                        }
+                        HStack {
+                            Text(status.working ? "Checking…" : status.monitoring ? "Monitoring" : status.canCheck ? "Paused" : "Monitoring off")
+                                .help(status.monitorLabel)
+                            Spacer()
+                            Text(status.lastCheck.map { "Last check " + $0.formatted(date: .omitted, time: .shortened) } ?? "No checks yet")
+                                .help(status.lastCheckLabel)
+                        }
+                    }
+                } else {
+                    Text(status.actionMessage)
+                        .help(status.actionMessage)
+                        .onChange(of: status.actionMessage, initial: true) {
+                            if !status.actionMessage.isEmpty {
+                                AccessibilityNotification.Announcement(status.actionMessage).post()
+                            }
+                        }
+                    Spacer()
+                }
+            }.font(.callout).lineLimit(1).padding(12)
         }
         .modifier(LocalActions(status: status, selection: selection, pair: $pair, pending: $pending, message: $status.actionMessage, deletable: $deletable))
         .sheet(item: $status.destination) { request in
             if let reader = status.reader { MaintenanceView(status: status, reader: reader, request: request) }
-        }
-        .safeAreaInset(edge: .top) {
-            if !status.actionMessage.isEmpty {
-                Button(status.actionMessage + "  ×") { status.actionMessage = "" }.padding(8)
-            }
         }
         .frame(minWidth: 570, minHeight: 330)
         .onChange(of: query) { selection = nil; status.actionMessage = "" }
@@ -512,7 +530,7 @@ struct MaintenanceView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("WsprryPi maintenance").font(.title2.bold()).accessibilityLabel("WsprryPi maintenance")
-            Text("Choose Incoming in Accounts and keep both originals downloaded for Finder and Delete.")
+            Text("Finder and Delete use the original files in your project folder.")
             if let report {
                 Text(report.summary).font(.callout).foregroundStyle(.secondary)
                 List(report.rows, selection: $selection) { row in
@@ -524,7 +542,7 @@ struct MaintenanceView: View {
                 if let row = report.rows.first(where: { $0.id == selection }) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 9) {
-                            Text(row.reference + " · " + (row.archived ? "Archive recorded" : "Keep locally")).font(
+                            Text(row.reference + " · " + (row.archived ? "Archive recorded" : "No pinned archive")).font(
                                 .headline)
                             Text("Direct upload · Inspection " + row.check.rawValue)
                             Text("Untrusted diagnostic content. Decisions never grant access to files.").font(.callout)
@@ -564,14 +582,14 @@ struct MaintenanceView: View {
                                     status.openReview?(reader, row.candidate, true)
                                 }.disabled(status.reviewBusy() || row.check == .quarantine)
                             } else if row.complete && row.current {
-                                Button("Archive Both Downloads") { apply(.archive, row) }
+                                Button("Archive Both Files") { apply(.archive, row) }
                                     .disabled(row.check == .quarantine || row.needsRedemption ||
                                         !status.candidates.contains(where: { $0.id == row.id }))
                                 if !status.candidates.contains(where: { $0.id == row.id }) {
-                                    Text("Check the inbox to confirm both downloads before archiving.")
+                                    Text("Check the inbox for both local files before archiving.")
                                 }
                                 Text(
-                                    "Reuses both files. Private submissions require a validated PIN redemption from inspection."
+                                    "Saves a private copy of both files. Private submissions require a validated PIN redemption from inspection."
                                 ).font(.callout)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -609,18 +627,18 @@ extension DropboxStatus {
         do {
             let action = reader.actions()
             if reveal {
-                guard choice != nil else { return "Choose the synced Incoming folder in Accounts first." }
+                guard choice != nil else { return "Choose a folder in Projects first." }
                 try await action.reveal(id, report: report, folder: choice, valid: current) {
                     NSWorkspace.shared.activateFileViewerSelecting($0)
                 }
-                return "Finder selection requested."
+                return "Sent both files to Finder."
             }
             try await action.copy(id, report: report, valid: current) {
                 let board = NSPasteboard.general
                 board.clearContents()
                 return board.setString($0, forType: .string)
             }
-            return "Local link copied. Clipboard sync may carry it elsewhere."
+            return "Submission link copied."
         } catch { return (error as? ActionBlock)?.message ?? ActionBlock.unavailable.message }
     }
 }

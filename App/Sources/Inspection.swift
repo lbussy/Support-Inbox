@@ -16,6 +16,7 @@ final class InspectionModel {
     var blocked = false
     var busy: Bool { work != nil }
 
+    var onInvitation: ((UUID, DirectCandidate) -> Void)?
     init(root: URL) { reviewer = ManualInspection(root: root) }
 
     private var directReview: UUID?
@@ -63,6 +64,7 @@ final class InspectionModel {
                 if let (reader, item) = direct {
                     let copy = retained ? try await reader.archived(item) : try await reader.snapshot(item)
                     try Task.checkCancellation()
+                    if let id = copy.invitationID, !retained { onInvitation?(id, item) }
                     do {
                         result = try await inspect(pi: true, direct: copy)
                     } catch let failure as ImportFailure {
@@ -80,7 +82,7 @@ final class InspectionModel {
                             if copy.invitationID != nil { invitation = item }
                             context = [item.issue.isEmpty ? "" : "#" + item.issue, item.name, item.callsign ?? "", item.email ?? "", item.contact, item.notes]
                                 .filter { !$0.isEmpty }.joined(separator: " · ")
-                        } else if matches.count > 1 { context = "Multiple local records. Review the issue links in Accounts." }
+                        } else if matches.count > 1 { context = "Multiple local records. Review the issue links in PINs." }
                     }
                 } else if urls.count == 1, urls[0].pathExtension.lowercased() == "zip" {
                     result = try await reviewer.legacyZIP(urls[0])
@@ -115,7 +117,7 @@ final class InspectionModel {
             } catch VerificationError.limit {
                 message = "The file exceeds the project limit. Check the selected export."
             } catch is SyncError where direct?.1.invitationStem != nil {
-                message = "Cannot match this anonymous pair. Check the invitation record and refresh Dropbox."
+                message = "Cannot match this anonymous pair. Check the invitation record and check the project folder."
             } catch is VerificationError {
                 message = "Verification stopped. Check the matching receipt, file, and project before retrying."
             } catch {
@@ -210,7 +212,7 @@ struct InspectionView: View {
                 Text(report.project).font(.title2.bold())
                 if report.duplicate { Text("Previously received").foregroundStyle(.secondary) }
                 Spacer()
-                Text(report.origin.rawValue).foregroundStyle(.secondary)
+                Text(report.origin == .dropbox ? "Project folder · Direct upload" : report.origin.rawValue).foregroundStyle(.secondary)
             }
             Label(InspectionReport.warning, systemImage: "exclamationmark.triangle.fill")
                 .labelStyle(InspectionLabel(color: .orange))

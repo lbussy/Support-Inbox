@@ -6,16 +6,16 @@
 
 ## Current controlled beta
 
-[Phase 8.1.10](phase-8-1-10.md) adds multiple records and selectable invitations in Accounts. Choose **New** for an unrelated concern. Save optional notes and an issue number, or create a PIN without entering any personal details. For a follow-up, select the existing record before creating another PIN. Correct or add the issue later with **Save**. Status and revocation use the selected invitation. The authenticated reader can refresh grant history against the updated Worker. Check both files before a replacement.
+[Phase 8.1.10](phase-8-1-10.md) adds multiple records and selectable invitations in PINs. Choose **New** for an unrelated concern. Save optional notes and an issue number, or create a PIN without entering any personal details. For a follow-up, select the existing record before creating another PIN. Correct or add the issue later with **Save**. Status and revocation use the selected invitation. Check the selected PIN explicitly. The Mac does not fetch grant history. Check both files before a replacement.
 
 ## Operator workflow
 
-The optional Accounts section in the private Mac build depends on a configured WsprryPi beta reader and the local `WsprryPiInvitationManagement` preference. Both are absent by default. Enabling a preference does not provide credentials. The separate Dropbox connection remains read-only.
+The **Settings → PINs** tab is available when the local `WsprryPiInvitationManagement` preference is enabled. The preference does not provide the separate PIN credentials. Existing installations reuse their credential namespace. Folder monitoring and issue inspection need no issuer access.
 
 1. Choose **Create PIN** and confirm creation. Share the six digits privately, including any leading zeroes. The PIN appears once. Use SSH if the local HTTP network is untrusted.
 2. **Check Status** looks up the selected request using its opaque ID. The PIN is never saved in preferences. If creation is uncertain, check status before proceeding. An undisplayed active PIN can be revoked. Up to five invitations may be active at once.
 3. **Revoke PIN** prevents redemption of a still-active invitation. A consumed invitation may already have outstanding Dropbox links. Check both objects and the invitation status before considering any replacement. An absent response does not establish failure.
-4. Choose **Inspect anonymous pair** only after both files arrive. The reader requires an authenticated consumed record for the server-generated stem, the same case and artifact IDs, and a null issue URL. A missing or mismatched record blocks inspection through the reader. Manual local import retains its own unverified classification. Neither a consumed PIN nor a matched record proves delivery, content integrity, or reporter identity. Normal ciphertext checks, explicit decryption, and archive inspection still apply.
+4. Choose **Inspect Submission…** only after both files arrive. The reader requires an authenticated consumed record for the server-generated stem, the same case and artifact IDs, and a null issue URL. A missing or mismatched record blocks inspection through the reader. Manual local import retains its own unverified classification. Neither a consumed PIN nor a matched record proves delivery, content integrity, or reporter identity. Normal ciphertext checks, explicit decryption, and archive inspection still apply.
 
 ## Wire contract
 

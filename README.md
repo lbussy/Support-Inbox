@@ -8,7 +8,7 @@ Support Inbox is a native macOS menu bar utility for reviewing diagnostic submis
 
 **[WsprryPi controlled beta is active](docs/phase-8-1-10-gate-j.md#activation-result).** Each valid open WsprryPi issue qualifies automatically for one submission. Use a one-time maintainer PIN for follow-ups or private contact. Local export remains available. The [invitation workflow](docs/invitations.md) requires a protocol 2 client. The legacy Dropbox File Request is closed.
 
-The current Mac source opens the [WsprryPi inbox](docs/development.md#use-the-wsprrypi-inbox) by default. Use **Check Now** (⌘R) with a configured reader, then select an issue or PIN submission and choose **Inspect Submission…**. Downloading a pair does not verify its contents. Manage the reader and invitations under **Settings → Accounts**. Only explicit demo mode loads samples.
+Choose the WsprryPi Incoming folder in **Settings → Projects**. Support Inbox watches that local folder for matching receipts and encrypted files. If you use Dropbox, keep the folder available offline in Dropbox desktop. The Mac app needs no Dropbox login. Select a submission and choose **Inspect Submission…** to review it. See the [inbox guide](docs/development.md#use-the-wsprrypi-inbox) and [PIN workflow](docs/invitations.md).
 
 Use **Import Submission…** (⌘O) for [offline inspection](docs/development.md#inspect-a-local-submission). The separate window shows collection quality, inventory, and selected plain text. Legacy QRSSMac ZIPs have no external receipt. Encrypted WsprryPi and QRSSMac pairs require local configuration and separate approval. The [verification package](docs/cryptographic-validation.md) distinguishes manual pairs from independently declared submissions.
 

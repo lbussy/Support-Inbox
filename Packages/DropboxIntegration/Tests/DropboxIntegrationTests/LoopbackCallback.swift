@@ -1,3 +1,6 @@
+#if SWIFT_PACKAGE
+@testable import DropboxIntegration
+#endif
 import Darwin
 import Foundation
 

@@ -21,8 +21,7 @@ struct InvitationClient: Sendable {
     let secrets: any Secrets
 
     private func request(_ action: String, _ id: String, byStem: Bool = false) async throws -> Data {
-        guard action == "grants" ? (Int(id).map { $0 >= 0 && String($0) == id } == true) :
-                UUID(uuidString: id)?.uuidString.lowercased() == id,
+        guard UUID(uuidString: id)?.uuidString.lowercased() == id,
               let token = try secrets.read(), token.utf8.count == 64,
               token.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
               let url = URL(string: "https://support.wsprrypi.net/v1/invitations/" + action)
@@ -31,37 +30,13 @@ struct InvitationClient: Sendable {
         req.httpMethod = "POST"
         req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try JSONEncoder().encode([action == "grants" ? "after" : (byStem ? "stem" : "id"): id])
-        let limit = action == "grants" ? 16384 : 512
+        req.httpBody = try JSONEncoder().encode([byStem ? "stem" : "id": id])
+        let limit = 512
         let reply = try await http.send(req, limit: limit)
         if action == "create" && reply.status == 409 { throw SyncError.busy }
         guard reply.status == (action == "create" ? 201 : 200), reply.body.count <= limit
         else { throw SyncError.invalid }
         return reply.body
-    }
-
-    func grants() async throws -> [UploadGrant] {
-        struct Batch: Decodable { let rows: [UploadGrant] }
-        var grants = [UploadGrant]()
-        var stems = Set<String>(), invitations = Set<UUID>()
-        var cursor = 0
-        for _ in 0..<64 {
-            let data = try await request("grants", String(cursor))
-            let batch = try JSONDecoder().decode(Batch.self, from: data)
-            guard batch.rows.count <= 64 else { throw SyncError.limit }
-            for row in batch.rows {
-                guard row.seq == cursor + 1, row.issued > 0,
-                      directStem("/Incoming/" + row.stem + ".receipt.json", root: "/Incoming", project: .wsprrypi) == row.stem,
-                      stems.insert(row.stem).inserted,
-                      row.stem.hasPrefix("anonymous-") == (row.invitation != nil)
-                else { throw SyncError.invalid }
-                if let id = row.invitation, !invitations.insert(id).inserted { throw SyncError.invalid }
-                cursor = row.seq
-                grants.append(row)
-            }
-            if batch.rows.count < 64 { return grants }
-        }
-        throw SyncError.limit
     }
 
     func status(_ id: String) async throws -> InvitationRecord {
@@ -95,8 +70,8 @@ struct InvitationClient: Sendable {
 // The Mac reader never needs the Dropbox writer or the PIN verifier key.
 extension BetaReader {
     func invitationClient(_ role: String) -> InvitationClient {
-        InvitationClient(http: HTTPS(invitations: true),
-            secrets: Keychain(app: "invitation." + role, account: namespace, loginOnly: true))
+        InvitationClient(http: HTTPS(),
+            secrets: Keychain(app: "invitation." + role, account: namespace))
     }
 
     public func issueInvitation(_ id: UUID) async throws -> String {

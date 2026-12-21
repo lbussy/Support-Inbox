@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Replaced Dropbox sign-in and five-minute polling in the Mac inbox with [local folder monitoring](docs/development.md#use-the-wsprrypi-inbox). Moved folder setup to Projects and the optional invitation tools to PINs.
+
 - [Show in Finder and Delete](docs/maintenance.md#submission-actions-on-this-mac) now use the chosen local Incoming folder. Delete moves both originals to Trash after confirmation. Removed Dropbox cleanup authorization.
 
 - Added [protocol 2 enforcement](docs/implementation-plan.md#option-b) for WsprryPi issue uploads. Incompatible requests fail before consuming an allowance or requesting Dropbox links. Issue access remains closed.

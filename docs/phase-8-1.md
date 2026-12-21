@@ -165,6 +165,8 @@ Disable candidate issuance, clear issue permissions, verify disabled behavior, a
 
 ## Mac reader procedure
 
+> **Mac reader update.** The original Dropbox reader setup below is historical. Follow the local folder guide in [development](development.md#use-the-wsprrypi-inbox). The upload service is unchanged.
+
 After authorization, provision the private local preferences dictionary `WsprryPiBetaReader` with exactly `app` (Dropbox app key), `account` (expected account ID), and `incoming` (verified production folder ID). Never commit the values. Configure `InspectionAgePath`, `InspectionAgeSHA256`, and `WsprryPiInspectionKeys`. The private beta reader uses a dedicated login Keychain entry restricted to the signed app. Explicit beta inspection uses the approved owner-only WsprryPi identity file. The standard import path retains its separate credential policy. Verify access with the selected signed build before sending any files.
 
 Open Settings → Accounts → WsprryPi beta. Connect uses the registered localhost callback. Check Now reuses a grant. A successful check starts five-minute monitoring and resumes the same binding at launch and wake. Pause stops subsequent checks. Forget Grant removes the local reader token after confirmation and preserves downloads. The sample controls and sample inbox are independent.

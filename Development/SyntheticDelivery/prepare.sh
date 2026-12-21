@@ -7,7 +7,7 @@ echo "$dir"
 cd "$dir"
 mkdir persistence security
 integration="$root/Packages/DropboxIntegration/Sources/DropboxIntegration"
-cp "$integration/LoopbackCallback.swift" .
+cp "$root/Packages/DropboxIntegration/Tests/DropboxIntegrationTests/LoopbackCallback.swift" .
 sed -n '/^extension String {$/,/^}$/p' "$integration/Provider.swift" > Wire.swift
 cp "$root"/Packages/IntakePersistence/Sources/IntakePersistence/*.swift persistence/
 cp "$root"/Packages/IntakeSecurity/Sources/IntakeSecurity/*.swift security/

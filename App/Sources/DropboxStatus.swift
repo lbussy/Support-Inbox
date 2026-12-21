@@ -4,7 +4,24 @@ import DropboxIntegration
 @MainActor @Observable
 final class DropboxStatus {
     var destination: ReviewDestination?
-    var actionMessage = ""
+    @ObservationIgnored private var clearFeedback: Task<Void, Never>?
+    private var feedback = ""
+    var actionMessage: String {
+        get { feedback }
+        set { showFeedback(newValue) }
+    }
+
+    func showFeedback(_ text: String, duration: Duration = .seconds(4)) {
+        clearFeedback?.cancel()
+        feedback = text
+        guard !text.isEmpty else { return }
+        clearFeedback = Task { [weak self] in
+            do { try await Task.sleep(for: duration) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.feedback = ""
+        }
+    }
+
     private var navigation = UUID()
     private(set) var scanID = UUID()
     private(set) var folder: SyncFolder?
@@ -19,7 +36,12 @@ final class DropboxStatus {
     var alerts: PacketAlerts?
     let demo: Bool
     private let defaults: UserDefaults
-    private var pauseRevision = 0
+    private var watcher: FolderMonitor?
+    private var pendingScan: Task<Void, Never>?
+    private var watchID = UUID()
+    private var rescan = false
+    private var retriedChange = false
+    private(set) var folderError = ""
     private(set) var lastCheck: Date?
     private(set) var failed = false
     var invalidateReview: ((Set<UUID>) -> Void)?
@@ -28,8 +50,12 @@ final class DropboxStatus {
     // Never apply a result to a replacement account. Rebuild the reader on relaunch.
     @discardableResult
     func validateBinding() -> Bool {
-        guard let binding else { return !unavailable }
-        guard defaults.dictionary(forKey: "WsprryPiBetaReader") as? [String: String] == binding else {
+        guard binding != nil || reader != nil else { return !unavailable }
+        let saved = defaults.dictionary(forKey: "WsprryPiBetaReader") as? [String: String]
+        let stored = reader.flatMap { defaults.data(forKey: "LocalIncoming." + $0.namespace) }
+        let mapping = stored.flatMap { try? JSONDecoder().decode(SyncFolder.self, from: $0) }
+        let current = mapping.flatMap { $0.belongs(to: reader?.namespace ?? "") ? $0 : nil }
+        guard saved == binding, folder == current else {
             alerts?.invalidate()
             destination = nil
             folder = nil
@@ -38,12 +64,9 @@ final class DropboxStatus {
             self.binding = nil
             candidates = []
             updateDetails(SupportBook(), links: [:])
-            observation = nil
-            observationFailed = false
             lastCheck = nil
             invalidateReview?([])
-            timer?.cancel()
-            timer = nil
+            stopWatching()
             betaMessage = "Reader configuration changed. Quit and reopen Support Inbox."
             return false
         }
@@ -58,12 +81,13 @@ final class DropboxStatus {
 
     var canCheck: Bool { !demo && configured && !unavailable && !working }
     var monitorLabel: String {
-        if monitoring { return "Monitoring every five minutes" }
+        if monitoring { return "Monitoring folder" }
         if working { return "Checking…" }
-        return canCheck ? "Paused · Check Now resumes monitoring" : "Monitoring off"
+        return canCheck ? "Monitoring paused" : "Monitoring off"
     }
     var summary: String {
-        if !configured { return "WsprryPi reader not configured" }
+        if unavailable { return betaMessage }
+        if !configured { return "Choose a WsprryPi folder" }
         if candidates.isEmpty { return betaMessage }
         return "WsprryPi · \(candidates.count) ready for inspection"
     }
@@ -89,14 +113,11 @@ final class DropboxStatus {
     }
 
     var openReview: ((BetaReader, DirectCandidate, Bool) -> Void)?
-    var betaMessage = "Choose Check Now to reuse an existing grant."
+    var betaMessage = "Choose the folder that receives WsprryPi submissions."
     private(set) var configured = false
     var unavailable = false
     private(set) var reader: BetaReader?
     private var betaTask: Task<Void, Never>?
-    private var timer: Task<Void, Never>?
-    var observation: StorageObservation?
-    var observationFailed = false
     private(set) var candidates = [DirectCandidate]()
     private var invitationsByStem = [String: UUID]()
     private(set) var pinDetails = [String: Concern]()
@@ -110,195 +131,170 @@ final class DropboxStatus {
     }
 
     var working: Bool { betaTask != nil }
-    var monitoring: Bool { timer != nil }
+    private(set) var monitoring = false
 
-    func prepareBeta() {
-        guard !demo, !configured, defaults.object(forKey: "WsprryPiBetaReader") != nil else { return }
-        let config = defaults.dictionary(forKey: "WsprryPiBetaReader") ?? [:]
-        configured = true
+    func prepareBeta(storageRoot: URL = .applicationSupportDirectory) {
+        guard !demo, reader == nil, !configured else { return }
+        let config = defaults.dictionary(forKey: "WsprryPiBetaReader")
         #if DEBUG
         if simulatedCheck != nil {
+            configured = true
             binding = config as? [String: String]
-            restoreMonitor("offline-shell")
+            if defaults.string(forKey: "WsprryPiMonitoring") == "offline-shell" { resume() }
             return
         }
         #endif
-        guard let app = config["app"] as? String, let account = config["account"] as? String,
-              let folder = config["incoming"] as? String, config.count == 3,
-              let value = try? BetaReader(root: .applicationSupportDirectory, app: app, account: account, incoming: folder)
-        else { unavailable = true; betaMessage = "Check the reader configuration and local storage."; return }
-        binding = ["app": app, "account": account, "incoming": folder]
-        reader = value
-        if let data = defaults.data(forKey: "LocalIncoming." + value.namespace) {
-            self.folder = try? JSONDecoder().decode(SyncFolder.self, from: data)
+        do {
+            let value: BetaReader
+            if let config {
+                guard let app = config["app"] as? String, let account = config["account"] as? String,
+                      let incoming = config["incoming"] as? String, config.count == 3 else { throw SyncError.invalid }
+                binding = ["app": app, "account": account, "incoming": incoming]
+                value = try BetaReader(root: storageRoot, app: app, account: account, incoming: incoming)
+            } else {
+                value = try BetaReader(root: storageRoot)
+            }
+            reader = value
+            guard let data = defaults.data(forKey: "LocalIncoming." + value.namespace) else { return }
+            let choice = try JSONDecoder().decode(SyncFolder.self, from: data)
+            guard choice.belongs(to: value.namespace) else {
+                throw SyncError.folderIdentity
+            }
+            folder = choice
+            configured = true
+            if defaults.string(forKey: "WsprryPiMonitoring") == value.namespace { resume() }
+            else { checkBeta() }
+        } catch {
+            unavailable = reader == nil
+            betaMessage = "Check local storage and choose the project folder again."
         }
-        Task {
-            if let report = try? await value.maintenance(), reader?.namespace == value.namespace { updateNotice(report) }
-        }
-        restoreMonitor(value.namespace)
     }
 
-    private func restoreMonitor(_ namespace: String) {
-        if defaults.string(forKey: "WsprryPiMonitoring") == namespace {
-            startTimer(namespace)
-            checkBeta()
-        }
+    private func stopWatching() {
+        watchID = UUID()
+        pendingScan?.cancel()
+        pendingScan = nil
+        watcher = nil
+        monitoring = false
+        rescan = false
+        retriedChange = false
     }
 
     func pause() {
         guard !demo, validateBinding() else { return }
-        pauseRevision += 1
         defaults.removeObject(forKey: "WsprryPiMonitoring")
-        timer?.cancel()
-        timer = nil
+        stopWatching()
+        alerts?.invalidate()
     }
 
-    private func startTimer(_ namespace: String) {
-        defaults.set(namespace, forKey: "WsprryPiMonitoring")
-        timer = Task { [weak self] in
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(300)) } catch { return }
-                self?.resumeIfMonitoring()
+    func resume() {
+        guard canCheck, validateBinding(), !monitoring else { return }
+        let token = watchID
+        do {
+            if let reader, let folder {
+                watcher = try FolderMonitor(folder) { [weak self] in
+                    Task { @MainActor in self?.changed(token) }
+                }
+                defaults.set(reader.namespace, forKey: "WsprryPiMonitoring")
+            } else {
+                #if DEBUG
+                guard simulatedCheck != nil else { return }
+                defaults.set("offline-shell", forKey: "WsprryPiMonitoring")
+                #else
+                return
+                #endif
             }
+            monitoring = true
+            checkBeta()
+        } catch {
+            failed = true
+            candidates = []
+            betaMessage = "Cannot monitor this folder. Check access or choose it again."
+        }
+    }
+
+    private func changed(_ token: UUID) {
+        guard monitoring, token == watchID, pendingScan == nil else { return }
+        pendingScan = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            guard let self, token == watchID else { return }
+            pendingScan = nil
+            resumeIfMonitoring()
         }
     }
 
     func resumeIfMonitoring() {
-        if monitoring { checkBeta() }
+        guard monitoring else { return }
+        if working { rescan = true } else { checkBeta() }
     }
 
-    func checkBeta(connect: Bool = false, forget: Bool = false, resume: Bool = true) {
+    func checkBeta() {
         guard canCheck, validateBinding() else { return }
         scanID = UUID()
-        let revision = pauseRevision
-        candidates = []
-        pinDetails = [:]
-        if connect || forget { alerts?.invalidate() }
-        if connect || forget { invitationsByStem = [:] }
         failed = false
-        if connect || forget {
-            invalidateReview?([])
-            observation = nil
-            lastCheck = nil
-        }
-        betaMessage = forget ? "Removing local grant…" : connect ? "Waiting for Dropbox authorization…" : "Checking the reader…"
+        betaMessage = "Checking folder…"
         betaTask = Task {
-            defer { betaTask = nil }
+            defer {
+                betaTask = nil
+                if rescan { rescan = false; resumeIfMonitoring() }
+            }
             guard validateBinding() else { return }
             do {
-                if forget {
-                    pause()
-                    guard let reader else { throw SyncError.authorization }
-                    try await reader.disconnect()
-                    guard validateBinding() else { return }
-                    betaMessage = "Local grant removed. Existing downloads remain on this Mac."
-                    return
-                }
-                let (result, items) = try await scan(connect: connect)
+                let (result, items) = try await scan()
                 guard validateBinding() else { return }
                 switch result {
                 case .current(_, let unmatched):
-                    if unmatched > 0 { betaMessage = "\(unmatched) awaiting a matching file." }
-                    else { betaMessage = items.isEmpty ? "No submissions" : "Select a submission for manual inspection." }
-                case .review:
-                    betaMessage = items.isEmpty ? "Check intake files and local storage." :
-                        "Select a downloaded pair for manual inspection."
-                case .more: betaMessage = "More changes pending. Check again."
-                case .authorization: throw SyncError.authorization
-                case .missing: throw SyncError.missing
-                case .retry, .offline: throw SyncError.offline
+                    let skipped = await reader?.skipped ?? 0
+                    if skipped > 0 { betaMessage = "\(skipped) unavailable or invalid files. Check local copies." }
+                    else if unmatched > 0 { betaMessage = "\(unmatched) awaiting a matching file." }
+                    else { betaMessage = items.isEmpty ? "No submissions" : "Select a submission for inspection." }
+                case .review: betaMessage = items.isEmpty ? "Check intake files and local storage." : "Select a submission for inspection."
+                case .more: candidates = []; betaMessage = "More changes pending."; return
+                case .offline: throw SyncError.offline
                 default: throw SyncError.invalid
                 }
-                if result != .more {
-                    if let reader, let report = try? await reader.maintenance() { updateNotice(report) }
-                    guard validateBinding() else { return }
-                    lastCheck = Date()
-                    candidates = items
-                    let ids = Set(items.map(\.id))
-                    invalidateReview?(ids)
-                    #if DEBUG
-                    let namespace = simulatedCheck == nil ? reader?.namespace : "offline-shell"
-                    #else
-                    let namespace = reader?.namespace
-                    #endif
-                    if let namespace {
-                        alerts?.observe(ids, namespace: namespace) { [weak status = self] in
-                            status?.validateBinding() == true
-                        }
+                if let reader, let report = try? await reader.maintenance() { updateNotice(report) }
+                guard validateBinding() else { return }
+                retriedChange = false
+                lastCheck = Date()
+                candidates = items
+                let ids = Set(items.map(\.id))
+                invalidateReview?(ids)
+                if monitoring {
+                    alerts?.observe(ids, namespace: reader?.namespace ?? "offline-shell") { [weak status = self] in
+                        status?.validateBinding() == true && status?.monitoring == true
                     }
-                }
-                if resume && !monitoring && revision == pauseRevision {
-                    if let reader { startTimer(reader.namespace) }
-                    #if DEBUG
-                    if simulatedCheck != nil { startTimer("offline-shell") }
-                    #endif
-                }
-            } catch SyncError.authorization {
-                alerts?.invalidate()
-                guard validateBinding() else { return }
-                failed = true
-                observation = nil
-                lastCheck = nil
-                invalidateReview?([])
-                pause()
-                betaMessage = "Connect the approved Dropbox reader account."
-            } catch SyncError.offline {
-                guard validateBinding() else { return }
-                failed = true
-                betaMessage = "Dropbox unavailable. Check again later."
-            } catch let problem as SyncError {
-                guard validateBinding() else { return }
-                failed = true
-                invalidateReview?([])
-                pause()
-                switch problem {
-                case .folderIdentity: betaMessage = "Incoming has a different folder ID or path. Check the reader binding."
-                case .storage: betaMessage = "Could not store the reader grant. Check login Keychain access."
-                case .missing: betaMessage = "The Incoming folder is missing."
-                case .localInventory: betaMessage = "Could not reconcile the Dropbox listing with local storage."
-                case .invalid: betaMessage = "Dropbox rejected the request or returned invalid metadata."
-                case .changed: betaMessage = "Incoming changed during the check. Verify the folder."
-                case .limit: betaMessage = "The Dropbox response exceeded the reader limit. Check the intake folder."
-                case .busy: betaMessage = "Another check is running. Try again when it finishes."
-                case .throttled: betaMessage = "Dropbox limited requests. Try again later."
-                default: betaMessage = "Reader stopped. Check the account and try again."
                 }
             } catch {
                 guard validateBinding() else { return }
                 failed = true
+                candidates = []
                 invalidateReview?([])
-                pause()
-                betaMessage = "Check the approved Incoming folder, reader settings, and local storage."
+                if error as? SyncError == .changed {
+                    betaMessage = "Files changed during the scan. Check again."
+                    if monitoring && !retriedChange {
+                        retriedChange = true
+                        changed(watchID)
+                    }
+                } else if error as? SyncError == .offline {
+                    betaMessage = "Folder temporarily unavailable."
+                } else {
+                    stopWatching()
+                    betaMessage = "Cannot read the project folder. Check local access or choose it again."
+                }
             }
         }
     }
 
-    private func scan(connect: Bool) async throws -> (SyncStatus, [DirectCandidate]) {
+    private func scan() async throws -> (SyncStatus, [DirectCandidate]) {
         #if DEBUG
         if let simulatedCheck { return try await simulatedCheck() }
         #endif
-        guard let reader else { throw SyncError.authorization }
-        if connect {
-            try await reader.connect { url in
-                guard NSWorkspace.shared.open(url) else { throw SyncError.authorization }
-            }
-        }
+        guard let reader, let folder else { throw SyncError.folderIdentity }
+        let result = try await reader.check(folder)
+        let links = try await reader.knownInvitations()
         guard validateBinding() else { throw SyncError.changed }
-        let scan = try? await reader.observeStorage()
-        guard validateBinding() else { throw SyncError.changed }
-        if let scan { observation = scan }
-        observationFailed = scan == nil
-        let result = try await reader.check()
-        guard validateBinding() else { throw SyncError.changed }
-        let stems = Set(result.1.filter { $0.invitationStem != nil }.map(\.stem))
-        var links = invitationsByStem.filter { stems.contains($0.key) }
-        // Grant metadata associates destinations only. Inspection still verifies redemption.
-        if !stems.isSubset(of: links.keys), let grants = try? await reader.grantHistory() {
-            guard validateBinding() else { throw SyncError.changed }
-            for grant in grants where stems.contains(grant.stem) { links[grant.stem] = grant.invitation }
-        }
-        guard validateBinding() else { throw SyncError.changed }
-        let book = stems.isEmpty ? nil : try? BookStore(root: .applicationSupportDirectory, namespace: reader.namespace).load()
+        let book = links.isEmpty ? nil : try? BookStore(root: .applicationSupportDirectory, namespace: reader.namespace).load()
         updateDetails(book ?? SupportBook(), links: links)
         return result
     }
@@ -329,22 +325,41 @@ final class DropboxStatus {
         destination = ReviewDestination(target: id, token: token)
     }
 
-    func chooseFolder(for reader: BetaReader, forget: Bool = false) {
-        guard !demo, validateBinding(), self.reader?.namespace == reader.namespace else { return }
-        let key = "LocalIncoming." + reader.namespace
-        if forget { defaults.removeObject(forKey: key); folder = nil; return }
+    func rememberInvitation(_ id: UUID, for item: DirectCandidate) {
+        guard validateBinding(), let reader, candidates.contains(where: { $0.id == item.id }),
+              let book = try? BookStore(root: .applicationSupportDirectory, namespace: reader.namespace).load() else { return }
+        invitationsByStem[item.stem] = id
+        updateDetails(book)
+    }
+
+    func chooseFolder(for reader: BetaReader) {
+        guard !working, !demo, validateBinding(), self.reader?.namespace == reader.namespace else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.resolvesAliases = false
-        panel.message = "Choose the synced WsprryPi Incoming folder. Your selection identifies the trusted sync directory for this reader."
-        guard panel.runModal() == .OK, let url = panel.url, validateBinding(), self.reader?.namespace == reader.namespace else { return }
-        do {
-            let choice = try SyncFolder(url, namespace: reader.namespace)
-            defaults.set(try JSONEncoder().encode(choice), forKey: key)
-            folder = choice
-        } catch { betaMessage = "Choose a local Incoming folder without aliases or redirects." }
+        panel.message = "Choose the WsprryPi folder containing the original receipts and encrypted submissions."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try setFolder(SyncFolder(url, namespace: reader.namespace)) }
+        catch { folderError = "Could not change folders. Choose an accessible folder without aliases or redirects." }
+    }
+
+    func setFolder(_ choice: SyncFolder) throws {
+        guard !demo, validateBinding(), let reader, choice.belongs(to: reader.namespace), !working,
+              !reviewBusy(), destination == nil else { throw SyncError.busy }
+        guard choice.accessible else { throw SyncError.folderIdentity }
+        folderError = ""
+        let data = try JSONEncoder().encode(choice)
+        pause()
+        defaults.set(data, forKey: "LocalIncoming." + reader.namespace)
+        folder = choice
+        candidates = []
+        invalidateReview?([])
+        lastCheck = nil
+        updateDetails(SupportBook(), links: [:])
+        configured = true
+        resume()
     }
 
     func review(_ item: DirectCandidate) {
@@ -382,57 +397,33 @@ final class DropboxStatus {
 
 struct DropboxAccounts: View {
     let status: DropboxStatus
-    @State private var confirming = false
 
     var body: some View {
         Form {
-            if !status.demo && !status.configured {
-                Text("The WsprryPi reader needs a configured Dropbox account and Incoming folder on this Mac.")
-            }
-            if !status.demo && status.configured {
-                Section {
-                    Text(status.betaMessage)
-                    HStack {
-                        Button("Connect…") { status.checkBeta(connect: true) }
-                        Button("Check Now") { status.checkBeta() }
-                        if status.monitoring { Button("Pause") { status.pause() } }
-                        Button("Forget Grant…") { confirming = true }
-                            .confirmationDialog("Remove the local reader grant?", isPresented: $confirming) {
-                                Button("Forget Grant", role: .destructive) { status.checkBeta(forget: true) }
-                                Button("Cancel", role: .cancel) {}
-                            } message: {
-                                Text("This stops monitoring and removes the local token. Downloads and Dropbox permissions remain unchanged.")
-                            }
-                    }.disabled(status.working || status.unavailable)
+            if !status.demo {
+                Section("WsprryPi") {
                     if let reader = status.reader {
+                        if let folder = status.folder {
+                            Text(folder.location.path).lineLimit(1).truncationMode(.middle)
+                                .help(folder.location.path).textSelection(.enabled)
+                        }
                         HStack {
-                            Button(status.folder == nil ? "Choose Incoming…" : "Replace Incoming…") { status.chooseFolder(for: reader) }
-                            if status.folder != nil { Button("Forget Folder") { status.chooseFolder(for: reader, forget: true) } }
+                            Button(status.folder == nil ? "Choose Folder…" : "Change Folder…") { status.chooseFolder(for: reader) }
+                                .disabled(status.working || status.reviewBusy() || status.destination != nil)
+                            if let folder = status.folder {
+                                Button("Show in Finder") {
+                                    if folder.accessible { NSWorkspace.shared.activateFileViewerSelecting([folder.location]) }
+                                }.disabled(!folder.accessible)
+                            }
                         }
-                        Text("Choose the original synced directory. Changes in Finder can sync to other devices.").font(.callout)
+                        Toggle("Monitor for new submissions", isOn: Binding(
+                            get: { status.monitoring }, set: { $0 ? status.resume() : status.pause() }))
+                            .disabled(!status.configured || status.working)
                     }
-                    if status.observationFailed {
-                        Label("Incomplete storage scan. Previous totals may be stale.", systemImage: "exclamationmark.triangle")
-                    }
-                    if let scan = status.observation {
-                        Text("Incoming · \(scan.bytes.formatted()) bytes · \(scan.date.formatted())")
-                            .monospacedDigit()
-                        if scan.rejected + scan.unknown + scan.partial > 0 {
-                            Label("\(scan.partial) partial pairs · \(scan.rejected) rejected · \(scan.unknown) unexpected files included", systemImage: "exclamationmark.triangle")
-                        }
-                    }
-                    ForEach(status.candidates) { item in
-                        Button("Inspect \(item.inboxTitle) · \(item.reference)") { status.review(item) }.disabled(status.reviewBusy())
-                    }
-                } header: {
-                    Label("WsprryPi · Read only", systemImage: "tray.and.arrow.down")
-                } footer: {
-                    Text(status.unavailable ? "Monitoring is off." : status.monitoring ? "Checking every five minutes. Monitoring resumes at launch until paused." :
-                        "Connect or check to start monitoring, including after restart.")
+                    if !status.folderError.isEmpty { Text(status.folderError).font(.callout) }
+                    else if status.failed || !status.configured { Text(status.betaMessage).font(.callout) }
                 }
-            }
-            if !status.demo, let reader = status.reader, UserDefaults.standard.bool(forKey: "WsprryPiInvitationManagement") {
-                InvitationSection(reader: reader, scan: status.observationFailed ? nil : status.observation, status: status)
+                Section("QRSSMac") { Text("Import ZIP files manually.") }
             }
             if status.demo {
                 Section {
@@ -493,16 +484,11 @@ struct InvitationSection: View {
     @State private var working = false
     @State private var confirm = false
     @State private var visible = false
-    var scan: StorageObservation?
     var status: DropboxStatus?
     @State private var book = SupportBook()
     @State private var draft = Concern()
     @State private var ready = false
     @State private var last: UUID?
-    @State private var history: [UploadGrant]?
-    @State private var historyDate: Date?
-    @State private var allGrants = false
-
     private var store: BookStore {
         get throws { try BookStore(root: .applicationSupportDirectory, namespace: reader.namespace) }
     }
@@ -597,46 +583,6 @@ struct InvitationSection: View {
         }.disabled(working || !ready)
     }
 
-    private var deliveries: some View {
-        Group {
-            Button("Refresh grant history") {
-                working = true
-                Task { @MainActor in
-                    defer { working = false }
-                    do {
-                        history = try await status?.reader?.grantHistory()
-                        historyDate = Date()
-                    } catch { history = nil; message = "Grant history unavailable. Check reader access." }
-                }
-            }.disabled(working || dirty || status?.reader == nil)
-            if !dirty, let history, let historyDate {
-                Text("\(history.count) recorded grants · \(historyDate.formatted())")
-                Toggle("Include grants outside this record", isOn: $allGrants)
-                if let scan {
-                    let unlinked = Set(scan.objects.keys).subtracting(history.map(\.stem)).count
-                    if unlinked > 0 {
-                        Label("\(unlinked) destinations absent from grant history", systemImage: "exclamationmark.triangle")
-                    }
-                }
-                Text("File presence does not establish receipt validity. Earlier grants may be missing.")
-                    .font(.callout)
-                ForEach(history.reversed().filter { grant in
-                    allGrants || (grant.invitation.map { draft.invitations.contains($0) } ?? (grant.issue == draft.issue))
-                }, id: \.stem) { grant in
-                    VStack(alignment: .leading) {
-                        Text(grant.issue.map { "Issue #" + $0 } ?? "Invitation " + String(grant.invitation?.uuidString.prefix(8) ?? ""))
-                            .font(.headline)
-                        Text(Date(timeIntervalSince1970: Double(grant.issued)/1000).formatted())
-                        Text(grant.stem).font(.caption.monospaced()).textSelection(.enabled)
-                        Text(scan.map { $0.objects[grant.stem] ?? "No files observed" } ?? "Storage unknown")
-                        if let status, let item = status.candidates.first(where: { $0.stem == grant.stem }) {
-                            Button("Inspect pair") { status.review(item) }.disabled(status.reviewBusy())
-                        }
-                    }
-                }
-            }
-        }
-    }
     @State private var confirmRevoke = false
 
     private var storageKey: String { "LastInvitation." + reader.namespace }
@@ -659,7 +605,6 @@ struct InvitationSection: View {
                         Button("Revoke PIN", role: .destructive) { perform(revoke: true) }
                     }
             }.disabled(working || !ready || dirty)
-            deliveries
         } header: {
             Label("WsprryPi invitations", systemImage: "ticket")
         } footer: {

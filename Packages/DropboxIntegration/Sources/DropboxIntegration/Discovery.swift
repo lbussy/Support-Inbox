@@ -164,6 +164,11 @@ public actor Discovery {
     }
 
     public func sync(_ project: Project) async -> SyncStatus {
+        do { return try await synchronize(project, folder: nil) }
+        catch { return .review }
+    }
+
+    func synchronize(_ project: Project, folder: SyncFolder?) async throws -> SyncStatus {
         guard !busy, !dispatching else { return .checking }
         busy = true
         refreshed = false
@@ -177,7 +182,14 @@ public actor Discovery {
                 var stale = [Declaration]()
                 var missing = false
                 do {
-                    let page = try await provider.page(root: state.root, cursor: state.cursor)
+                    let page: Page
+                    if let local = provider as? LocalIncoming {
+                        guard let folder else { throw SyncError.folderIdentity }
+                        page = try await local.inventory(folder, previous: state.files)
+                        state.files.removeAll()
+                    } else {
+                        page = try await provider.page(root: state.root, cursor: state.cursor)
+                    }
                     guard generation < Int64.max else { throw SyncError.limit }
                     var next = state
                     do {
@@ -216,6 +228,11 @@ public actor Discovery {
                 if !state.more { break }
             }
             guard !state.more else { return .more }
+            if provider is LocalIncoming {
+                completedDirect = Set(state.pairs.values.map(\.identity))
+                refreshed = true
+                return .current(downloaded: 0, unmatched: state.unmatched)
+            }
             var downloaded = 0, budget = 4, retry = false, review = state.invalid
             for key in state.pairs.keys.sorted() {
                 guard let pair = state.pairs[key] else { continue }
@@ -264,7 +281,7 @@ public actor Discovery {
         } catch SyncError.authorization { return .authorization }
           catch SyncError.offline { return .offline }
           catch SyncError.throttled { return .retry }
-          catch { return .review }
+          catch { throw error }
     }
 
     func candidates() async throws -> [DirectCandidate] {
@@ -309,6 +326,9 @@ public actor Discovery {
             let object = try (receipt ? pair.receipt : pair.ciphertext).object(
                 receipt ? .receipt : .ciphertext, namespace: state.namespace,
                 maximum: receipt ? 16384 : Project.wsprrypi.encryptedLimit)
+            if !retained, let local = providers[.wsprrypi] as? LocalIncoming {
+                return try await local.download(object)
+            }
             let item = pair.item(.wsprrypi, receipt: receipt)
             let file = retained ? try await store.openRetained(item) : try await store.openDownloaded(item)
             defer { try? file.close() }
@@ -371,45 +391,45 @@ public struct DirectSnapshot: Sendable {
     public internal(set) var invitationID: UUID? = nil
 }
 
-/// A separate, read-only development connection. No writer secrets or sample cursors.
+/// Existing installations keep their storage and PIN namespace. New readers need only a directory.
 public struct BetaReader: Sendable {
-    let client: Client
+    private let local: LocalIncoming
     private let source: Discovery
 
-    @MainActor public init(root: URL, app: String, account: String, incoming: String) throws {
-        guard incoming.hasPrefix("id:"), account.hasPrefix("dbid:") else { throw SyncError.invalid }
-        client = try Client.development(clientID: app, accountID: account, project: .wsprrypi,
-                                        environment: .intake, folderID: incoming)
-        let directory = root.appendingPathComponent("Support Inbox Beta " + client.binding.namespace)
-        source = try Discovery(provider: client, store: Coordinator(root: directory))
+    public init(root: URL, app: String = "local", account: String = "local", incoming: String = "WsprryPi") throws {
+        let binding = try ReaderBinding(project: .wsprrypi, environment: .intake, client: app, account: account, folderID: incoming)
+        local = LocalIncoming(binding: binding)
+        let directory = root.appendingPathComponent("Support Inbox Beta " + binding.namespace)
+        source = try Discovery(provider: local, store: Coordinator(root: directory))
     }
 
-    public var namespace: String { client.binding.namespace }
+    public var namespace: String { local.binding.namespace }
+    public var skipped: Int { get async { await local.skipped } }
 
-    public func connect(_ present: @escaping @MainActor @Sendable (URL) throws -> Void) async throws {
-        try await client.oauth.authorizeLocally(present: present)
+    public func check(_ folder: SyncFolder) async throws -> (SyncStatus, [DirectCandidate]) {
+        let status = try await source.synchronize(.wsprrypi, folder: folder)
+        guard case .current = status else { throw SyncError.localInventory }
+        return (status, try await source.candidates())
     }
 
-    public func disconnect() async throws { try await client.oauth.disconnect() }
-
-    public func check() async throws -> (SyncStatus, [DirectCandidate]) {
-        try await client.verifyIncoming()
-        let status = await source.sync(.wsprrypi)
-        switch status {
-        case .current, .review:
-            try await client.verifyIncoming()
-            do { return (status, try await source.candidates()) }
-            catch { throw SyncError.localInventory }
-        default: return (status, [])
+    public func knownInvitations() async throws -> [String: UUID] {
+        let report = try await source.maintenance()
+        var links = [String: UUID]()
+        for row in report.rows where row.current {
+            if let proof = row.proof { links[row.candidate.stem] = UUID(uuidString: proof.id) }
         }
+        return links
     }
 
     public func snapshot(_ item: DirectCandidate) async throws -> DirectSnapshot {
         guard let id = item.invitationStem else { return try await source.snapshot(item) }
-        let ledger = InvitationClient(http: HTTPS(invitations: true),
-            secrets: Keychain(app: "invitation.status", account: namespace, loginOnly: true))
-        let row = try await ledger.redemption(id)
         var pair = try await source.snapshot(item)
+        let row: InvitationRecord
+        if let saved = try await source.maintenance().rows.first(where: { $0.id == item.id })?.proof {
+            row = saved
+        } else {
+            row = try await invitationClient("status").redemption(id)
+        }
         guard let invitation = UUID(uuidString: row.id) else { throw SyncError.invalid }
         try await source.bind(item, proof: row, copy: pair)
         pair.invitationID = invitation
@@ -636,6 +656,18 @@ extension Discovery {
         var hashes = [String]()
         if case .archive = action {
             let copy = try await snapshot(item)
+            if providers[.wsprrypi] is LocalIncoming {
+                guard let row = report.rows.first(where: { $0.id == item.id }), row.current, !row.archived,
+                      row.check != .quarantine, !row.needsRedemption, let pair = row.pair else { throw SyncError.changed }
+                for (receipt, data) in [(true, copy.receipt), (false, copy.cipher)] {
+                    let job = try await store.admit(pair.item(.wsprrypi, receipt: receipt))
+                    if try await store.snapshot(job).job != "done" {
+                        let lease = try await store.claim(job)
+                        do { try await store.finish(lease, data: data) }
+                        catch { try? await store.pause(lease); throw error }
+                    }
+                }
+            }
             hashes = [copy.receipt, copy.cipher].map { Fingerprint.calculate($0).sha256 }
         }
         let now = clock()

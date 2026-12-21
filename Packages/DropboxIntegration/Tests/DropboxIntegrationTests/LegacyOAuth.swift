@@ -1,71 +1,19 @@
 import Foundation
 import CryptoKit
 import Security
-
-protocol Secrets: Sendable {
-    func read() throws -> String?
-    func replace(_ token: String?) throws
-}
-
-struct Keychain: Secrets {
-    let app: String
-    let account: String
-    var loginOnly: Bool = false
-
-    private var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "SupportInbox.development.dropbox." + app,
-         kSecAttrAccount as String: account,
-         kSecAttrSynchronizable as String: false,
-         kSecUseDataProtectionKeychain as String: !loginOnly]
-    }
-
-    func read() throws -> String? {
-        var q = query
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(q as CFDictionary, &result)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = result as? Data,
-              let value = String(data: data, encoding: .utf8), value.wire(8192)
-        else { throw SyncError.authorization }
-        return value
-    }
-
-    func replace(_ token: String?) throws {
-        let q = query as CFDictionary
-        guard let token else {
-            let result = SecItemDelete(q)
-            guard result == errSecSuccess || result == errSecItemNotFound else { throw SyncError.storage }
-            return
-        }
-        var values: [String: Any] = [kSecValueData as String: Data(token.utf8)]
-        if !loginOnly {
-            values[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        }
-        var status = SecItemUpdate(q, values as CFDictionary)
-        if status == errSecItemNotFound {
-            if loginOnly {
-                // The private Developer ID build uses a local ACL trusting only its signed creator.
-                var trusted: SecTrustedApplication?
-                var access: SecAccess?
-                guard SecTrustedApplicationCreateFromPath(nil, &trusted) == errSecSuccess, let trusted,
-                      SecAccessCreate("Support Inbox WsprryPi reader" as CFString, [trusted] as CFArray, &access) == errSecSuccess,
-                      let access else { throw SyncError.storage }
-                values[kSecAttrAccess as String] = access
-            }
-            status = SecItemAdd(query.merging(values) { _, new in new } as CFDictionary, nil)
-        }
-        guard status == errSecSuccess else { throw SyncError.storage }
-    }
-}
+import IntakeSecurity
+import IntakePersistence
+@testable import DropboxIntegration
 
 private extension Data {
     var url64: String {
         base64EncodedString().replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
+}
+
+protocol LegacySecrets: Secrets {
+    func replace(_ token: String?) throws
 }
 
 actor OAuth {
@@ -82,7 +30,7 @@ actor OAuth {
         client == binding.client && account == binding.account
     }
 
-    private let secrets: any Secrets
+    private let secrets: any LegacySecrets
     private let http: any HTTP
     private var pending: (state: String, verifier: String, until: ContinuousClock.Instant)?
     private var cached: (value: String, until: ContinuousClock.Instant)?
@@ -90,7 +38,7 @@ actor OAuth {
     private var exchanging = false
     private var requiresAuthorization = false
 
-    init(client: String, account: String, redirect: URL, secrets: any Secrets, http: any HTTP) throws {
+    init(client: String, account: String, redirect: URL, secrets: any LegacySecrets, http: any HTTP) throws {
         guard client.wire(128), account.wire(128), let scheme = redirect.scheme,
               !["file", "data"].contains(scheme.lowercased()),
               scheme.lowercased() != "http" || redirect.absoluteString == LoopbackCallback.redirect.absoluteString,

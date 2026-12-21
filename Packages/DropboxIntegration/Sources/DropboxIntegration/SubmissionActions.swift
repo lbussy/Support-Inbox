@@ -10,7 +10,7 @@ public enum ActionBlock: Error, Sendable {
     public var message: String {
         switch self {
         case .unavailable: "Submission changed. Select it again."
-        case .provenance: "Choose the synced Incoming folder in Accounts."
+        case .provenance: "Choose the incoming folder in Projects."
         case .localFiles: "Check permissions and make both matching originals available offline in Incoming."
         case .partial: "The receipt moved to Trash. The encrypted bundle was not confirmed moved. Check Incoming and Trash before continuing."
         }
@@ -85,8 +85,12 @@ public struct SyncFolder: Codable, Sendable, Equatable {
     let path: String
     let identity: FileIdentity
 
+    public var location: URL { URL(fileURLWithPath: path, isDirectory: true) }
+    public var accessible: Bool { (try? check()) != nil }
+    public func belongs(to namespace: String) -> Bool { self.namespace == namespace }
+
     public init(_ folder: URL, namespace: String) throws {
-        guard folder.isFileURL, folder.lastPathComponent == "Incoming", folder.path.hasPrefix("/"),
+        guard folder.isFileURL, folder.path != "/", folder.path.hasPrefix("/"),
               !folder.pathComponents.contains(".."), !folder.pathComponents.contains("."), !folder.path.utf8.contains(0)
         else { throw ActionBlock.localFiles }
         self.namespace = namespace
@@ -104,6 +108,8 @@ public struct SyncFolder: Codable, Sendable, Equatable {
     }
 
     func check() throws {
+        guard path.hasPrefix("/"), path != "/", !path.utf8.contains(0),
+              !location.pathComponents.contains(".."), !location.pathComponents.contains(".") else { throw ActionBlock.localFiles }
         let now = try Self.directory(path)
         guard now.device == identity.device, now.inode == identity.inode else { throw ActionBlock.localFiles }
     }
@@ -112,7 +118,7 @@ public struct SyncFolder: Codable, Sendable, Equatable {
 // The operator chooses the synced directory. Identity and hashes guard the handoff.
 struct ChosenFolder: SyncProvenance {
     func verify(_ folder: SyncFolder, scope: String, members: [Entry]) throws {
-        guard folder.namespace == scope, URL(fileURLWithPath: folder.path).lastPathComponent == "Incoming",
+        guard folder.namespace == scope, folder.path != "/",
               members.count == 2, members[0].id != members[1].id else { throw ActionBlock.provenance }
         try folder.check()
     }

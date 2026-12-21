@@ -2,7 +2,7 @@
 
 Support Inbox is intended to run on the maintainer’s Apple silicon Mac. The [research lab](../Development/Qualification/README.md) demonstrates isolated experiments. The [sample app](development.md) uses a [local SQLite coordinator](data-model.md) with synthetic inputs. The [separate inspector](archive-inspection.md) uses its own local ledger for manual imports. The [upload coordinator](upload-qualification.md) runs offline in Node and as a [local Worker with a SQLite Durable Object](phase-7-worker.md). Each [project deployment](decisions/ADR-019.md) has its own ledger and signing keys, independent of the Mac. Production intake remains future work.
 
-The [App Folder decision](decisions/ADR-022.md) gives each project a separate Dropbox namespace on the same account. Within a project the Worker and Mac use separate grants on one registration. The [destination contract](../Contracts/Common/declaration.md#dropbox-destination-binding) binds the project and namespace even when relative paths match. The [local rehearsal](option-a.md) models separate registrations and grants with synthetic identities.
+The [App Folder decision](decisions/ADR-022.md) separates server upload destinations. On the Mac the operator maps the WsprryPi project to the local arrival directory. Dropbox desktop owns synchronization.
 
 ## From reporter to maintainer
 
@@ -11,11 +11,11 @@ The [App Folder decision](decisions/ADR-022.md) gives each project a separate Dr
 | WsprryPi or QRSSMac | Collect diagnostics, obtain consent, preserve local export, and encrypt new secure submissions | Ciphertext and a bounded project-specific receipt. Legacy ZIP files use manual import. |
 | Cloudflare coordinator | Check eligibility, reserve capacity, control provider operations, and retain the authenticated declaration | Operation-scoped authority for the reporter and trusted submission metadata for the Mac |
 | Qualified transfer mechanism | Enforce actual byte counts and exclusive offsets before commit | An exact object pair at a reserved location |
-| Dropbox | Hold temporary objects while the Mac is offline | File identity, revision, provider digest, and bytes through outbound HTTPS |
+| Dropbox | Hold uploads while the Mac is offline | The desktop sync client makes files available in the selected folder |
 | Support Inbox | Discover, reconcile, verify, decrypt with approval, inspect, and quarantine | Private local files and a per-check record for maintainer review |
 | Maintainer | Decide acceptance, support action, resolution, and retention | Explicit decisions. Remote cleanup needs separate authority. |
 
-The Mac needs no public listener. The [Dropbox client](dropbox-integration.md) requests read-only metadata and content access. The development app runs the local simulation. Persist each page with its cursor in a transaction. Bind downloads to provider identity and revision, enforce actual length, and invalidate stale results when metadata changes. Resume on restart, wake, or restored connectivity. Re-enumerate expired cursors without duplicate processing. A full backlog must stop new admissions safely.
+The [local reader](dropbox-integration.md) uses filesystem events, bounded reads, and local inventory reconciliation. The only API calls from the live reader concern PINs. No callback listener is installed. The old Dropbox transport survives only in tests.
 
 ## Qualification endpoint
 

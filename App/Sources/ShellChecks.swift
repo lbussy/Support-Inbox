@@ -24,7 +24,7 @@ private struct OfflineInvitations: InvitationOperator {
 
 extension Application {
     static func runChecks(_ app: NSApplication) {
-        DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + 55) {
             FileHandle.standardError.write(Data("Shell check timed out\n".utf8))
             exit(1)
         }
@@ -155,6 +155,7 @@ extension Application {
             let defaults = UserDefaults(suiteName: suite)!
             defer { defaults.removePersistentDomain(forName: suite) }
             let live = Application(login: login, defaults: defaults, inspectionRoot: output.appendingPathComponent("Offline"))
+            try! await checkLocalFolder(output)
             await checkAlerts(output)
             await checkLive(live, defaults)
             live.showInspection()
@@ -189,6 +190,66 @@ extension Application {
             invoke(#selector(quit))
         }
         withExtendedLifetime(delegate) { app.run() }
+    }
+
+    private static func checkLocalFolder(_ root: URL) async throws {
+        let suite = "SupportInbox.folder." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let folder = URL(fileURLWithPath: "/private/tmp").appendingPathComponent("Local Inbox " + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let savedID = try await exerciseFolder(folder, root: root, defaults: defaults)
+        let reopened = DropboxStatus(demo: false, root: root, defaults: defaults)
+        reopened.prepareBeta(storageRoot: root)
+        while reopened.working { await Task.yield() }
+        precondition(!reopened.monitoring && reopened.candidates.first?.id == savedID)
+        reopened.resume()
+        while reopened.working { await Task.yield() }
+        precondition(reopened.monitoring && reopened.candidates.first?.id == savedID)
+        reopened.pause()
+    }
+
+    private static func exerciseFolder(_ folder: URL, root: URL, defaults: UserDefaults) async throws -> UUID {
+        let status = DropboxStatus(demo: false, root: root, defaults: defaults)
+        status.prepareBeta(storageRoot: root)
+        let reader = status.reader!
+        try status.setFolder(SyncFolder(folder, namespace: reader.namespace))
+        while status.working { await Task.yield() }
+        precondition(status.monitoring && status.candidates.isEmpty)
+        let stem = "414-" + UUID().uuidString.lowercased()
+        let cipher = folder.appendingPathComponent(stem + ".tar.gz.age")
+        try Data("test".utf8).write(to: folder.appendingPathComponent(stem + ".receipt.json"))
+        try Data("test".utf8).write(to: cipher)
+        func waitForChange(_ ready: () -> Bool) async throws {
+            for _ in 0..<100 {
+                if ready() && !status.working { return }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            preconditionFailure("Missing local event")
+        }
+        try await waitForChange { status.candidates.count == 1 }
+        let id = status.candidates[0].id
+        try Data("edit".utf8).write(to: cipher)
+        try await waitForChange { status.candidates.first.map { $0.id != id } == true }
+        let settings = NSWindow(contentViewController: NSHostingController(rootView: DropboxAccounts(status: status)))
+        settings.isReleasedWhenClosed = false
+        settings.makeKeyAndOrderFront(nil)
+        try await capture(settings, "local-folder", .aqua, size: NSSize(width: 550, height: 350))
+        try await capture(settings, "local-folder-dark", .darkAqua, size: NSSize(width: 550, height: 350))
+        settings.close()
+        settings.contentViewController = nil
+        try FileManager.default.removeItem(at: cipher)
+        try await waitForChange { status.candidates.isEmpty }
+        status.pause()
+        precondition(!status.monitoring && defaults.object(forKey: "WsprryPiMonitoring") == nil)
+        try Data("back".utf8).write(to: cipher)
+        try await Task.sleep(for: .seconds(1))
+        precondition(status.candidates.isEmpty)
+        status.checkBeta()
+        while status.working { await Task.yield() }
+        precondition(status.candidates.count == 1 && !status.monitoring)
+        return status.candidates[0].id
     }
 
     private static func checkLive(_ live: Application, _ defaults: UserDefaults) async {
@@ -235,7 +296,10 @@ extension Application {
         menu.performActionForItem(at: index)
         live.check()
         await finish()
-        precondition(checks == 2 && status.summary == "No submissions" && status.monitoring)
+        precondition(checks == 2 && status.summary == "No submissions" && !status.monitoring)
+        live.toggle()
+        await finish()
+        precondition(status.monitoring)
         response = .current(downloaded: 0, unmatched: 1)
         live.check()
         await finish()
@@ -282,6 +346,16 @@ extension Application {
             return nil
         }
         let table = tableIn(window.contentView!)!
+        let originalBounds = table.convert(table.bounds, to: nil)
+        status.showFeedback("Submission link copied.", duration: .milliseconds(300))
+        try! await Task.sleep(for: .milliseconds(100))
+        status.showFeedback("Moved both files to Trash.", duration: .seconds(1))
+        try! await capture(window, "live-feedback", .aqua, size: NSSize(width: 830, height: 530))
+        precondition(hasLabel(window, label: "Moved both files to Trash."))
+        precondition(table.convert(table.bounds, to: nil) == originalBounds)
+        try! await Task.sleep(for: .milliseconds(700))
+        precondition(status.actionMessage.isEmpty && hasLabel(window, label: status.monitorLabel))
+        precondition(table.convert(table.bounds, to: nil) == originalBounds)
         precondition(table.numberOfRows == 3 && window.makeFirstResponder(table))
         table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         try! await Task.sleep(for: .milliseconds(100))
@@ -342,6 +416,8 @@ extension Application {
         status.review(issue)
         await finish()
         precondition(status.candidates.isEmpty && status.summary.contains("pending") && opened.count == 3)
+        status.resume()
+        await finish()
         response = .offline
         live.check()
         await finish()
@@ -352,7 +428,7 @@ extension Application {
         precondition(status.failed && !status.monitoring && status.candidates.isEmpty)
         response = .review
         items = [other]
-        live.check()
+        status.resume()
         await finish()
         status.review(issue)
         precondition(!status.failed && opened.count == 3)

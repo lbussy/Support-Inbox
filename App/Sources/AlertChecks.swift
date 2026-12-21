@@ -125,13 +125,15 @@ extension Application {
         fake.hold = true
         await scan([.synthetic(stem: "42-session")])
         while !fake.waiting { await Task.yield() }
-        status.checkBeta(forget: true)
+        status.pause()
         while status.working { await Task.yield() }
         fake.hold = false
         await alerts.settle()
         precondition(fake.requests.count == 3)
         fake.hold = true
-        await scan([.synthetic(stem: "42-late")])
+        rows = [.synthetic(stem: "42-late")]
+        status.resume()
+        while status.working { await Task.yield() }
         while !fake.waiting { await Task.yield() }
         defaults.removeObject(forKey: config)
         fake.hold = false

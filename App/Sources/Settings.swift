@@ -94,12 +94,12 @@ struct Preferences: View {
                         }
                     }
                 }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }
-                Form {
-                    LabeledContent("WsprryPi", value: "Encrypted TAR.GZ")
-                    LabeledContent("QRSSMac", value: "ZIP and proposed encrypted ZIP")
-                }.formStyle(.grouped).tabItem { Label("Projects", systemImage: "folder") }
-                DropboxAccounts(status: dropbox).tabItem { Label("Accounts", systemImage: "person.crop.circle") }
-                note("Security", "lock.shield", "Archive inspection", "All archives remain untrusted, even after review. Dropbox checks are read-only. Decryption requires your approval and a configured identity.")
+                DropboxAccounts(status: dropbox).tabItem { Label("Projects", systemImage: "folder") }
+                if let reader = dropbox.reader, UserDefaults.standard.bool(forKey: "WsprryPiInvitationManagement") {
+                    Form { InvitationSection(reader: reader, status: dropbox) }
+                        .formStyle(.grouped).tabItem { Label("PINs", systemImage: "ticket") }
+                }
+                note("Security", "lock.shield", "Archive inspection", "All archives remain untrusted, even after review. Folder monitoring reads local files. Decryption requires your approval and a configured identity.")
             }
             .padding().frame(minWidth: 550, minHeight: 350)
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

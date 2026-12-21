@@ -31,6 +31,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         self.login = login
         super.init()
         dropbox.reviewBusy = { [weak self] in self?.inspector.busy ?? true }
+        inspector.onInvitation = { [weak self] id, item in self?.dropbox.rememberInvitation(id, for: item) }
         dropbox.invalidateReview = { [weak self] retained in self?.inspector.invalidateDirect(unlessIn: retained) }
         dropbox.openReview = { [weak self] reader, item, retained in
             guard let self, self.inbox == nil else { return }
@@ -342,7 +343,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func toggle() {
         if let inbox { inbox.toggleMonitoring() }
         else if dropbox.monitoring { dropbox.pause() }
-        else { dropbox.checkBeta() }
+        else { dropbox.resume() }
     }
     @objc func quit() { NSApp.terminate(nil) }
 }

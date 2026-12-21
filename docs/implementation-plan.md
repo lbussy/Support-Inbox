@@ -491,7 +491,7 @@ The proposed reservation lifetimes must be tested against slow upload connection
 
 ## 6.6 Storage reservation accounting
 
-**Current WsprryPi controlled beta.** Use a dedicated Dropbox App Folder and separate writer and reader grants. Do not query account space, request quota grants, or gate submissions on a free-space floor. Daily and cumulative pair counters are historical. Preserve individual issue limits, single-use invitations, guessing protections, and local resource checks. If Dropbox rejects a write, report the failure, retain the local export, and reconcile any partial pair before retrying.
+**Current WsprryPi controlled beta.** Use a dedicated Dropbox App Folder for uploads and monitor its local copy on the Mac. Do not query account space, request quota grants, or gate submissions on a free-space floor. Daily and cumulative pair counters are historical. Preserve individual issue limits, single-use invitations, guessing protections, and local resource checks. If Dropbox rejects a write, report the failure, retain the local export, and reconcile any partial pair before retrying.
 
 **Bounded public transport model only.** The following proposed allocations and ledger rules describe the offline design for unrestricted public intake. They do not establish reserved Dropbox capacity or authorize public intake.
 
@@ -695,7 +695,7 @@ Support Inbox must:
 
 No public network listener is required.
 
-The [Dropbox callback](dropbox-integration.md#local-oauth-callback) uses the URI `http://localhost:53682/dropbox/oauth/callback`. Bind only to loopback, listen only during explicit authorization, and validate the authorization state. Registration and synthetic checks do not authorize live sign-in.
+The Mac reader has no OAuth callback. Only PIN operations use the issuer API.
 
 ## 8.3 Application modules
 
@@ -705,7 +705,7 @@ The [Dropbox callback](dropbox-integration.md#local-oauth-callback) uses the URI
 | Menu Bar | Status and primary commands |
 | Inbox | Submission list and detail presentation |
 | Intake Coordinator | Scheduling, state transitions, and recovery |
-| Dropbox | Authentication, discovery, metadata, and downloads |
+| Local folder | Event monitoring, discovery, and bounded reads |
 | Security | Credentials, hashing, and decryption |
 | Archive Inspection | Safe structural validation and extraction |
 | Project Profiles | Project-specific contracts |
@@ -821,20 +821,16 @@ Organize settings into:
 ### Projects
 
 - Project enablement.
-- Dropbox intake location.
+- Local incoming folder and monitoring preference.
 - Accepted artifact formats.
 - Maximum artifact sizes.
 - Encryption identity selection.
 - GitHub repository association.
 - Retention policies.
 
-### Accounts
+### PINs
 
-- Dropbox account connection.
-- Authorization status.
-- Granted access.
-- Reauthorization.
-- Disconnect account.
+On provisioned Macs, manage invitation records and create, check, or revoke a PIN.
 
 ### Security
 
@@ -1214,30 +1210,11 @@ Automatic import from an untrusted public intake location must remain disabled f
 
 ## 14.1 Recommended integration
 
-Use the Dropbox API directly.
-
-Do not require the Dropbox desktop synchronization client.
-
-Use an OAuth authorization code flow with PKCE and background access through refresh tokens where required.
-
-Reference: [Dropbox OAuth guide](https://developers.dropbox.com/oauth-guide)
-
-Under [ADR-022](decisions/ADR-022.md), use the [verified replacement registration for WsprryPi](phase-7-authorization.md#phase-744-app-folder-transition) and preserve the beta workflow. QRSSMac will have its own registration later. Both grants for a project must use that project’s registration. Verify the registered loopback URI anew, ensure the exact requested permissions remain distinct, and verify the intended folder identity. Stop on ambiguity. Never widen access to make a test pass.
+The Mac uses [local folder monitoring](dropbox-integration.md). Dropbox desktop handles synchronization for the current WsprryPi deployment. Preserve the existing Cloudflare upload path.
 
 ## 14.2 Permission separation
 
-| Component | Required access |
-|---|---|
-| Reporter | Temporary submission capability only |
-| Cloudflare coordinator | Minimum upload and metadata permissions |
-| Support Inbox discovery | Metadata read |
-| Support Inbox download | Content read |
-| Cleanup mechanism | Separately controlled write/delete authority |
-| Maintainer | Account administration |
-
-The first Support Inbox Dropbox integration should be read-only.
-
-Do not grant deletion authority merely to simplify discovery or verification.
+The reporter receives a temporary submission capability. The coordinator retains its existing upload credentials. The Mac uses ordinary local file permissions, including explicit approval for Trash. The only API access is for PIN operations.
 
 ## 14.3 Application-specific Dropbox App Folders
 
@@ -1260,43 +1237,11 @@ Limit normal discovery to the selected project’s intake directory. Use fresh c
 
 ## 14.4 Change discovery
 
-Use Dropbox's supported change cursor mechanism.
+Use macOS filesystem events to reconcile the selected local directory. Scan on launch, after changes, on monitored wake, and on demand. Preserve stable identities for unchanged pairs. Handle disappearance, replacement, incomplete pairs, and offline placeholders.
 
-Reference: [Dropbox change detection guide](https://developers.dropbox.com/detecting-changes-guide)
+## 14.5 Local file consistency
 
-The application should:
-
-1. Perform an initial bounded enumeration.
-2. Persist each discovered object and its metadata.
-3. Store the change cursor only after the relevant changes are durably recorded.
-4. Continue paginated enumeration until complete.
-5. Poll or long-poll for changes.
-6. Resume after restart.
-7. Reconcile expired cursors through controlled re-enumeration.
-8. Detect missing or moved intake directories.
-9. Handle renamed, revised, or deleted objects.
-10. Avoid repeated processing of known revisions.
-
-Use provider file IDs and revisions as part of the durable object identity.
-
-## 14.5 Download consistency
-
-Before trusting a download:
-
-- Check the expected project location.
-- Check remote metadata.
-- Check remote size against configured limits.
-- Bind the download to the expected revision where supported.
-- Download into a private temporary file.
-- Enforce actual received-byte limits.
-- Verify returned metadata.
-- Check revision consistency.
-- Verify hashes.
-- Promote only after successful validation.
-
-If the object changes during processing, invalidate the affected verification result and restart safely.
-
-Incomplete uploads must remain pending until reconciled or expired.
+Bind the directory to the project and local identity. Bound file reads, verify names and hashes, reject links, and recheck changes before inspection or file actions. Preserve archived evidence separately. Local discovery never proves remote delivery or usage.
 
 ---
 

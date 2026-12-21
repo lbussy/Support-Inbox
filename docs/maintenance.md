@@ -2,15 +2,15 @@
 
 ## Operator guide
 
-Open **Maintenance** in the WsprryPi inbox. The count flags review reminders, staging files, and incomplete reconciliation. Refresh reads local history. Use **Check Now** in the inbox for a new inventory. A completed listing can still have outstanding downloads. Unknown usage means the scan cannot establish a total. Local storage covers the reader vault, excluding the separate inspection store, database, and backups.
+Open **Maintenance** in the WsprryPi inbox. The count flags review reminders, staging files, and incomplete reconciliation. Refresh reads local history. Use **Check Now** in the inbox for a new inventory. A completed listing can still have incomplete pairs. Unknown usage means the scan cannot establish a total. Local storage covers the reader vault, excluding the separate inspection store, database, and backups.
 
 Choose one observation by its reference. Private submissions use local references. The short codes beside sizes distinguish observed IDs and revisions without exposing paths. The stored evidence includes the full scope, IDs, revisions, sizes, and content hashes. A missing partner may arrive later. Historical observations remain separate from current candidates. Replacements get separate records. Age begins at observation by this workflow, never at a guessed upload date.
 
 - Keep retains an active case. Hold blocks disposition changes until released. Resolve starts the review interval. Reopen or keep clears it. Reject records an explicit review decision. No case decision changes transport, grants permission to open a member, or removes a file.
 - Incomplete observations are due at 14 days. Resolved cases default to 90 days. Adjust the reader-wide reminder between 30 and 90 days. Quarantine, rejection, and suspect dates need manual review. Dates never grant cleanup authority.
-- **Archive Both Downloads** pins the existing receipt and ciphertext in the private reader store. Both downloads must be current. For private submissions first use the ordinary inspector to validate the redemption. The contact book is insufficient. Archiving frees zero bytes and performs no decryption.
+- **Archive Both Files** saves a private copy of the current receipt and ciphertext. For private submissions first use the ordinary inspector to validate the redemption. The contact book is insufficient. Archiving frees zero bytes and performs no decryption.
 - **Inspect Local Archive** rechecks both members and the saved private binding even after disappearance. Approval, decryption, and structural checks run through the same inspector. All diagnostic content stays untrusted. A blocked copy requires investigation. Do not move files to Retained or Verified.
-- Deleting synced originals leaves existing archives, spent grants, and PIN history unchanged. Only a later inventory can confirm Dropbox usage.
+- Deleting synced originals leaves existing archives, spent grants, and PIN history unchanged. The app cannot establish remote usage.
 
 ## Recovery
 
@@ -45,10 +45,10 @@ Select one WsprryPi issue or private submission. Use **Actions**, right-click th
 
 ### Setup and recovery
 
-In **Settings → Accounts**, choose **Choose Incoming…** once for the reader. Select the actual synced WsprryPi Incoming folder. An identical copy also passes the file checks, so verify the folder before choosing it. Use **Replace Incoming…** if it moves, or **Forget Folder** to disable both actions.
+In **Settings → Projects**, choose the actual WsprryPi Incoming folder. An identical copy also passes the file checks. Verify the location with **Show in Finder**. Use **Change Folder…** if it moves. The monitoring switch controls automatic scans.
 
-Both actions are gray until the selected current pair matches the recorded names, sizes, and content hashes and both files are readable locally. Make online-only files available offline. Delete also requires permission to remove both files. Unlock locked files in Finder. Neither action requests Dropbox access. The read-only reader still handles inventory and downloads separately.
+Both actions are gray until the selected current pair matches the recorded names, sizes, and content hashes and both files are readable locally. Make online-only files available offline. Delete also requires permission to remove both files. Unlock locked files in Finder. Neither action requests Dropbox access. Folder monitoring also runs locally.
 
-Case decisions, holds, inspection, archiving, and upload age do not gate local file operations. If you want a pinned archive, use **Archive Both Downloads** before deleting. Delete leaves existing archives and history alone. The inbox can still list the submission until Dropbox syncs and a reader check completes.
+Case decisions, holds, inspection, archiving, and upload age do not gate local file operations. If you want a pinned archive, use **Archive Both Files** before deleting. Delete leaves existing archives and history alone. The next local scan updates the list independently of Dropbox sync.
 
 The two moves are separate. If interrupted, check Incoming and Trash for both names. Restore the receipt from Trash if only the receipt moved and you want the pair back. The app never retries automatically or falls back to permanent deletion. It never uses old cleanup credentials. Removing the workflow does not revoke previously issued credentials.

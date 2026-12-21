@@ -6,7 +6,7 @@ import IntakeSecurity
 import Testing
 @testable import DropboxIntegration
 
-private final class Memory: Secrets, @unchecked Sendable {
+private final class Memory: LegacySecrets, @unchecked Sendable {
     private let lock = NSLock()
     private var token: String?
     func read() -> String? { lock.withLock { token } }
@@ -450,28 +450,6 @@ func syntheticBrowserReturn() async throws {
     }
 }
 
-@Test func grantPagesAreBoundedAndDistinct() async throws {
-    let script = Script(), secrets = Memory()
-    let client = InvitationClient(http: script, secrets: secrets)
-    secrets.replace(String(repeating: "a", count: 64))
-    func grant(_ n: Int) -> String {
-        #"{"seq":\#(n),"issued":123,"stem":"123-\#(UUID().uuidString.lowercased())","invitation":null}"#
-    }
-    let page = (1...64).map(grant).joined(separator: ",")
-    let id = UUID(), stem = UUID().uuidString.lowercased()
-    let pin = #"{"seq":65,"issued":124,"stem":"anonymous-\#(stem)","invitation":"\#(id)"}"#
-    await script.add([reply(200,#"{"rows":[\#(page)]}"#),reply(200,#"{"rows":[\#(pin)]}"#),
-                      reply(200,#"{"rows":[\#(grant(2))]}"#),
-                      reply(200,#"{"rows":[{"seq":1,"issued":1,"stem":"anonymous-\#(stem)"}]}"#)])
-    let rows = try await client.grants()
-    #expect(rows.count == 65 && rows.first?.issue == "123" && rows.last?.invitation == id)
-    let requests = await script.requests
-    #expect(requests[1].url?.path == "/v1/invitations/grants")
-    #expect(try JSONDecoder().decode([String:String].self, from: requests[1].httpBody!) == ["after":"64"])
-    await #expect(throws: SyncError.invalid) { try await client.grants() }
-    await #expect(throws: SyncError.invalid) { try await client.grants() }
-}
-
 @MainActor @Test func concernReopenAndCorrection() throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
@@ -546,7 +524,10 @@ func syntheticBrowserReturn() async throws {
     // All of these must fail before URLSession construction, even with networking denied.
     for (transport, endpoint) in [
         (HTTPS(), "https://api.dropboxapi.com/2/files/delete_v2"),
-        (HTTPS(invitations: true), "https://api.dropboxapi.com/2/files/delete_v2"),
+        (HTTPS(), "https://api.dropboxapi.com/2/files/list_folder"),
+        (HTTPS(), "https://content.dropboxapi.com/2/files/download"),
+        (HTTPS(), "https://api.dropboxapi.com/oauth2/token"),
+        (HTTPS(), "https://support.wsprrypi.net/v1/invitations/grants"),
     ] {
         var request = URLRequest(url: URL(string: endpoint)!)
         request.httpMethod = "POST"
