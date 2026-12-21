@@ -31,10 +31,10 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         super.init()
         dropbox.reviewBusy = { [weak self] in self?.inspector.busy ?? true }
         dropbox.invalidateReview = { [weak self] retained in self?.inspector.invalidateDirect(unlessIn: retained) }
-        dropbox.openReview = { [weak self] reader, item in
+        dropbox.openReview = { [weak self] reader, item, retained in
             guard let self, self.inbox == nil else { return }
             self.showInspection()
-            self.inspector.load([], direct: (reader, item))
+            self.inspector.load([], direct: (reader, item), retained: retained)
         }
     }
 

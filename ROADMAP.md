@@ -22,7 +22,7 @@ The first release covers WsprryPi. Schedule all remaining QRSSMac work, includin
 | 8.2 | [Live Mac inbox](docs/development.md#use-the-wsprrypi-inbox) | Complete | Private installation verified live issue and PIN rows, unattended reader access, and five-minute monitoring. |
 | 8.3 | [New packet alerts](docs/development.md#new-packet-alerts) | Complete | Show one macOS alert per check that finds new WsprryPi packets ready for inspection. |
 | Before 10 | [Permanent archive containment](docs/decisions/ADR-028.md) | Complete | Treat all archives as untrusted throughout retention. |
-| 10 | [Retention, cleanup, and maintenance](docs/development/phase-10-prompt.md) | In progress | Cleanup preview, durable accounting, explicit approval, and Gate I for remote deletion tests |
+| 10 | [Retention, cleanup, and maintenance](docs/development/phase-10-prompt.md) | Complete | [Local review, archive, and offline recovery](docs/maintenance.md). Reader stays read-only. Gate I remains separate |
 | 10.1 | [Documentation](docs/implementation-plan.md#phase-101--documentation) | Not started | Reconcile engineering references and verify the adoption guide from a clean checkout. |
 | 11 | Release qualification | Not started | Security, installation, migration, recovery, and reproducibility. Gates J and K remain separate |
 | 9 (post-release) | QRSSMac producer integration | Not started | QRSSMac and combined qualification, Gate H, ordinary ZIP fallback, encrypted submission, consent, and partial evidence |

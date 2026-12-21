@@ -76,7 +76,12 @@ final class DropboxStatus {
     #endif
 
     var reviewBusy: () -> Bool = { false }
-    var openReview: ((BetaReader, DirectCandidate) -> Void)?
+    private(set) var maintenanceAttention = 0
+    func updateNotice(_ report: MaintenanceReport) {
+        if maintenanceAttention != report.attention { maintenanceAttention = report.attention }
+    }
+
+    var openReview: ((BetaReader, DirectCandidate, Bool) -> Void)?
     var betaMessage = "Choose Check Now to reuse an existing grant."
     private(set) var configured = false
     var unavailable = false
@@ -117,6 +122,9 @@ final class DropboxStatus {
         else { unavailable = true; betaMessage = "Check the reader configuration and local storage."; return }
         binding = ["app": app, "account": account, "incoming": folder]
         reader = value
+        Task {
+            if let report = try? await value.maintenance(), reader?.namespace == value.namespace { updateNotice(report) }
+        }
         restoreMonitor(value.namespace)
     }
 
@@ -191,6 +199,8 @@ final class DropboxStatus {
                 default: throw SyncError.invalid
                 }
                 if result != .more {
+                    if let reader, let report = try? await reader.maintenance() { updateNotice(report) }
+                    guard validateBinding() else { return }
                     lastCheck = Date()
                     candidates = items
                     let ids = Set(items.map(\.id))
@@ -289,7 +299,7 @@ final class DropboxStatus {
         #if DEBUG
         if let simulatedReview { simulatedReview(current); return }
         #endif
-        if let reader { openReview?(reader, current) }
+        if let reader { openReview?(reader, current, false) }
     }
 
     func refresh() {

@@ -441,6 +441,7 @@ func syntheticBrowserReturn() async throws {
         DirectSnapshot(issue:nil, receipt:Data(receipt.utf8), cipher:Data())
     }
     try row.validate(pair(json), for:stem)
+    try await retainedRedemption(row, receipt: Data(json.utf8), stem: stem)
     #expect(throws: SyncError.invalid) { try row.validate(pair(json), for:"other") }
     for wrong in [json.replacingOccurrences(of: caseID, with: "AAAA-BBBB-CCCC"),
                   json.replacingOccurrences(of: artifact, with: String(repeating:"b",count:32)),

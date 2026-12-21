@@ -27,6 +27,8 @@ public enum InspectionChecks: String, Sendable {
 
 public struct InspectionReport: Sendable {
     public let project: String
+    public private(set) var directBinding: String? = nil
+    fileprivate mutating func bind(_ cipher: Data, _ receipt: Data) { directBinding = Fingerprint.calculate(cipher).sha256 + Fingerprint.calculate(receipt).sha256 }
     public let origin: InspectionOrigin
     public static let warning = "Untrusted diagnostic content. Support Inbox cannot confirm which software created this archive."
     public let checks: InspectionChecks
@@ -109,7 +111,9 @@ public actor ManualInspection {
             throw VerificationError.binding
         }
         guard approvedKeys.contains(parsed.key) else { throw VerificationError.unapprovedKey }
-        return try await inspectPair(selected, bytes, parsed, .wsprrypi, .dropbox, age, identities, approve)
+        var report = try await inspectPair(selected, bytes, parsed, .wsprrypi, .dropbox, age, identities, approve)
+        report.bind(selected, bytes)
+        return report
     }
 
     public func encrypted(_ url: URL, receipt: URL, wsprrypi: Bool, approvedKeys: Set<String>,

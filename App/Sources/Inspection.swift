@@ -47,7 +47,7 @@ final class InspectionModel {
         load(panel.urls)
     }
 
-    func load(_ urls: [URL], direct: (BetaReader, DirectCandidate)? = nil) {
+    func load(_ urls: [URL], direct: (BetaReader, DirectCandidate)? = nil, retained: Bool = false) {
         guard !busy else { return }
         clear()
         directReview = direct?.1.id
@@ -61,9 +61,19 @@ final class InspectionModel {
                 var invitation: Concern?
                 let result: InspectionReport
                 if let (reader, item) = direct {
-                    let copy = try await reader.snapshot(item)
+                    let copy = retained ? try await reader.archived(item) : try await reader.snapshot(item)
                     try Task.checkCancellation()
-                    result = try await inspect(pi: true, direct: copy)
+                    do {
+                        result = try await inspect(pi: true, direct: copy)
+                    } catch let failure as ImportFailure {
+                        switch failure {
+                        case .quarantined, .alreadyBlocked:
+                            try await reader.inspected(item, copy: copy, result: nil)
+                        default: break
+                        }
+                        throw failure
+                    }
+                    try await reader.inspected(item, copy: copy, result: result)
                     if let book = try? BookStore(root: .applicationSupportDirectory, namespace: reader.namespace).load() {
                         let matches = book.match(issue: copy.issue, invitation: copy.invitationID)
                         if matches.count == 1, let item = matches.first {

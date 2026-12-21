@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public enum Project: String, Sendable, CaseIterable {
@@ -179,13 +180,14 @@ public actor Coordinator {
     }
 
     public func recordDropboxPage(_ project: Project, after: Int64, inventory: Data,
-                                  rebuilding: Bool, stale: [Declaration]) throws {
+                                  rebuilding: Bool, stale: [Declaration], maintenance: MaintenanceChange? = nil) throws {
         guard after >= 0, after < Int64.max, !inventory.isEmpty, inventory.count <= 2 * 1024 * 1024,
               stale.count <= 2048 else { throw StoreError.limit }
         try db.transaction {
             guard try dropboxPage(project).generation == after,
                   try db.scalar("SELECT enabled FROM projects WHERE id=?", [project.rawValue]) == "1"
             else { throw StoreError.conflict }
+            if let maintenance { try replace(project, maintenance) }
             for item in stale {
                 guard item.project == project else { throw StoreError.conflict }
                 if let row = try db.run("""
@@ -401,9 +403,111 @@ public actor Coordinator {
         }
     }
 
-    /// Database-only backup. Restoration requires a separate private root and artifact reconciliation.
+    /// Metadata and retained-file backup. Restoration requires a separate private root and artifact reconciliation.
     public func backup(to destination: URL) throws {
+        _ = try vault.inventory()
         let target = try Vault(root: destination, backupOf: vault.root)
-        try db.copy(to: target.database(fresh: true))
+        let output = try target.database(fresh: true)
+        for row in try db.run("SELECT name,bytes,digest FROM retained JOIN artifacts USING(submission) JOIN submissions ON id=submission") {
+            guard let size = Int64(row[1]), size > 0, size <= Project.wsprrypi.encryptedLimit,
+                  try target.space() >= limits.reserve, try target.space() - limits.reserve >= size else { throw StoreError.limit }
+            let bytes = try retainedBytes(vault.openIncoming(row[0], size: size), size: size)
+            guard Data(SHA256.hash(data: bytes)).base64EncodedString() == row[2] else { throw StoreError.conflict }
+            try target.write(bytes, name: row[0], interrupt: interrupt)
+        }
+        try db.copy(to: output)
+    }
+}
+
+public struct MaintenanceChange: Sendable {
+    let before, after: Data
+    public init(_ before: Data, _ after: Data) {
+        self.before = before
+        self.after = after
+    }
+}
+
+extension Coordinator {
+    public func maintenance(_ project: Project) throws -> Data {
+        guard let row = try db.run("SELECT body FROM maintenance WHERE project=?", [project.rawValue]).first else {
+            return Data()
+        }
+        guard let data = Data(base64Encoded: row[0]) else { throw StoreError.schema }
+        return data
+    }
+
+    private func replace(_ project: Project, _ change: MaintenanceChange) throws {
+        guard try maintenance(project) == change.before, !change.after.isEmpty else { throw StoreError.conflict }
+        try db.run(
+            "INSERT INTO maintenance VALUES(?,?) ON CONFLICT(project) DO UPDATE SET body=excluded.body",
+            [project.rawValue, change.after.base64EncodedString()])
+    }
+
+    private func retainedBytes(_ file: FileHandle, size: Int64) throws -> Data {
+        defer { try? file.close() }
+        var bytes = Data()
+        while let chunk = try file.read(upToCount: 65536), !chunk.isEmpty {
+            try Task.checkCancellation()
+            guard bytes.count + chunk.count <= size else { throw StoreError.conflict }
+            bytes.append(chunk)
+        }
+        guard bytes.count == size else { throw StoreError.unavailable }
+        return bytes
+    }
+
+    public func saveMaintenance(
+        _ project: Project, generation: Int64, change: MaintenanceChange,
+        retaining items: [Declaration] = [], hashes: [String] = []
+    ) throws {
+        try db.transaction {
+            guard try dropboxPage(project).generation == generation else { throw StoreError.conflict }
+            if !items.isEmpty {
+                guard items.count == 2, hashes.count == 2, items[0].identity != items[1].identity,
+                    items[0].artifact == items[1].artifact
+                else { throw StoreError.conflict }
+                try checkCapacity(additional: 0)
+                for (item, expected) in zip(items, hashes) {
+                    guard item.project == project else { throw StoreError.conflict }
+                    let bytes = try retainedBytes(openDownloaded(item), size: item.bytes)
+                    let digest = SHA256.hash(data: bytes)
+                    guard digest.map({ String(format: "%02x", $0) }).joined() == expected else { throw StoreError.conflict }
+                    try db.run(
+                        "INSERT INTO retained SELECT id,? FROM submissions WHERE project=? AND identity=? AND revision=?",
+                        [Data(digest).base64EncodedString()] + item.key)
+                }
+            }
+            try replace(project, change)
+        }
+    }
+
+    public func openRetained(_ item: Declaration) throws -> FileHandle {
+        let name = try db.scalar(
+            """
+            SELECT name FROM submissions s JOIN retained r ON r.submission=s.id
+            JOIN artifacts a ON a.submission=s.id JOIN projects p ON p.id=s.project
+            WHERE s.project=? AND identity=? AND revision=? AND artifact=? AND bytes=?
+            AND p.enabled=1 AND transport='downloaded' AND disposition IN ('open','stale')
+            """, item.key + [item.artifact.uuidString, String(item.bytes)])
+        return try vault.openIncoming(name, size: item.bytes)
+    }
+
+    public func reconciliationCount() throws -> Int {
+        try vault.inventory().keys.filter { $0.hasPrefix("Staging/") }.count
+    }
+
+    public func operation(_ token: UUID) throws -> Data {
+        guard let row = try db.run("SELECT body FROM maintenance_operations WHERE token=?", [token.uuidString]).first
+        else { return Data() }
+        guard let data = Data(base64Encoded: row[0]) else { throw StoreError.schema }
+        return data
+    }
+
+    public func journal(_ token: UUID, change: MaintenanceChange) throws {
+        try db.transaction {
+            guard try operation(token) == change.before else { throw StoreError.conflict }
+            try db.run(
+                "INSERT INTO maintenance_operations VALUES(?,?) ON CONFLICT(token) DO UPDATE SET body=excluded.body",
+                [token.uuidString, change.after.base64EncodedString()])
+        }
     }
 }

@@ -10,7 +10,7 @@ private let file = SampleProvider.sample(project, receipt: false)
 private let submission = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
 private let complete = SyncStatus.current(downloaded: 1, unmatched: 0)
 
-private actor Mock: Provider {
+actor Mock: Provider {
     let binding: ReaderBinding
     init(_ environment: IntakeEnvironment = .intake, client: String = "mock") throws {
         binding = try ReaderBinding(project: project, environment: environment, client: client,
@@ -22,6 +22,8 @@ private actor Mock: Provider {
     var cursors: [String?] = []
     var downloads = 0
     var corrupt = false
+    var fixtures = [String: Data]()
+    func serve(_ path: String, _ bytes: Data) { fixtures[path] = bytes }
     var interruption: SyncError?
     func interrupt(_ error: SyncError?) { interruption = error }
 
@@ -39,11 +41,11 @@ private actor Mock: Provider {
         downloads += 1
         if object.role == .ciphertext, let interruption { throw interruption }
         if corrupt { return Data(repeating: 1, count: object.size) }
-        return SampleProvider.bytes(object.path)
+        return fixtures[object.path] ?? SampleProvider.bytes(object.path)
     }
 }
 
-private func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
+func fixture(_ work: (URL, Mock) async throws -> Void) async throws {
     let root = URL(fileURLWithPath: "/private/tmp").appendingPathComponent("si-sync-" + UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     try await work(root, Mock())

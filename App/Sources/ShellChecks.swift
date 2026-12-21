@@ -307,6 +307,14 @@ extension Application {
         precondition(!relaunched.monitoring && !relaunched.working)
         live.showInbox()
         try! await capture(window, "live-dark", .darkAqua, size: NSSize(width: 570, height: 330))
+        let maintenance = NSWindow(contentViewController: NSHostingController(rootView: MaintenanceView(status: status, reader: nil)))
+        maintenance.isReleasedWhenClosed = false
+        maintenance.makeKeyAndOrderFront(nil)
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            try! await capture(maintenance, appearance == .aqua ? "maintenance" : "maintenance-dark", appearance, size: NSSize(width: 510, height: 540))
+            precondition(hasLabel(maintenance, label: "WsprryPi maintenance"))
+        }
+        maintenance.close()
         response = .more
         live.check()
         status.review(issue)
@@ -391,6 +399,7 @@ extension Application {
         // conform to NSAccessibilityProtocol. Query the rendered label directly.
         if attribute("accessibilityLabel") as? String == label { return true }
         if label != InspectionReport.warning {
+            if attribute("accessibilityValue") as? String == label { return true }
             if attribute("accessibilityTitle") as? String == label { return true }
             if let title = attribute("accessibilityTitleUIElement") as? NSObject,
                title.responds(to: NSSelectorFromString("accessibilityValue")),

@@ -203,6 +203,30 @@ struct Probe {
                 try require(result.origin == .localPair && result.checks == .encrypted && result.duplicate == (i > 0))
             }
             if project == .wsprrypi {
+                // Reopen the exact retained bytes from an isolated backup after both live admissions go stale.
+                let local = try Coordinator(root: root.appendingPathComponent(UUID().uuidString))
+                let archiveID = UUID()
+                let parts = [raw, cipher]
+                let handles = parts.map { Declaration(project: project, identity: UUID(), revision: 1,
+                                                     artifact: archiveID, bytes: Int64($0.count)) }
+                for (handle, bytes) in zip(handles, parts) {
+                    let lease = try await local.claim(local.admit(handle))
+                    try await local.finish(lease, data: bytes)
+                }
+                try await local.saveMaintenance(project, generation: 0, change: MaintenanceChange(Data(), Data([1])),
+                                                retaining: handles, hashes: parts.map { Fingerprint.calculate($0).sha256 })
+                try await local.recordDropboxPage(project, after: 0, inventory: Data([1]), rebuilding: false, stale: handles)
+                let destination = root.appendingPathComponent(UUID().uuidString)
+                try await local.backup(to: destination)
+                let restored = try Coordinator(root: destination)
+                var recovered = [Data]()
+                for handle in handles {
+                    let file = try await restored.openRetained(handle)
+                    defer { try? file.close() }
+                    recovered.append(try file.readToEnd() ?? Data())
+                }
+                try require(recovered == parts)
+                let raw = recovered[0], cipher = recovered[1]
                 // A completed manual review must never authorize decryption on a new delivery.
                 do {
                     _ = try await manual.direct(cipher, receipt: raw, issue: "123", approvedKeys: [selected],
@@ -216,6 +240,7 @@ struct Probe {
                                 id == original.caseID && key == selected
                             }
                         try require(issue == "123" && result.origin == .dropbox && result.checks == .encrypted && result.duplicate)
+                        try require(result.directBinding == Fingerprint.calculate(cipher).sha256 + Fingerprint.calculate(raw).sha256)
                     } catch VerificationError.binding {
                         try require(issue == "124")
                     }

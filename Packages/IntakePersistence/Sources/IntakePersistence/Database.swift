@@ -175,6 +175,11 @@ final class Database {
                 inventory TEXT NOT NULL
             ) STRICT
             """
+        ],
+        [
+            "CREATE TABLE maintenance(project TEXT PRIMARY KEY REFERENCES projects(id), body TEXT NOT NULL) STRICT",
+            "CREATE TABLE retained(submission INTEGER PRIMARY KEY REFERENCES submissions(id), digest TEXT NOT NULL) STRICT",
+            "CREATE TABLE maintenance_operations(token TEXT PRIMARY KEY, body TEXT NOT NULL) STRICT"
         ]
     ]
 }

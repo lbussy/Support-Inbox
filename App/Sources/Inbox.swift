@@ -215,6 +215,7 @@ struct InboxRow: Identifiable {
 }
 
 struct LiveInbox: View {
+    @State private var maintaining = false
     let status: DropboxStatus
     let importFile: () -> Void
     let settings: () -> Void
@@ -303,6 +304,11 @@ struct LiveInbox: View {
             HStack {
                 if status.working { ProgressView().controlSize(.small) }
                 if !status.candidates.isEmpty { Text("\(rows.count) of \(status.candidates.count)") }
+                Button(status.maintenanceAttention > 0 ? "Maintenance (\(status.maintenanceAttention))…" : "Maintenance…") { maintaining = true }
+                    .disabled(status.reader == nil || status.demo)
+                    .sheet(isPresented: $maintaining) {
+                        if let reader = status.reader { MaintenanceView(status: status, reader: reader) }
+                    }
                 Text(status.monitorLabel)
                 Spacer()
                 Text(status.lastCheckLabel)
@@ -313,5 +319,135 @@ struct LiveInbox: View {
         .onChange(of: status.candidates.map(\.id)) {
             if !status.working && !rows.contains(where: { $0.id == selection }) { selection = nil }
         }
+    }
+}
+
+struct MaintenanceView: View {
+    let status: DropboxStatus
+    let reader: BetaReader?
+    init(status: DropboxStatus, reader: BetaReader?) {
+        self.status = status
+        self.reader = reader
+        #if DEBUG
+            if reader == nil {
+                let sample = MaintenanceReport.fixture()
+                _report = State(initialValue: sample)
+                _selection = State(initialValue: sample.rows.first?.id)
+            }
+        #endif
+    }
+    @Environment(\.dismiss) var dismiss
+    @State private var report: MaintenanceReport?
+    @State private var selection: UUID?
+    @State private var error = ""
+    @State private var saving = false
+
+    func refresh() async {
+        guard status.validateBinding() else {
+            dismiss()
+            return
+        }
+        guard let reader else { return }
+        do {
+            let next = try await reader.maintenance()
+            guard status.validateBinding() else {
+                dismiss()
+                return
+            }
+            report = next
+            status.updateNotice(next)
+        } catch {
+            report = nil
+            self.error = "Local history unavailable. Check storage and reopen."
+        }
+    }
+
+    func apply(_ action: ReviewAction, _ row: ReviewRow) {
+        guard !saving, let reader, let report, status.validateBinding() else { return }
+        saving = true
+        error = ""
+        Task {
+            defer { saving = false }
+            do { try await reader.decide(row.candidate, action, report: report) } catch {
+                self.error = "Change blocked. Check the latest listing, local storage, and PIN validation."
+            }
+            await refresh()
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("WsprryPi maintenance").font(.title2.bold()).accessibilityLabel("WsprryPi maintenance")
+            Text("Remote removal unavailable · 0 bytes proposed locally or remotely.")
+            if let report {
+                Text(report.summary).font(.callout).foregroundStyle(.secondary)
+                List(report.rows, selection: $selection) { row in
+                    VStack(alignment: .leading) {
+                        Text(row.reference + " · " + row.decision.rawValue + (row.held ? " · held" : ""))
+                        Text(row.review(at: report.now, days: report.days)).foregroundStyle(.secondary)
+                    }.tag(row.id)
+                }.frame(height: 96).accessibilityLabel("Submission history")
+                if let row = report.rows.first(where: { $0.id == selection }) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 9) {
+                            Text(row.reference + " · " + (row.archived ? "Archive recorded" : "Keep locally")).font(
+                                .headline)
+                            Text("Direct upload · Inspection " + row.check.rawValue)
+                            Text("Untrusted diagnostic content. Decisions never grant access to files.").font(.callout)
+                            ForEach(row.details, id: \.self) { Text($0).monospacedDigit() }
+                            Text(row.reason)
+                            if row.complete {
+                                Text("Potential remote savings if eligible: " + String(row.potentialBytes) + " bytes · Local savings: 0 bytes")
+                            }
+                            Text(
+                                "Hold blocks decisions. Keep or reopen clears resolution. Resolve starts a reminder. Reject flags this pair for review."
+                            )
+                            HStack {
+                                Button(row.held ? "Release Hold" : "Hold") { apply(row.held ? .release : .hold, row) }
+                                ControlGroup {
+                                    Button("Keep") { apply(.keep, row) }
+                                    Button("Resolve") { apply(.resolve, row) }.disabled(row.decision == .resolved)
+                                    Button("Reject") { apply(.reject, row) }
+                                    Button("Reopen") { apply(.reopen, row) }
+                                }.disabled(row.held || !row.complete)
+                            }
+                            Stepper(
+                                "Review all resolved cases after \(report.days) days",
+                                value: Binding(get: { report.days }, set: { apply(.interval($0), row) }), in: 30...90)
+                            if row.archived {
+                                Button("Inspect Local Archive…") {
+                                    guard let reader, status.validateBinding() else { return }
+                                    dismiss()
+                                    status.openReview?(reader, row.candidate, true)
+                                }.disabled(status.reviewBusy() || row.check == .quarantine)
+                            } else if row.complete && row.current {
+                                Button("Archive Both Downloads") { apply(.archive, row) }
+                                    .disabled(row.check == .quarantine || row.needsRedemption ||
+                                        !status.candidates.contains(where: { $0.id == row.id }))
+                                if !status.candidates.contains(where: { $0.id == row.id }) {
+                                    Text("Check the inbox to confirm both downloads before archiving.")
+                                }
+                                Text(
+                                    "Reuses both files. Private submissions require a validated PIN redemption from inspection."
+                                ).font(.callout)
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.frame(minHeight: 190)
+                } else {
+                    Text("Select one observation to review its files and protection.").frame(minHeight: 190)
+                }
+            }
+            if !error.isEmpty { Text(error) }
+            HStack {
+                Button("Refresh") {
+                    error = ""
+                    Task { await refresh() }
+                }
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+        }.disabled(saving).padding(18).frame(width: 510, height: 540)
+            .task { await refresh() }
+            .onChange(of: status.lastCheck) { Task { await refresh() } }
     }
 }

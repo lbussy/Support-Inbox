@@ -129,11 +129,13 @@ public actor Discovery {
     private let environment: IntakeEnvironment
     private let providers: [Project: any Provider]
     private let store: Coordinator
+    private var clock: @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) }
     private var busy = false
     private var refreshed = false
     private var completedDirect = Set<UUID>()
 
-    init(provider: any Provider, store: Coordinator, environment: IntakeEnvironment = .intake) {
+    init(provider: any Provider, store: Coordinator, environment: IntakeEnvironment = .intake, now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970) }) {
+        clock = now
         self.environment = environment
         self.providers = [provider.binding.project: provider]
         self.store = store
@@ -198,8 +200,15 @@ public actor Discovery {
                     state.rebuilding = true
                 }
                 try Task.checkCancellation()
+                var change: MaintenanceChange?
+                if project == .wsprrypi, environment == .intake {
+                    let (before, old) = try await ledger(state)
+                    var next = old
+                    next.observe(state, now: clock())
+                    change = try MaintenanceChange(before, JSONEncoder().encode(next))
+                }
                 try await store.recordDropboxPage(project, after: generation, inventory: JSONEncoder().encode(state),
-                                                  rebuilding: state.rebuilding || state.more, stale: stale)
+                                                  rebuilding: state.rebuilding || state.more, stale: stale, maintenance: change)
                 generation += 1
                 if missing { return .missing }
                 if !state.more { break }
@@ -271,15 +280,26 @@ public actor Discovery {
         }
     }
 
-    func snapshot(_ candidate: DirectCandidate) async throws -> DirectSnapshot {
+    func snapshot(_ candidate: DirectCandidate, retained: Bool = false) async throws -> DirectSnapshot {
         guard !busy, environment == .intake else { throw SyncError.busy }
-        guard refreshed else { throw SyncError.changed }
         busy = true
         defer { busy = false }
         let (generation, state) = try await load(.wsprrypi)
-        guard !state.more, !state.rebuilding,
-              completedDirect.contains(candidate.id),
-              let pair = state.pairs["direct:" + candidate.stem], pair.identity == candidate.id,
+        let pair: Pair
+        var proof: InvitationRecord?
+        if retained {
+            let (_, history) = try await ledger(state)
+            guard let row = history.rows.first(where: { $0.id == candidate.id && $0.stem == candidate.stem }),
+                  row.archived, row.check != .quarantine, let saved = row.pair else { throw SyncError.changed }
+            pair = saved
+            proof = row.proof
+        } else {
+            guard refreshed, !state.more, !state.rebuilding,
+                  completedDirect.contains(candidate.id),
+                  let live = state.pairs["direct:" + candidate.stem], live.identity == candidate.id else { throw SyncError.changed }
+            pair = live
+        }
+        guard pair.identity == candidate.id,
               pair.receipt.path == state.root + "/" + candidate.stem + ".receipt.json",
               pair.ciphertext.path == state.root + "/" + candidate.stem + ".tar.gz.age"
         else { throw SyncError.changed }
@@ -287,7 +307,8 @@ public actor Discovery {
             let object = try (receipt ? pair.receipt : pair.ciphertext).object(
                 receipt ? .receipt : .ciphertext, namespace: state.namespace,
                 maximum: receipt ? 16384 : Project.wsprrypi.encryptedLimit)
-            let file = try await store.openDownloaded(pair.item(.wsprrypi, receipt: receipt))
+            let item = pair.item(.wsprrypi, receipt: receipt)
+            let file = retained ? try await store.openRetained(item) : try await store.openDownloaded(item)
             defer { try? file.close() }
             var bytes = Data()
             while let part = try file.read(upToCount: 65536), !part.isEmpty {
@@ -302,7 +323,13 @@ public actor Discovery {
         let receipt = try await read(true)
         let cipher = try await read(false)
         guard try await store.dropboxPage(.wsprrypi).generation == generation else { throw SyncError.changed }
-        return DirectSnapshot(issue: candidate.issue, receipt: receipt, cipher: cipher)
+        var copy = DirectSnapshot(issue: candidate.issue, receipt: receipt, cipher: cipher)
+        if retained, let stem = candidate.invitationStem {
+            guard let proof, let id = UUID(uuidString: proof.id) else { throw SyncError.invalid }
+            try proof.validate(copy, for: stem)
+            copy.invitationID = id
+        }
+        return copy
     }
 
     /// Only a separate, authenticated authority can turn this evidence into a transport result.
@@ -381,9 +408,287 @@ public struct BetaReader: Sendable {
             secrets: Keychain(app: "invitation.status", account: namespace, loginOnly: true))
         let row = try await ledger.redemption(id)
         var pair = try await source.snapshot(item)
-        try row.validate(pair, for: id)
         guard let invitation = UUID(uuidString: row.id) else { throw SyncError.invalid }
+        try await source.bind(item, proof: row, copy: pair)
         pair.invitationID = invitation
         return pair
+    }
+}
+
+public enum CaseDecision: String, Codable, Sendable { case active, kept, resolved, rejected }
+public enum LocalCheck: String, Codable, Sendable { case unchecked, passed, quarantine }
+public enum ReviewAction: Sendable {
+    case keep, hold, release, resolve, reject, reopen, archive
+    case interval(Int)
+}
+
+public struct ReviewRow: Identifiable, Codable, Sendable, Equatable {
+    public let id: UUID
+    fileprivate let stem: String
+    fileprivate let pair: Pair?
+    fileprivate let single: Entry?
+    let first: Int64
+    var last: Int64
+    var suspect = false
+    public fileprivate(set) var current = true
+    var resolved: Int64?
+    var proof: InvitationRecord?
+    public fileprivate(set) var decision = CaseDecision.active
+    public fileprivate(set) var held = false
+    public fileprivate(set) var archived = false
+    public fileprivate(set) var check = LocalCheck.unchecked
+    public var candidate: DirectCandidate { DirectCandidate(id: id, stem: stem) }
+    public var complete: Bool { pair != nil }
+    public var potentialBytes: Int64 {
+        guard current, let pair, let r = pair.receipt.size, let c = pair.ciphertext.size,
+              (1...16384).contains(r), c > 0, c <= Project.wsprrypi.encryptedLimit else { return 0 }
+        return Int64(r) + Int64(c)
+    }
+    public var needsRedemption: Bool { candidate.invitationStem != nil && proof == nil }
+    public var reference: String { (candidate.issue.map { "#" + $0 } ?? "Private") + " · " + id.uuidString.prefix(12) }
+    var members: [Entry] { pair.map { [$0.receipt, $0.ciphertext] } ?? [single].compactMap { $0 } }
+    public var details: [String] {
+        members.map {
+            ($0.path.hasSuffix(".receipt.json") ? "Receipt" : "Ciphertext") + " · "
+                + ($0.size.map(String.init) ?? "unknown") + " bytes · "
+                + String(
+                    Fingerprint.calculate(Data(($0.id ?? "").utf8) + Data([0]) + Data(($0.revision ?? "").utf8)).sha256
+                        .prefix(12))
+        }
+    }
+    private func age(at now: Int64) -> Int64? {
+        let base = resolved ?? first
+        guard !suspect, first > 0, base >= first, now >= last, now >= base,
+              (decision == .resolved) == (resolved != nil) else { return nil }
+        return (now - base) / 86400
+    }
+
+    func needsReview(at now: Int64, days: Int) -> Bool {
+        guard complete || current else { return false }
+        guard let age = age(at: now) else { return true }
+        return check == .quarantine || decision == .rejected || (!complete && age >= 14)
+            || (resolved != nil && age >= days)
+    }
+
+    public func review(at now: Int64, days: Int) -> String {
+        guard let age = age(at: now) else { return "Manual review · uncertain date" }
+        let basis = resolved == nil ? "first observation" : "resolution"
+        let status = !complete && !current ? "Earlier observation" : (needsReview(at: now, days: days) ? "Review due" : "Retain")
+        return "\(status) · \(age) days since " + basis
+    }
+    public var reason: String {
+        if held { return "On hold. Release to resume review." }
+        if check == .quarantine { return "Quarantined. Review isolation before proceeding." }
+        if !current && !complete { return "Historical member. Check the latest observation." }
+        if !complete { return "Incomplete or invalid evidence. No confirmed pair." }
+        if !current { return "Previous observation. Pair missing or changed." }
+        if decision == .active || decision == .kept { return "Active case. Keep both files." }
+        if !archived { return "Required local archive outstanding." }
+        if check != .passed && decision != .rejected { return "Local checks outstanding." }
+        return "Upload closure and conditional removal unconfirmed."
+    }
+}
+
+private struct ReviewLedger: Codable {
+    let namespace, root: String
+    var rows = [ReviewRow]()
+    var revision = UUID()
+    var days = 90
+    mutating func observe(_ state: Inventory, now: Int64) {
+        for i in rows.indices {
+            rows[i].current = false
+            if now < rows[i].last { rows[i].suspect = true }
+            rows[i].last = max(now, rows[i].last)
+        }
+        for entry in state.files.values {
+            guard let stem = directStem(entry.path, root: root, project: .wsprrypi) else { continue }
+            // A page boundary is not a completed inventory. Keep newly seen members
+            // individually until the final page establishes their exact pairing.
+            let prior = state.pairs["direct:" + stem]
+            if state.more, let prior, entry == prior.receipt || entry == prior.ciphertext { continue }
+            let pair = state.more ? nil : prior
+            if let pair, entry != pair.receipt { continue }
+            let single = pair == nil ? entry : nil
+            if let i = rows.firstIndex(where: { $0.pair == pair && $0.single == single }) {
+                rows[i].current = true
+                rows[i].last = now
+            } else {
+                rows.append(
+                    ReviewRow(
+                        id: pair?.identity ?? UUID(), stem: stem, pair: pair, single: single, first: now, last: now))
+            }
+        }
+    }
+}
+
+public struct MaintenanceReport: Sendable {
+    #if DEBUG
+        public static func fixture() -> Self {
+            let stem = "42-" + UUID().uuidString.lowercased()
+            let entry = Entry(
+                tag: "file", path: "/Incoming/" + stem + ".receipt.json", id: "id:fixture", revision: "r", size: 256)
+            let row = ReviewRow(id: UUID(), stem: stem, pair: nil, single: entry, first: 100, last: 100)
+            return Self(
+                rows: [row], days: 90, now: 1_500_000, summary: "1 needs review · 1 protected", attention: 1,
+                completeScan: true, revision: UUID(), generation: 1, before: Data(), namespace: "fixture")
+        }
+    #endif
+    public let rows: [ReviewRow]
+    public let days: Int
+    public let now: Int64
+    public let summary: String
+    public let attention: Int
+    let completeScan: Bool
+    let revision: UUID
+    let generation: Int64
+    let before: Data
+    let namespace: String
+}
+
+extension Discovery {
+    private func ledger(_ state: Inventory) async throws -> (Data, ReviewLedger) {
+        let data = try await store.maintenance(.wsprrypi)
+        let book =
+            data.isEmpty
+            ? ReviewLedger(namespace: state.namespace, root: state.root)
+            : try JSONDecoder().decode(ReviewLedger.self, from: data)
+        guard (30...90).contains(book.days), Set(book.rows.map(\.id)).count == book.rows.count,
+              book.namespace == state.namespace, book.root == state.root else { throw SyncError.changed }
+        return (data, book)
+    }
+
+    func maintenance() async throws -> MaintenanceReport {
+        let (generation, state) = try await load(.wsprrypi)
+        let (before, book) = try await ledger(state)
+        let now = clock()
+        let local = try await store.usage()
+        let staging = try await store.reconciliationCount()
+        guard try await store.dropboxPage(.wsprrypi).generation == generation else { throw SyncError.changed }
+        let known = refreshed && !busy && !state.more && !state.invalid && !state.rebuilding && !before.isEmpty
+        let usage =
+            known
+            ? "\(state.files.values.reduce(Int64(0)) { $0 + Int64($1.size ?? 0) }) bytes observed"
+            : "Scan incomplete · usage unknown"
+        let due = book.rows.filter { $0.needsReview(at: now, days: book.days) }.count
+        let isolated = book.rows.filter { $0.check == .quarantine }.count
+        let held = book.rows.filter(\.held).count
+        let legacy = before.isEmpty && generation > 0 ? "Earlier inventory requires a new check. " : ""
+        let summary = legacy +
+            "\(due) need review · \(held) held · \(isolated) quarantined · \(book.rows.count) protected · \(staging) staging files to reconcile\n\(local.stored) bytes in reader storage · "
+            + usage
+        return MaintenanceReport(
+            rows: book.rows.sorted { $0.first != $1.first ? $0.first > $1.first : $0.id.uuidString < $1.id.uuidString },
+            days: book.days, now: now, summary: summary, attention: due + staging + (known ? 0 : 1),
+            completeScan: known, revision: book.revision, generation: generation, before: before,
+            namespace: state.namespace)
+    }
+
+    private func edit(
+        _ item: DirectCandidate, report: MaintenanceReport? = nil, hashes: [String] = [],
+        update: (inout ReviewRow, inout Int) throws -> Void
+    ) async throws {
+        let (generation, state) = try await load(.wsprrypi)
+        let (before, old) = try await ledger(state)
+        if let report {
+            guard report.generation == generation, report.before == before, report.namespace == state.namespace else {
+                throw SyncError.changed
+            }
+        }
+        var book = old
+        guard let i = book.rows.firstIndex(where: { $0.id == item.id && $0.stem == item.stem }) else {
+            throw SyncError.changed
+        }
+        var row = book.rows[i]
+        try update(&row, &book.days)
+        var items = [Declaration]()
+        if !hashes.isEmpty {
+            guard let pair = row.pair, state.pairs["direct:" + item.stem] == pair, row.check != .quarantine,
+                row.current, !row.archived, item.invitationStem == nil || row.proof != nil
+            else { throw SyncError.changed }
+            items = [true, false].map { pair.item(.wsprrypi, receipt: $0) }
+            row.archived = true
+        }
+        book.revision = UUID()
+        book.rows[i] = row
+        try await store.saveMaintenance(
+            .wsprrypi, generation: generation, change: MaintenanceChange(before, JSONEncoder().encode(book)),
+            retaining: items, hashes: hashes)
+    }
+
+    func bind(_ item: DirectCandidate, proof: InvitationRecord, copy: DirectSnapshot) async throws {
+        guard let stem = item.invitationStem, UUID(uuidString: proof.id) != nil else { throw SyncError.invalid }
+        try proof.validate(copy, for: stem)
+        try await edit(item) { row, _ in
+            guard row.pair?.receipt.hash == Fingerprint.calculate(copy.receipt).dropbox,
+                row.pair?.ciphertext.hash == Fingerprint.calculate(copy.cipher).dropbox,
+                row.proof == nil || row.proof == proof
+            else { throw SyncError.changed }
+            row.proof = proof
+        }
+    }
+
+    func decide(_ item: DirectCandidate, _ action: ReviewAction, report: MaintenanceReport) async throws {
+        var hashes = [String]()
+        if case .archive = action {
+            let copy = try await snapshot(item)
+            hashes = [copy.receipt, copy.cipher].map { Fingerprint.calculate($0).sha256 }
+        }
+        let now = clock()
+        try await edit(item, report: report, hashes: hashes) { row, days in
+            if now < row.last { row.suspect = true }
+            row.last = now
+            switch action {
+            case .hold: row.held = true
+            case .release: row.held = false
+            case .archive: break
+            case .interval(let n):
+                guard (30...90).contains(n) else { throw SyncError.invalid }
+                days = n
+            default:
+                guard !row.held, row.complete else { throw SyncError.invalid }
+                row.resolved = nil
+                switch action {
+                case .keep: row.decision = .kept
+                case .resolve:
+                    row.decision = .resolved
+                    row.resolved = now
+                case .reject: row.decision = .rejected
+                case .reopen: row.decision = .active
+                default: throw SyncError.invalid
+                }
+            }
+        }
+    }
+
+    func inspected(_ item: DirectCandidate, copy: DirectSnapshot, result: InspectionReport?) async throws {
+        try await edit(item) { row, _ in
+            guard let pair = row.pair, pair.receipt.hash == Fingerprint.calculate(copy.receipt).dropbox,
+                pair.ciphertext.hash == Fingerprint.calculate(copy.cipher).dropbox, item.issue == copy.issue,
+                row.proof.flatMap({ UUID(uuidString: $0.id) }) == copy.invitationID,
+                item.invitationStem == nil || copy.invitationID != nil
+            else { throw SyncError.changed }
+            if let result {
+                guard result.checks == .encrypted, result.origin == .dropbox,
+                    result.directBinding == Fingerprint.calculate(copy.cipher).sha256
+                        + Fingerprint.calculate(copy.receipt).sha256, row.check != .quarantine
+                else { throw SyncError.invalid }
+                row.check = .passed
+            } else {
+                row.check = .quarantine
+            }
+        }
+    }
+}
+
+extension BetaReader {
+    public func maintenance() async throws -> MaintenanceReport { try await source.maintenance() }
+    public func decide(_ item: DirectCandidate, _ action: ReviewAction, report: MaintenanceReport) async throws {
+        try await source.decide(item, action, report: report)
+    }
+    public func archived(_ item: DirectCandidate) async throws -> DirectSnapshot {
+        try await source.snapshot(item, retained: true)
+    }
+    public func inspected(_ item: DirectCandidate, copy: DirectSnapshot, result: InspectionReport?) async throws {
+        try await source.inspected(item, copy: copy, result: result)
     }
 }

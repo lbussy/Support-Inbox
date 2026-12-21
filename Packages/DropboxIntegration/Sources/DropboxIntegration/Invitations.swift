@@ -3,7 +3,7 @@ import IntakeSecurity
 
 // Only an authenticated status response may correlate a Dropbox stem with a
 // redemption. The record does not authenticate either file's contents.
-struct InvitationRecord: Decodable, Sendable {
+struct InvitationRecord: Codable, Equatable, Sendable {
     let id: String
     let expires: Int64
     let state: String

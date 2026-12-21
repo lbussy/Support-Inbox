@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import IntakePersistence
@@ -283,7 +284,7 @@ func interruption(_ point: Checkpoint) async throws {
         try db.migrate(simulated)
         try db.migrate(simulated)
         #expect(try db.scalar("SELECT enabled FROM projects WHERE id='qrssmac'") == "0")
-        #expect(try db.scalar("SELECT count(*) FROM schema_migrations") == "3")
+        #expect(try db.scalar("SELECT count(*) FROM schema_migrations") == "4")
         #expect(throws: StoreError.database) {
             _ = try db.run("INSERT INTO processing_jobs(submission,state) VALUES (99,'queued')")
         }
@@ -350,7 +351,7 @@ func interruption(_ point: Checkpoint) async throws {
                 "CREATE TABLE projects(duplicate INTEGER)"
             ]]
             #expect(throws: StoreError.database) { try db.migrate(broken) }
-            #expect(try db.scalar("PRAGMA user_version") == "2")
+            #expect(try db.scalar("PRAGMA user_version") == "3")
             #expect(try db.scalar("SELECT count(*) FROM sqlite_schema WHERE name='test_only'") == "0")
         }
         try seed()
@@ -381,5 +382,73 @@ func interruption(_ point: Checkpoint) async throws {
         }
         #expect(try db.scalar("SELECT sum(enabled) FROM projects") == "2")
         try db.validate()
+    }
+}
+
+@Test func maintenanceUpgradeRollbackAndBackup() async throws {
+    try await fixture { parent in
+        let original = parent.appendingPathComponent("v2")
+        let copy = parent.appendingPathComponent("restored")
+        func seed() throws {
+            let vault = try Vault(root: original)
+            let db = try vault.database()
+            let old = Array(Database.steps.prefix(2))
+            try db.migrate(old)
+            try db.run("INSERT INTO dropbox_pages VALUES('wsprrypi',7,1,'YQ==')")
+            try db.run("INSERT INTO provider_cursors VALUES('wsprrypi',42)")
+            try db.copy(to: Vault(root: copy, backupOf: vault.root).database(fresh: true))
+            let broken = old + [Database.steps[2] + ["CREATE TABLE projects(x INTEGER)"]]
+            #expect(throws: StoreError.database) { try db.migrate(broken) }
+            #expect(try db.scalar("PRAGMA user_version") == "2")
+            #expect(try db.scalar("SELECT count(*) FROM sqlite_schema WHERE name='retained'") == "0")
+        }
+        try seed()
+        for location in [original, copy] {
+            let store = try Coordinator(root: location)
+            #expect(try await store.cursor(.wsprrypi) == 42)
+            #expect(try await store.dropboxPage(.wsprrypi).generation == 7)
+            #expect(try await store.maintenance(.wsprrypi).isEmpty)
+        }
+    }
+}
+
+@Test func archiveTransactionAndInterruptedBackup() async throws {
+    try await fixture { parent in
+        let root = parent.appendingPathComponent("reader")
+        let artifact = UUID()
+        let items = (0..<2).map { _ in Declaration(project: .wsprrypi, identity: UUID(), revision: 1, artifact: artifact, bytes: 4) }
+        let data = Data([1,2,3,4])
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let change = MaintenanceChange(Data(), Data([1]))
+        func seed() async throws {
+            let store = try Coordinator(root:root)
+            for item in items {
+                let lease = try await store.claim(store.admit(item))
+                try await store.finish(lease,data:data)
+            }
+            await expectFailure(.conflict) {
+                try await store.saveMaintenance(.wsprrypi,generation:0,change:change,retaining:items,hashes:[hash,"bad"])
+            }
+            #expect(try await store.maintenance(.wsprrypi).isEmpty)
+        }
+        try await seed()
+        func lowSpace() async throws {
+            let store = try Coordinator(root:root,limits:Limits(reserve:Int64.max))
+            await expectFailure(.limit) {
+                try await store.saveMaintenance(.wsprrypi,generation:0,change:change,retaining:items,hashes:[hash,hash])
+            }
+        }
+        try await lowSpace()
+        let store = try Coordinator(root:root,now:{1},interrupt:{ if $0 == .written { throw StoreError.unavailable } })
+        try await store.saveMaintenance(.wsprrypi,generation:0,change:change,retaining:items,hashes:[hash,hash])
+        await expectFailure(.unavailable) { try await store.backup(to:parent.appendingPathComponent("partial")) }
+        for item in items {
+            let handle = try await store.openRetained(item)
+            defer { try? handle.close() }
+            #expect(try handle.readToEnd() == data)
+        }
+        let paths = try FileManager.default.contentsOfDirectory(at:root.appendingPathComponent("Incoming"),includingPropertiesForKeys:nil)
+        for path in paths { try Data([4,3,2,1]).write(to:path) }
+        await expectFailure(.conflict) { try await store.backup(to:parent.appendingPathComponent("corrupt")) }
     }
 }
