@@ -18,13 +18,13 @@
 | 8.3 | ✅ | [Show one macOS pop-up when an inbox check detects new WsprryPi packets ready for inspection](docs/development.md#new-packet-alerts) |
 | Before 10 | ✅ | [Permanent archive containment](docs/decisions/ADR-028.md) |
 | 10 | ✅ | [Retention, cleanup, and maintenance](docs/development/phase-10-prompt.md) |
-| 10.1 | ▧ | [Clean up engineering documentation and write a getting-started guide for prospective adopters](docs/implementation-plan.md#phase-101--documentation) |
-| 10.2 | ▧ | [Add applications without rebuilding through the Projects folder and Reload Definitions](docs/implementation-plan.md#phase-102--external-application-definitions) · [Design and acceptance cases](docs/development/application-definitions-plan.md) |
+| 10.1 | ▧ | [Add applications without rebuilding through the Projects folder and Reload Definitions](docs/implementation-plan.md#phase-101--external-application-definitions) · [Design and acceptance cases](docs/development/application-definitions-plan.md) |
+| 10.2 | ▧ | [Clean up engineering documentation and write a getting-started guide for prospective adopters](docs/development/phase-10-2-prompt.md) |
 | 11 | ▧ | Release qualification |
 
 ### Post-release
 
-- ▧ Phase 9 — Provision and qualify QRSSMac, integrate encrypted submissions, and verify isolation and limits during combined operation.
+- ▧ Phase 12 — Provision and qualify QRSSMac, integrate encrypted submissions, and verify isolation and limits during combined operation.
 
 ### Deferred work
 

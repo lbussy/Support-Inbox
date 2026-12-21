@@ -1,6 +1,6 @@
 # Adding applications without rebuilding Support Inbox
 
-Proposed design for [Phase 10.2](../implementation-plan.md#phase-102--external-application-definitions) on the [roadmap](../../ROADMAP.md). This Gate A documentation grants no implementation authority and leaves active intake unchanged.
+Proposed design for [Phase 10.1](../implementation-plan.md#phase-101--external-application-definitions) on the [roadmap](../../ROADMAP.md). This Gate A documentation grants no implementation authority and leaves active intake unchanged.
 
 ## Success criterion
 
@@ -120,7 +120,7 @@ Before step 4, specify receipt fields and byte limits, exact pairing rules, payl
 
 ## Proposed sequence and exit checks
 
-Phase 10.2 covers steps 1–3 and the manual onboarding checks in step 5 before Phase 11. Step 4 is deferred. Repeat step 5 for encrypted pairs and monitoring when that work is separately selected. Existing encrypted workflows remain in the compatibility suite.
+Phase 10.1 covers steps 1–3 and the manual onboarding checks in step 5 before Phase 11. Step 4 is deferred. Repeat step 5 for encrypted pairs and monitoring when that work is separately selected. Existing encrypted workflows remain in the compatibility suite.
 
 1. **Freeze compatibility.** Inventory project literals, database constraints, file naming, UI assumptions, and per-project permissions. Capture synthetic baseline results for both projects, including failures and recovery. Review the standard contract against a third sample producer before freezing it.
 2. **Introduce the registry.** Convert persistence and core APIs first. Run fresh installation, migration, interruption, restart, and rollback tests. Verify both legacy projects behave identically and no unknown ID defaults to either one.
@@ -138,4 +138,4 @@ The directory review traced configuration ownership through Application.swift an
 
 ## Stopping point
 
-Planning only. No schema, migration, runtime behavior, producer change, or deployment has been implemented or tested. Phase 10.2 remains open until the manual workflow and its documentation pass the applicable exit checks.
+Planning only. No schema, migration, runtime behavior, producer change, or deployment has been implemented or tested. Phase 10.1 remains open until the manual workflow and its documentation pass the applicable exit checks.

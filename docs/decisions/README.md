@@ -15,7 +15,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-009 · Age implementation and identity handling](ADR-009.md) | Selected for local verification, distribution open | 4 |
 | [ADR-010 · Bounded multi-request upload transport](ADR-010.md) | Qualification required | 7 |
 | [ADR-011 · Authenticated submission declaration](ADR-011.md) | Required, mechanism open | 1 and 7 |
-| [ADR-012 · QRSSMac receipt schema](ADR-012.md) | Open | 1 and 9 |
+| [ADR-012 · QRSSMac receipt schema](ADR-012.md) | Open | 1 and 12 |
 | [ADR-013 · Dropbox application and permission boundaries](ADR-013.md) | Temporary WsprryPi grants verified | 6 and 7 |
 | [ADR-014 · Archive inspection isolation](ADR-014.md) | In-memory isolation selected, process sandbox open | 5 |
 | [ADR-015 · Maintenance and local submission actions](ADR-015.md) | Selected | 10 |
@@ -44,7 +44,7 @@ Section 23 recommendations remain subject to owner direction and evidence. Resol
 | Application bundle identifier | Local development identifier selected, distribution identifier open | [ADR-002](ADR-002.md) | 2 |
 | Dropbox storage account | One App Folder per project, shared capacity | [ADR-022](ADR-022.md) | 7 |
 | Existing Dropbox content migration | Preserve in place until explicitly authorized | [ADR-013](ADR-013.md) | Before migration |
-| QRSSMac maximum upload size | Provisional 50 MiB pending evidence | [ADR-012](ADR-012.md) | 1 and 9 |
+| QRSSMac maximum upload size | Provisional 50 MiB pending evidence | [ADR-012](ADR-012.md) | 1 and 12 |
 | Initial automatic decryption | Disabled | [ADR-009](ADR-009.md) | 4 |
 | Automatic remote deletion | Disabled | [ADR-015](ADR-015.md) | 10 |
 | GitHub integration | Deferred | [ADR-018](ADR-018.md) | 8 |

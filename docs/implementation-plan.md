@@ -1759,7 +1759,7 @@ Add explicit instructions that a plan, roadmap, or future-phase document does no
 
 # 19. Implementation phases
 
-The first release covers WsprryPi. Schedule all remaining QRSSMac work, including provisioning, producer changes, and independent and combined qualification, after publication. Keep existing offline compatibility and safety checks for shipped code. Phase 9 retains its original number for traceability.
+The first release covers WsprryPi. Schedule all remaining QRSSMac work, including provisioning, producer changes, and independent and combined qualification, after publication. Keep existing offline compatibility and safety checks for shipped code. Historical Phase 9 references correspond to post-release Phase 12.
 
 Each phase must produce a coherent, independently testable result.
 
@@ -2147,7 +2147,26 @@ Run both unchanged LAN and SSH fixtures through both paths with synthetic GitHub
 
 ---
 
-## Phase 10.1 — Documentation
+## Phase 10.1 — External application definitions
+
+Enable a maintainer to add a standard manual ZIP project to the installed Mac app without rebuilding or restarting it. Follow the [detailed design and failure cases](development/application-definitions-plan.md). Supply verified onboarding steps for the Phase 10.2 adopter guide.
+
+### Tasks
+
+- Capture compatibility baselines for WsprryPi and QRSSMac. Replace fixed project choices with stable IDs and versioned definitions across storage, inspection, settings, filtering, and history. Preserve protected built-in validators, existing evidence, quarantine, and delivery permissions.
+- Provide **Show Projects Folder** and **Reload Definitions** under Settings → Projects. Read candidate JSON files from `~/Library/Application Support/Support Inbox/Projects/` only on explicit reload. Review the whole batch, check synthetic samples, and apply approved snapshots atomically in the manual SQLite store. Preserve installed state on missing files, invalid edits, or cancellation.
+- Implement the bounded standard ZIP profile, revision and rollback rules, manual case recovery, and backup coverage. Supply the template, schemas, fixtures, and operator instructions. Complete steps 1–3 and the manual portion of step 5 in the detailed design.
+- Keep implementation and offline synthetic testing subject to separate Gate B authorization. Defer step 4 and its qualification for new encrypted pairs and folder monitoring. Keep existing monitoring operational. Leave online provisioning, producer changes, remote grants, and post-release Phase 12 outside this phase.
+
+### Acceptance
+
+- On fresh and upgraded installations, use Finder and the same installed build to add two previously unknown projects. Inspect independent synthetic reports, distinguish identical filenames across projects, and retrieve cases after restart and offline restore without the source files.
+- Pass the detailed failure matrix, including stale previews, interrupted commits, unsafe paths, rollback, and quarantine. Verify the [ADR-028](decisions/ADR-028.md) restrictions and both legacy compatibility suites. Confirm that local definitions grant no provider access.
+- Repeat the documented onboarding workflow offline with an independent maintainer. Record build identity, checks, failures, and skipped work. Repeat adversarial review after corrections and carry the verified scenarios into Phase 11 regression testing.
+
+---
+
+## Phase 10.2 — Documentation
 
 ### Engineering documentation
 
@@ -2155,6 +2174,8 @@ Run both unchanged LAN and SSH fixtures through both paths with synthetic GitHub
 - Consolidate duplicate guidance, repair links, and label superseded procedures while preserving decision history and qualification evidence.
 
 ### Prospective adopter guide
+
+- Follow the [documentation prompt](development/phase-10-2-prompt.md). Verify the Phase 10.1 Projects folder, Reload Definitions, validation, and recovery workflow with a synthetic project.
 
 - Link from the README to a guide explaining who the app serves, supported workflows, prerequisites, account requirements, costs, and privacy responsibilities.
 - Walk through an offline evaluation with synthetic data. Explain what changes for live intake, current limitations, troubleshooting, and where to get help. Label QRSSMac integration as post-release.
@@ -2166,32 +2187,13 @@ Run both unchanged LAN and SSH fixtures through both paths with synthetic GitHub
 
 ---
 
-## Phase 10.2 — External application definitions
-
-Enable a maintainer to add a standard manual ZIP project to the installed Mac app without rebuilding or restarting it. Follow the [detailed design and failure cases](development/application-definitions-plan.md). Phase 10.1 documents existing behavior. Update that guide as part of this phase once the workflow is verified.
-
-### Tasks
-
-- Capture compatibility baselines for WsprryPi and QRSSMac. Replace fixed project choices with stable IDs and versioned definitions across storage, inspection, settings, filtering, and history. Preserve protected built-in validators, existing evidence, quarantine, and delivery permissions.
-- Provide **Show Projects Folder** and **Reload Definitions** under Settings → Projects. Read candidate JSON files from `~/Library/Application Support/Support Inbox/Projects/` only on explicit reload. Review the whole batch, check synthetic samples, and apply approved snapshots atomically in the manual SQLite store. Preserve installed state on missing files, invalid edits, or cancellation.
-- Implement the bounded standard ZIP profile, revision and rollback rules, manual case recovery, and backup coverage. Supply the template, schemas, fixtures, and operator instructions. Complete steps 1–3 and the manual portion of step 5 in the detailed design.
-- Keep implementation and offline synthetic testing subject to separate Gate B authorization. Defer step 4 and its qualification for new encrypted pairs and folder monitoring. Keep existing monitoring operational. Leave online provisioning, producer changes, remote grants, and post-release Phase 9 outside this phase.
-
-### Acceptance
-
-- On fresh and upgraded installations, use Finder and the same installed build to add two previously unknown projects. Inspect independent synthetic reports, distinguish identical filenames across projects, and retrieve cases after restart and offline restore without the source files.
-- Pass the detailed failure matrix, including stale previews, interrupted commits, unsafe paths, rollback, and quarantine. Verify the [ADR-028](decisions/ADR-028.md) restrictions and both legacy compatibility suites. Confirm that local definitions grant no provider access.
-- Repeat the documented onboarding workflow offline with an independent maintainer. Record build identity, checks, failures, and skipped work. Repeat adversarial review after corrections and carry the verified scenarios into Phase 11 regression testing.
-
----
-
 ## Phase 11 — Release qualification
 
 - **Objective:** Establish a secure, reproducible maintainer release.
 
 ### Tasks
 
-- Complete full regression testing, including the [Phase 10.2 onboarding and recovery cases](#phase-102--external-application-definitions).
+- Complete full regression testing, including the [Phase 10.1 onboarding and recovery cases](#phase-101--external-application-definitions).
 - Perform fresh-account and upgrade tests.
 - Perform extended idle and sleep/wake testing.
 - Perform security review.
@@ -2216,7 +2218,7 @@ Enable a maintainer to add a standard manual ZIP project to the installed Mac ap
 
 ## Post-release work
 
-## Phase 9 — QRSSMac producer integration
+## Phase 12 — QRSSMac producer integration
 
 - **Objective:** Add secure submission support while preserving ordinary diagnostic ZIP export.
 

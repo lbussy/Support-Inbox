@@ -1,6 +1,6 @@
 # Support Inbox roadmap
 
-The first release covers WsprryPi. Schedule all remaining QRSSMac work, including provisioning, producer changes, and independent and combined qualification, after publication. Keep existing offline compatibility and safety checks for shipped code. Phase 9 retains its original number for traceability.
+The first release covers WsprryPi. Schedule all remaining QRSSMac work, including provisioning, producer changes, and independent and combined qualification, after publication. Keep existing offline compatibility and safety checks for shipped code. Historical Phase 9 references correspond to post-release Phase 12.
 
 [ADR-028](docs/decisions/ADR-028.md) applies before Phase 10 and throughout retention. All diagnostic archives remain untrusted.
 
@@ -23,10 +23,10 @@ The first release covers WsprryPi. Schedule all remaining QRSSMac work, includin
 | 8.3 | [New packet alerts](docs/development.md#new-packet-alerts) | Complete | Show one macOS alert per check that finds new WsprryPi packets ready for inspection. |
 | Before 10 | [Permanent archive containment](docs/decisions/ADR-028.md) | Complete | Treat all archives as untrusted throughout retention. |
 | 10 | [Retention, cleanup, and maintenance](docs/development/phase-10-prompt.md) | Complete | [Inbox, Archived, file links, and recovery](docs/maintenance.md). Gate I remains separate |
-| 10.1 | [Documentation](docs/implementation-plan.md#phase-101--documentation) | Not started | Reconcile engineering references and verify the adoption guide from a clean checkout. |
-| 10.2 | [External application definitions](docs/implementation-plan.md#phase-102--external-application-definitions) | Not started | Add standard manual ZIP projects through the Projects folder and Reload Definitions without rebuilding. Verify migration, isolation, and recovery. |
+| 10.1 | [External application definitions](docs/implementation-plan.md#phase-101--external-application-definitions) | Not started | Add standard manual ZIP projects through the Projects folder and Reload Definitions without rebuilding. Verify migration, isolation, and recovery. |
+| 10.2 | [Documentation](docs/implementation-plan.md#phase-102--documentation) | Not started | Reconcile engineering references and verify the adoption guide from a clean checkout. |
 | 11 | Release qualification | Not started | Security, installation, migration, recovery, and reproducibility. Gates J and K remain separate |
-| 9 (post-release) | QRSSMac producer integration | Not started | QRSSMac and combined qualification, Gate H, ordinary ZIP fallback, encrypted submission, consent, and partial evidence |
+| 12 (post-release) | QRSSMac producer integration | Not started | QRSSMac and combined qualification, Gate H, ordinary ZIP fallback, encrypted submission, consent, and partial evidence |
 
 The [Phase 1 contracts](Contracts/README.md) and [offline checks](Tests/Contracts/README.md) establish a baseline for future implementation. The [Phase 2 app](docs/development.md) initially used synthetic data only. The [Phase 3 ledger](docs/data-model.md) keeps synthetic jobs and downloaded files. [Phase 4](docs/cryptographic-validation.md) verifies synthetic encrypted pairs with disposable identities through archive hashing. [Phase 5](docs/archive-inspection.md) adds manual local inspection, bounded in-memory extraction, and quarantine. [Phase 6](docs/dropbox-integration.md) adds read-only discovery, downloads, and recovery validated against local mocks. Live Dropbox qualification remains separate. [Phase 7](docs/upload-qualification.md) completed the local simulation and [offline Worker rehearsal](docs/phase-7-worker.md). The [Option A rehearsal](docs/option-a.md) separates project ledgers. Unrestricted public intake remains deferred pending [provider and Free-plan qualification](docs/upload-qualification.md). No subsequent work is authorized by this roadmap.
 
