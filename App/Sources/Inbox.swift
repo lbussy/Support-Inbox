@@ -305,10 +305,11 @@ struct LiveInbox: View {
             Button("Archive") { status.archive(id) }
                 .disabled(!available || status.reviewBusy())
                 .help("Move to Archived and save a private copy. The originals stay in the folder.")
-            Divider()
-            Button("Delete…") { pending = pair }
-                .disabled(!available || !deletable)
         }
+        Divider()
+        Button("Delete…") { pending = pair }
+            .disabled(!available || !deletable)
+            .help("Move both originals to Trash. Any private copy stays in Archived.")
     }
 
     private func perform(_ id: UUID, reveal: Bool) {
@@ -359,6 +360,7 @@ struct LiveInbox: View {
                     systemImage: "archivebox",
                     description: Text(status.archiveError ? "Check local storage and try again." :
                         "Select a submission in Inbox and choose Actions → Archive to save both files on this Mac."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if items.isEmpty {
                 ContentUnavailableView {
                     Label(status.summary, systemImage: status.icon)
@@ -373,6 +375,7 @@ struct LiveInbox: View {
                         Button("Open Settings", action: settings)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Table(rows, selection: $selection, sortOrder: $order) {
                     TableColumn("Submission", value: \.inboxTitle)

@@ -288,6 +288,16 @@ extension Application {
         defer { board.releaseGlobally() }
         _ = await status.perform(selected.id, history, reader: reader, reveal: false, valid: { true }, pasteboard: board)
         precondition(board.string(forType: .string) == cipher.absoluteString)
+        status.showingArchive = true
+        let emptyArchive = NSWindow(contentViewController: NSHostingController(rootView:
+            LiveInbox(status: status, importFile: {}, settings: {})))
+        emptyArchive.isReleasedWhenClosed = false
+        emptyArchive.makeKeyAndOrderFront(nil)
+        try await capture(emptyArchive, "archive-empty", .aqua, size: NSSize(width: 830, height: 330))
+        try await capture(emptyArchive, "archive-empty-dark", .darkAqua, size: NSSize(width: 830, height: 540))
+        emptyArchive.close()
+        emptyArchive.contentViewController = nil
+        status.showingArchive = false
         status.archive(selected.id)
         while status.working { await Task.yield() }
         precondition(status.archives.first?.id == selected.id && status.candidates.isEmpty)
@@ -295,6 +305,9 @@ extension Application {
         while status.working { await Task.yield() }
         precondition(status.candidates.isEmpty && status.archives.count == 1)
         precondition(FileManager.default.fileExists(atPath: cipher.path))
+        let archivedReport = try await reader.maintenance()
+        let originals = try await reader.actions().localSelection(selected.id, report: archivedReport, folder: status.folder)
+        precondition(originals.canTrash)
         let beforeRemoval = status.lastCheck
         try FileManager.default.removeItem(at: cipher)
         try await waitForChange { status.lastCheck != beforeRemoval && status.candidates.isEmpty }

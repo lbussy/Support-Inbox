@@ -10,9 +10,9 @@ Select one row and open **Actions**, or right-click the selected row.
 - **Show in Finder** (⇧⌘R) selects both originals in the project folder.
 - **Archive** saves a private copy of both files without moving them. The submission disappears from Inbox and appears in Archived, even after folder checks and restarts. Inspect private PIN submissions first to verify redemption. Quarantined submissions cannot be archived.
 - **Restore to Inbox** in Archived returns the submission to Inbox. Both matching originals must be available locally. The app keeps the private copy and never writes files back to the monitored folder. If a later scan finds the originals missing or replaced, the saved copy appears in Archived again. A replacement gets its own Inbox row. If the folder is temporarily unavailable, look in Archived for the saved copy. Restored rows return to Inbox when the same pair is available again after a failed scan.
-- **Delete…** in Inbox confirms both filenames and moves the originals to Trash. A sync client may propagate the change to other devices. Existing archives stay on this Mac.
+- **Delete…** in Inbox or Archived confirms both filenames and moves the originals to Trash. A sync client may propagate the change to other devices. Existing archives stay on this Mac.
 
-Copy Link and Show in Finder are disabled if the matching originals are unavailable, even when viewing a saved copy. Make online-only files available locally. Delete also requires permission to remove both files. Archive and Delete are available only in Inbox.
+Copy Link and Show in Finder are disabled if the matching originals are unavailable, even when viewing a saved copy. Make online-only files available locally. Delete also requires permission to remove both files. You can delete the originals directly from Archived without restoring them. The saved row remains available for inspection.
 
 A file URL points to a location. Moving or deleting the original breaks the link. Replacing the file at that path changes what the link opens. Archiving does not redirect the URL. Use Archived to inspect the saved copy. Older `support-inbox://submission/…` links still resolve through local history to a matching archive or current submission. Missing records never redirect to another submission.
 
