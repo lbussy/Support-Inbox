@@ -12,6 +12,8 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private(set) var mainWindow: NSWindow?
     private(set) var preferences: NSWindow?
     private(set) var activity: NSWindow?
+    // Minimized and hidden windows still belong in the Dock.
+    private var openWindows = Set<ObjectIdentifier>()
     private var lockFD: Int32 = -1
     private(set) var inspection: NSWindow?
     let dropbox: DropboxStatus
@@ -233,6 +235,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         result.title = inbox == nil ? title : title + " — Demo"
+        result.delegate = self
         result.isRestorable = false
         result.isReleasedWhenClosed = false
         result.contentViewController = NSHostingController(rootView: view)
@@ -242,8 +245,12 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     private func present(_ window: NSWindow?) {
+        guard let window else { return }
+        openWindows.insert(ObjectIdentifier(window))
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
     }
 
     @objc func showInbox() {
@@ -265,8 +272,6 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if inspection == nil {
             inspection = window("Support Inbox — Inspection", size: .init(width: 910, height: 560),
                                 view: InspectionView(model: inspector))
-            inspection?.delegate = self
-            inspection?.isRestorable = false
         }
         present(inspection)
     }
@@ -278,7 +283,11 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     func windowWillClose(_ notification: Notification) {
-        if notification.object as? NSWindow === inspection { inspector.clear() }
+        guard let window = notification.object as? NSWindow else { return }
+        if window === inspection { inspector.clear() }
+        if openWindows.remove(ObjectIdentifier(window)) != nil && openWindows.isEmpty {
+            NSApp.setActivationPolicy(.accessory)
+        }
     }
 
     @objc func settings() {

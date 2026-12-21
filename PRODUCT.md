@@ -20,7 +20,7 @@ Help the maintainer see what arrived, distinguish transport integrity from archi
 
 ## Operating Context
 
-A manual launch opens the WsprryPi reader. The maintainer selects a downloaded issue or PIN pair for separate manual inspection. The menu bar remains available after the inbox closes. The maintainer may opt into launch at login. Projects have distinct formats and share one inbox.
+A manual launch opens the WsprryPi reader. The maintainer selects a downloaded issue or PIN pair for separate manual inspection. Support Inbox appears in the Dock and Command-Tab while any app window is open, including minimized windows. Closing the last window leaves the app running in the menu bar. Quit exits completely. The maintainer may opt into launch at login. Projects have distinct formats and share one inbox.
 
 ## Capabilities and Constraints
 
