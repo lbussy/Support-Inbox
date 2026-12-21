@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Show in Finder and Delete](docs/maintenance.md#submission-actions-on-this-mac) now use the chosen local Incoming folder. Delete moves both originals to Trash after confirmation. Removed Dropbox cleanup authorization.
+
 - Added [protocol 2 enforcement](docs/implementation-plan.md#option-b) for WsprryPi issue uploads. Incompatible requests fail before consuming an allowance or requesting Dropbox links. Issue access remains closed.
 
 - Selected one Dropbox App Folder per project under [ADR-022](docs/decisions/ADR-022.md). Implemented app-relative paths, separate synthetic grants, namespace-bound checkpoints, and local v2 signed records. Live setup remains pending.

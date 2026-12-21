@@ -1,6 +1,6 @@
 # Implementation prompt — WsprryPi submission actions on this Mac
 
-**Owner amendment · 21 December 2026.** The six decisions in [ADR-015](../decisions/ADR-015.md) supersede conflicting original requirements below. Trust the explicitly chosen local directory for Finder with identity and hash checks. Use a separate cleanup grant, exact path and revision after fresh metadata verification, and inventory reconciliation without credit for uncertain absence. Accept one hour from reliable issuance with no conflicting evidence. Retain the archive, disposition, hold, and individual confirmation requirements. No external execution approval follows.
+**Historical prompt, superseded on 21 December 2026.** Follow [ADR-015](../decisions/ADR-015.md) and the [operator guide](../maintenance.md#submission-actions-on-this-mac). Finder and Delete are local only. The remote authorization, preview, and deletion instructions below no longer apply.
 
 ## Outcome and authority
 

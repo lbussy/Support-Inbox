@@ -109,23 +109,7 @@ final class DropboxStatus {
         pinDetails = invitationsByStem.compactMapValues { records[$0] }
     }
 
-    private(set) var granting = false
-    var working: Bool { betaTask != nil || granting }
-
-    func configureCleanup(_ reader: BetaReader, forget: Bool) {
-        guard canCheck, validateBinding(), self.reader?.namespace == reader.namespace else { return }
-        granting = true
-        Task {
-            defer { granting = false }
-            do {
-                try await reader.cleanupGrant(forget: forget) { url in
-                    guard NSWorkspace.shared.open(url) else { throw SyncError.authorization }
-                }
-                guard validateBinding() else { return }
-                betaMessage = forget ? "Local cleanup grant removed." : "Cleanup authorized separately."
-            } catch { betaMessage = "Could not change cleanup access. Check the Dropbox account and permissions." }
-        }
-    }
+    var working: Bool { betaTask != nil }
     var monitoring: Bool { timer != nil }
 
     func prepareBeta() {
@@ -145,10 +129,6 @@ final class DropboxStatus {
         else { unavailable = true; betaMessage = "Check the reader configuration and local storage."; return }
         binding = ["app": app, "account": account, "incoming": folder]
         reader = value
-        value.configureCleanupGuard { [weak self] in
-            guard let self else { return false }
-            return self.validateBinding() && !self.working && !self.demo
-        }
         if let data = defaults.data(forKey: "LocalIncoming." + value.namespace) {
             self.folder = try? JSONDecoder().decode(SyncFolder.self, from: data)
         }
@@ -430,13 +410,6 @@ struct DropboxAccounts: View {
                             if status.folder != nil { Button("Forget Folder") { status.chooseFolder(for: reader, forget: true) } }
                         }
                         Text("Choose the original synced directory. Changes in Finder can sync to other devices.").font(.callout)
-                    }
-                    if let reader = status.reader {
-                        Text("Cleanup uses a separate Dropbox write grant. The inbox reader remains read-only.").font(.callout)
-                        HStack {
-                            Button("Authorize Cleanup…") { status.configureCleanup(reader, forget: false) }
-                            Button("Forget Cleanup Grant") { status.configureCleanup(reader, forget: true) }
-                        }.disabled(!status.canCheck)
                     }
                     if status.observationFailed {
                         Label("Incomplete storage scan. Previous totals may be stale.", systemImage: "exclamationmark.triangle")

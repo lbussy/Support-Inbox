@@ -332,7 +332,7 @@ extension Application {
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             try! await capture(maintenance, appearance == .aqua ? "maintenance" : "maintenance-dark", appearance, size: NSSize(width: 510, height: 540))
             precondition(hasLabel(maintenance, label: "WsprryPi maintenance"))
-            for label in ["Copy Link", "Show in Finder", "Delete from Dropbox…"] {
+            for label in ["Copy Link", "Show in Finder", "Delete…"] {
                 precondition(hasLabel(maintenance, label: label), "Missing accessible action")
             }
         }

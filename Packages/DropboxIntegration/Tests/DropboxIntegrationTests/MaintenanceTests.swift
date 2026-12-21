@@ -208,6 +208,9 @@ private func entries(_ prefix: String = "42") -> [Entry] {
             _ = await source.sync(.wsprrypi)
             let item = try #require(try await source.candidates().first { $0.issue != nil })
             let report = try await source.maintenance()
+            let active = try #require(report.rows.first { $0.id == item.id })
+            #expect(!active.archived && active.decision == .active && active.check == .unchecked)
+            _ = try await commandSequence(source, item, files, files.map { SampleProvider.bytes($0.path) })
             let used = try await store.usage().stored
             try await source.decide(item, .archive, report: report)
             #expect(try await store.usage().stored == used)
@@ -333,9 +336,7 @@ private struct LocalProof: SyncProvenance {
     try fm.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
     defer { try? fm.removeItem(at:parent) }
     let mapping = try SyncFolder(folder,namespace:report.namespace)
-    let authority = Authority(report.namespace,files)
-    authority.upload = .closed
-    let action = SubmissionActions(source:source,proof:ChosenFolder(),authority:authority)
+    let action = SubmissionActions(source:source,proof:ChosenFolder())
     let live = SubmissionActions(source:source)
     var clipboard = "unchanged"
     do {
@@ -349,6 +350,10 @@ private struct LocalProof: SyncProvenance {
     #expect(!clipboard.contains(item.stem))
     let urls = files.map { folder.appendingPathComponent(String($0.path.dropFirst("/Incoming/".count))) }
     for (url,data) in zip(urls,bytes) { try data.write(to:url) }
+    var probe = LocalFileProbe()
+    func needsCheck() -> Bool { probe.needsCheck(item.id, report: report, folder: mapping) }
+    #expect(needsCheck())
+    #expect(!needsCheck())
     var selected = [URL]()
     func reveal(_ commands: SubmissionActions, _ candidate: SyncFolder) async throws {
         try await commands.reveal(item.id,report:report,folder:candidate,valid:{true}) { selected += $0 }
@@ -385,17 +390,33 @@ private struct LocalProof: SyncProvenance {
         scope:report.namespace,proof:LocalProof(original:mapping))
     try bytes[0].write(to:urls[0],options:.atomic)
     #expect(throws:ActionBlock.self) { try snapshot.recheck() }
-    try await source.decide(item,.reject,report:report)
-    let updated = try await source.maintenance()
-    do { _ = try await live.preview(item.id,report:updated); Issue.record("unauthorized") } catch {}
-    _ = try await action.preview(item.id,report:updated)
-    action.cancel()
-    do { try await action.confirm(item.id); Issue.record("cancelled") } catch {}
-    #expect(authority.objects.count == 2)
-    let total = try await action.preview(item.id,report:updated)
-    #expect(total == bytes.reduce(0) { $0 + $1.count })
-    try await action.confirm(item.id)
-    #expect(authority.objects.isEmpty)
+    #expect(needsCheck())
+    let pair = try await action.localSelection(item.id, report: report, folder: mapping)
+    #expect(pair.available(in: mapping, for: item.id) && pair.canTrash)
+    #expect(!pair.available(in: nil, for: item.id))
+    #expect(!pair.available(in: mapping, for: UUID()))
+    try bytes[0].write(to: urls[0], options: .atomic)
+    #expect(throws: ActionBlock.self) { try pair.move { _ in Issue.record("stale target") } }
+    try fm.removeItem(at: other)
+    let fresh = try await action.localSelection(item.id, report: report, folder: mapping)
+    do {
+        try fresh.move { url in
+            try fm.moveItem(at: url, to: other)
+            try bytes[1].write(to: urls[1], options: .atomic)
+        }
+        Issue.record("replacement moved")
+    } catch ActionBlock.partial {}
+    #expect(fm.fileExists(atPath: urls[1].path))
     await denied(action,mapping)
+    try fm.moveItem(at: other, to: urls[0])
+    try fm.setAttributes([.immutable: true], ofItemAtPath: urls[1].path)
+    let locked = try await action.localSelection(item.id, report: report, folder: mapping)
+    #expect(locked.available(in: mapping, for: item.id) && !locked.canTrash)
+    #expect(throws: ActionBlock.self) { try locked.move { _ in Issue.record("locked member") } }
+    try fm.setAttributes([.immutable: false], ofItemAtPath: urls[1].path)
+    let ready = try await action.localSelection(item.id, report: report, folder: mapping)
+    try ready.move { try fm.moveItem(at: $0, to: parent.appendingPathComponent($0.lastPathComponent)) }
+    #expect(!ready.available(in: mapping, for: item.id))
+    #expect(urls.allSatisfy { !fm.fileExists(atPath: $0.path) })
     return token
 }

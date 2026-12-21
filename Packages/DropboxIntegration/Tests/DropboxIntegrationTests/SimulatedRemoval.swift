@@ -1,5 +1,6 @@
 import Foundation
 import IntakePersistence
+@testable import DropboxIntegration
 
 enum RemovalBoundary { case intent, pending, response(Int), recorded }
 
@@ -36,12 +37,6 @@ struct ConditionalRemoval {
 extension ReviewRow {
     func overlaps(_ other: ReviewRow) -> Bool {
         members.contains { a in other.members.contains { b in a.id == b.id || a.path == b.path } }
-    }
-}
-
-extension MaintenanceReport {
-    func matches(_ other: MaintenanceReport) -> Bool {
-        namespace == other.namespace && generation == other.generation && revision == other.revision && before == other.before
     }
 }
 
@@ -181,7 +176,7 @@ struct Journal: Codable {
             try provider.checkpoint(.pending)
             try await validate(plan, remote: false)
             let request = try ConditionalRemoval(target, plan: plan)
-            let removed = try await source.dispatch(plan) { [self] in
+            let removed = try await source.withStableReport(scope: plan.scope, generation: plan.generation, revision: plan.revision, row: plan.row) { [self] in
                 try Task.checkCancellation()
                 guard provider.epoch == plan.epoch else { throw SyncError.changed }
                 try await provider.require(plan, removed: log.confirmed)
@@ -234,7 +229,7 @@ struct Journal: Codable {
             } else if try await provider.present(pending) {
                 log.outcomes[plan.token]?[index] = .present
             } else {
-                throw ActionBlock.unknown
+                throw SyncError.changed
             }
         }
         log.pending = nil

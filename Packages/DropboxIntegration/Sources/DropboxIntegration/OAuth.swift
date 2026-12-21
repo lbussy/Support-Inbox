@@ -76,15 +76,10 @@ actor OAuth {
     }
 
     private let scopes: [String]
-    nonisolated let cleanup: Bool
     private let client, account, redirect: String
 
     nonisolated func matches(_ binding: ReaderBinding) -> Bool {
-        !cleanup && client == binding.client && account == binding.account
-    }
-
-    nonisolated func cleanupMatches(_ binding: ReaderBinding) -> Bool {
-        cleanup && client == binding.client && account == binding.account
+        client == binding.client && account == binding.account
     }
 
     private let secrets: any Secrets
@@ -95,15 +90,14 @@ actor OAuth {
     private var exchanging = false
     private var requiresAuthorization = false
 
-    init(client: String, account: String, redirect: URL, secrets: any Secrets, http: any HTTP, cleanup: Bool = false) throws {
+    init(client: String, account: String, redirect: URL, secrets: any Secrets, http: any HTTP) throws {
         guard client.wire(128), account.wire(128), let scheme = redirect.scheme,
               !["file", "data"].contains(scheme.lowercased()),
               scheme.lowercased() != "http" || redirect.absoluteString == LoopbackCallback.redirect.absoluteString,
               redirect.host != nil,
               redirect.query == nil, redirect.fragment == nil, redirect.user == nil, redirect.password == nil
         else { throw SyncError.invalid }
-        self.cleanup = cleanup
-        scopes = [cleanup ? "files.content.write" : "files.content.read", "files.metadata.read"]
+        scopes = ["files.content.read", "files.metadata.read"]
         self.client = client
         self.account = account
         self.redirect = redirect.absoluteString

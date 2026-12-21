@@ -18,7 +18,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-012 · QRSSMac receipt schema](ADR-012.md) | Open | 1 and 9 |
 | [ADR-013 · Dropbox application and permission boundaries](ADR-013.md) | Temporary WsprryPi grants verified | 6 and 7 |
 | [ADR-014 · Archive inspection isolation](ADR-014.md) | In-memory isolation selected, process sandbox open | 5 |
-| [ADR-015 · Maintenance and remote deletion authority](ADR-015.md) | Selected | 10 |
+| [ADR-015 · Maintenance and local submission actions](ADR-015.md) | Selected | 10 |
 | [ADR-016 · macOS signing and distribution](ADR-016.md) | Open | 11 |
 | [ADR-017 · Repository software license](ADR-017.md) | Owner decision | Before licensing or distribution |
 | [ADR-018 · GitHub integration](ADR-018.md) | Deferred | 8 or separate future scope |

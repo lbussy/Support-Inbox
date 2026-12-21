@@ -343,7 +343,7 @@ Deploy one project per configuration. Bind its project identity, endpoint, signi
 | Archive inspection | Support Inbox |
 | Final acceptance | Support Inbox |
 | Local retention | Support Inbox |
-| Remote cleanup | Explicitly authorized maintenance mechanism |
+| Remote cleanup | No provider delete interface |
 | Human support decisions | Maintainer |
 
 ---
@@ -1505,45 +1505,13 @@ The initial implementation must preserve the maintainer's ability to review and 
 
 These are review intervals. They do not authorize automatic deletion.
 
-## 17.2 Remote deletion prerequisites
+## 17.2 Local file actions
 
-For manual WsprryPi removal apply [ADR-015](decisions/ADR-015.md), including the one-hour issuance rule, path and revision checks, and inventory reconciliation. No elapsed time authorizes deletion.
-
-Before deleting a remote submission, require:
-
-- Correct project and object identity.
-- Confirmed provider revision.
-- Successful local verification or explicit rejection.
-- Durable local disposition.
-- Required local copy preserved.
-- Appropriate retention decision.
-- No unresolved conflicting operation.
-- Explicit administrative authorization under the selected cleanup policy.
-
-Perform deletion against the exact intended object.
-
-Where conditional revision deletion is unavailable, document and mitigate the replacement race before enabling automated cleanup.
-
-Record confirmed outcomes.
-
-An ambiguous delete response must trigger reconciliation.
+Under [ADR-015](decisions/ADR-015.md), select the original synced Incoming directory once per reader. Show in Finder and Delete require an accessible, matching local pair. Delete requires both files to be removable. Neither action uses a provider grant or depends on a case decision.
 
 ## 17.3 Cleanup interface
 
-Provide a preview containing:
-
-- Proposed object removals.
-- Project.
-- Submission identifier.
-- Age.
-- Disposition.
-- Expected recovered space.
-- Reason.
-- Protected or blocked objects.
-
-Begin with manual cleanup approval.
-
-Automatic retention enforcement belongs to a later, explicitly authorized phase.
+Disable unavailable actions. Confirm both filenames and the sync consequence, then move the pair to macOS Trash. Preserve existing archives. Report partial moves and never claim remote success. Automatic deletion and direct provider deletion are disabled.
 
 ---
 
@@ -2225,7 +2193,7 @@ Run both unchanged LAN and SSH fixtures through both paths with synthetic GitHub
 
 - Implement retention policies.
 - Implement cleanup preview.
-- Implement explicit remote deletion authorization.
+- Confirm local moves to Trash.
 - Implement local archive disposition.
 - Implement storage accounting reconciliation.
 - Implement ambiguous deletion recovery.
@@ -2514,7 +2482,7 @@ Initial proposed records:
 | ADR-012 | QRSSMac receipt schema | Open |
 | ADR-013 | Dropbox application and permission boundaries | [Temporary WsprryPi grants verified](decisions/ADR-013.md) |
 | ADR-014 | Archive inspection isolation | Open |
-| ADR-015 | Maintenance and remote deletion authority | Selected |
+| ADR-015 | Maintenance and local submission actions | Selected |
 | ADR-016 | macOS signing and distribution | Open |
 | ADR-017 | Repository software license | Owner decision |
 | ADR-018 | GitHub integration | Deferred |
@@ -2565,7 +2533,7 @@ They must be resolved before their dependent implementation or production activi
 | Private-key disclosure | Critical | Keychain protection and isolated decryption |
 | Malicious archive extraction | Critical | Strict validation and bounded isolation |
 | False integrity acceptance | Critical | Independent hash and authenticated declaration checks |
-| Unauthorized remote deletion | Critical | Separate authority and explicit review |
+| Unintended synced deletion | Critical | Verify the local pair and confirm both filenames |
 | Cloudflare CPU overruns | High | Bounded requests and external qualification |
 | Cloudflare daily quota exhaustion | High | Admission control and operational reserve |
 | Cross-project submission confusion | High | Strict project and key binding |

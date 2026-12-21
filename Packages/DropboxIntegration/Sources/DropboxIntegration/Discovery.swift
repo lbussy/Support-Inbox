@@ -375,19 +375,11 @@ public struct DirectSnapshot: Sendable {
 public struct BetaReader: Sendable {
     let client: Client
     private let source: Discovery
-    let removal: DropboxRemoval
 
     @MainActor public init(root: URL, app: String, account: String, incoming: String) throws {
         guard incoming.hasPrefix("id:"), account.hasPrefix("dbid:") else { throw SyncError.invalid }
         client = try Client.development(clientID: app, accountID: account, project: .wsprrypi,
                                         environment: .intake, folderID: incoming)
-        let http = HTTPS(cleanup: true)
-        let grant = try OAuth(client: app, account: account, redirect: LoopbackCallback.redirect,
-            secrets: Keychain(app: "beta.login.cleanup", account: client.binding.namespace, loginOnly: true),
-            http: http, cleanup: true)
-        let ledger = InvitationClient(http: HTTPS(invitations: true),
-            secrets: Keychain(app: "invitation.status", account: client.binding.namespace, loginOnly: true))
-        removal = DropboxRemoval(binding: client.binding, oauth: grant, http: http, grants: { try await ledger.grants() })
         let directory = root.appendingPathComponent("Support Inbox Beta " + client.binding.namespace)
         source = try Discovery(provider: client, store: Coordinator(root: directory))
     }
@@ -492,10 +484,7 @@ public struct ReviewRow: Identifiable, Codable, Sendable, Equatable {
         if !current && !complete { return "Historical member. Check the latest observation." }
         if !complete { return "Incomplete or invalid evidence. No confirmed pair." }
         if !current { return "Previous observation. Pair missing or changed." }
-        if decision == .active || decision == .kept { return "Active case. Keep both files." }
-        if !archived { return "Required local archive outstanding." }
-        if check != .passed && decision != .rejected { return "Local checks outstanding." }
-        return "Review the grant age and current Dropbox revisions before removal."
+        return archived ? "Local archive retained." : "Archiving is optional."
     }
 }
 
@@ -542,7 +531,7 @@ public struct MaintenanceReport: Sendable {
             let pair = Pair(receipt: entry, ciphertext: cipher, generation: 1, localReceipt: UUID(), identity: UUID(), artifact: UUID())
             let row = ReviewRow(id: pair.identity, stem: stem, pair: pair, single: nil, first: 100, last: 100)
             return Self(
-                rows: [row], days: 90, now: 1_500_000, summary: "1 protected · 4,352 bytes observed", attention: 0,
+                rows: [row], days: 90, now: 1_500_000, summary: "1 recorded · 4,352 bytes observed", attention: 0,
                 completeScan: true, revision: UUID(), generation: 1, before: Data(), namespace: "fixture")
         }
     #endif
@@ -587,7 +576,7 @@ extension Discovery {
         let held = book.rows.filter(\.held).count
         let legacy = before.isEmpty && generation > 0 ? "Earlier inventory requires a new check. " : ""
         let summary = legacy +
-            "\(due) need review · \(held) held · \(isolated) quarantined · \(book.rows.count) protected · \(staging) staging files to reconcile\n\(local.stored) bytes in reader storage · "
+            "\(due) need review · \(held) held · \(isolated) quarantined · \(book.rows.count) recorded · \(staging) staging files to reconcile\n\(local.stored) bytes in reader storage · "
             + usage
         return MaintenanceReport(
             rows: book.rows.sorted { $0.first != $1.first ? $0.first > $1.first : $0.id.uuidString < $1.id.uuidString },
@@ -710,20 +699,18 @@ extension BetaReader {
 }
 
 extension Discovery {
-    func actionStore() -> Coordinator { store }
-
-    // Hold the same discovery fence across the last local check and conditional dispatch.
-    func dispatch(_ plan: Plan, perform: @MainActor @Sendable () async throws -> Bool) async throws -> Bool {
+    func withStableReport(scope: String, generation: Int64, revision: UUID, row: ReviewRow,
+                          perform: @MainActor @Sendable () async throws -> Bool) async throws -> Bool {
         guard !busy, !dispatching, editing == 0 else { throw SyncError.busy }
         dispatching = true
         defer { dispatching = false }
         let report = try await maintenance()
-        guard report.completeScan, report.namespace == plan.scope, report.generation == plan.generation,
-              report.revision == plan.revision, report.rows.contains(plan.row) else { throw SyncError.changed }
+        guard report.completeScan, report.namespace == scope, report.generation == generation,
+              report.revision == revision, report.rows.contains(row) else { throw SyncError.changed }
         return try await perform()
     }
 }
 
 extension BetaReader {
-    @MainActor public func actions() -> SubmissionActions { SubmissionActions(source: source, proof: ChosenFolder(), authority: removal) }
+    @MainActor public func actions() -> SubmissionActions { SubmissionActions(source: source, proof: ChosenFolder()) }
 }

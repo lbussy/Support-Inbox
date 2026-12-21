@@ -5,19 +5,14 @@ import IntakePersistence
 import IntakeSecurity
 
 public enum ActionBlock: Error, Sendable {
-    case unavailable, pending, provenance, localFiles, authorization, age, mismatch, decision, unknown
+    case unavailable, provenance, localFiles, partial
 
     public var message: String {
         switch self {
-        case .unavailable: "Submission unavailable. Select the current record again."
-        case .pending: "An operation needs reconciliation. Keep both local files."
-        case .provenance: "Choose the synced Incoming folder for this account again."
-        case .localFiles: "Check the current pair and make both originals available offline in Dropbox."
-        case .authorization: "Connect the separate cleanup grant in Accounts."
-        case .age: "A matching grant at least 60 minutes old is required. Check grant history and the Mac clock."
-        case .mismatch: "Dropbox changed or could not be verified. Check the inbox again."
-        case .decision: "Archive both downloads, release holds, then resolve after inspection or explicitly reject."
-        case .unknown: "Original absent or replaced. Removal is unconfirmed. No credit or retry."
+        case .unavailable: "Submission changed. Select it again."
+        case .provenance: "Choose the synced Incoming folder in Accounts."
+        case .localFiles: "Check permissions and make both matching originals available offline in Incoming."
+        case .partial: "The receipt moved to Trash. The encrypted bundle was not confirmed moved. Check Incoming and Trash before continuing."
         }
     }
 }
@@ -63,6 +58,12 @@ extension MaintenanceReport {
         let found = rows.filter { $0.complete && (try? self.token(for: $0)) == token }
         guard found.count == 1, let id = found.first?.id, try link(for: id) == token else { throw ActionBlock.unavailable }
         return id
+    }
+}
+
+extension MaintenanceReport {
+    func matches(_ other: MaintenanceReport) -> Bool {
+        namespace == other.namespace && generation == other.generation && revision == other.revision && before == other.before
     }
 }
 
@@ -121,18 +122,85 @@ protocol SyncProvenance: Sendable {
     func verify(_ folder: SyncFolder, scope: String, members: [Entry]) throws
 }
 
-struct FinderSelection: Sendable {
+// Avoid repeatedly hashing an unchanged, mismatched pair while the selection stays open.
+public struct LocalFileProbe {
+    private var previous: [FileIdentity] = []
+    private var retry = ContinuousClock.now
+    private var revision: UUID?
+    private var target: UUID?
+    public init() {}
+
+    public mutating func needsCheck(_ id: UUID, report: MaintenanceReport, folder: SyncFolder) -> Bool {
+        guard let row = report.rows.first(where: { $0.id == id }), row.current, row.complete,
+              folder.namespace == report.namespace, let directory = try? SyncFolder.directory(folder.path),
+              directory.device == folder.identity.device, directory.inode == folder.identity.inode
+        else { previous = []; return false }
+        var stamp = [directory]
+        for entry in row.members {
+            guard directStem(entry.path, root: "/Incoming", project: .wsprrypi) == row.candidate.stem,
+                  let identity = try? FinderSelection.identity(URL(fileURLWithPath: folder.path)
+                    .appendingPathComponent(String(entry.path.dropFirst("/Incoming/".count))))
+            else { previous = []; return false }
+            stamp.append(identity)
+        }
+        guard stamp != previous || revision != report.revision || target != id || .now >= retry else { return false }
+        retry = .now + .seconds(30)
+        previous = stamp
+        revision = report.revision
+        target = id
+        return true
+    }
+}
+
+public struct FinderSelection: Sendable, Equatable {
+    public let id: UUID
+    public var names: [String] { files.map(\.lastPathComponent) }
+
+    public func available(in choice: SyncFolder?, for target: UUID?) -> Bool {
+        guard choice == folder, id == target else { return false }
+        return (try? recheck()) != nil
+    }
+
+    public var canTrash: Bool {
+        guard access(folder.path, W_OK | X_OK) == 0 else { return false }
+        return files.allSatisfy { url in
+            var info = stat()
+            return lstat(url.path, &info) == 0 &&
+                info.st_flags & UInt32(UF_IMMUTABLE | SF_IMMUTABLE | UF_APPEND | SF_APPEND) == 0 &&
+                FileManager.default.isDeletableFile(atPath: url.path)
+        }
+    }
+
+    public func moveToTrash() throws {
+        try move { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    }
+
+    func move(_ trash: (URL) throws -> Void) throws {
+        try recheck()
+        guard canTrash else { throw ActionBlock.localFiles }
+        for (index, url) in files.enumerated() {
+            do {
+                try folder.check()
+                guard try Self.identity(url) == identities[index] else { throw ActionBlock.localFiles }
+                try trash(url)
+            } catch {
+                throw index == 0 ? ActionBlock.localFiles : ActionBlock.partial
+            }
+        }
+    }
+
     let folder: SyncFolder
     let files: [URL]
     let identities: [FileIdentity]
 
     static func inspect(_ folder: SyncFolder, row: ReviewRow, scope: String,
                         proof: any SyncProvenance) throws -> Self {
-        guard folder.namespace == scope, row.complete, row.current, row.check != .quarantine else { throw ActionBlock.localFiles }
+        guard folder.namespace == scope, row.complete, row.current else { throw ActionBlock.localFiles }
         try folder.check()
         try proof.verify(folder, scope: scope, members: row.members)
         let root = URL(fileURLWithPath: folder.path, isDirectory: true)
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        guard row.members.count == 2, row.members[0].path != row.members[1].path else { throw ActionBlock.localFiles }
         var files = [URL](), identities = [FileIdentity]()
         for member in row.members {
             guard directStem(member.path, root: "/Incoming", project: .wsprrypi) == row.candidate.stem,
@@ -153,12 +221,12 @@ struct FinderSelection: Sendable {
             identities.append(expected)
             files.append(url)
         }
-        return Self(folder: folder, files: files, identities: identities)
+        return Self(id: row.id, folder: folder, files: files, identities: identities)
     }
 
     static func identity(_ url: URL) throws -> FileIdentity {
         var info = stat()
-        guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
+        guard lstat(url.path, &info) == 0, access(url.path, R_OK) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
               info.st_flags & UInt32(SF_DATALESS) == 0,
               try url.resourceValues(forKeys: [.isAliasFileKey]).isAliasFile == false else { throw ActionBlock.localFiles }
         return FileIdentity(info)
@@ -173,16 +241,9 @@ struct FinderSelection: Sendable {
 @MainActor public final class SubmissionActions {
     let source: Discovery
     let proof: (any SyncProvenance)?
-    let authority: (any RemovalAuthority)?
-    public private(set) var intendedMembers = [String]()
-    private var attempt = UUID()
-    private var dispatchEpoch: UUID?
-    private var approval: (Cleanup, Plan)?
-
-    init(source: Discovery, proof: (any SyncProvenance)? = nil, authority: (any RemovalAuthority)? = nil) {
+    init(source: Discovery, proof: (any SyncProvenance)? = nil) {
         self.source = source
         self.proof = proof
-        self.authority = authority
     }
 
     public func copy(_ id: UUID, report: MaintenanceReport, valid: () -> Bool,
@@ -194,72 +255,20 @@ struct FinderSelection: Sendable {
 
     public func reveal(_ id: UUID, report: MaintenanceReport, folder: SyncFolder?,
                        valid: () -> Bool, select: ([URL]) -> Void) async throws {
-        guard report.completeScan, let row = report.rows.first(where: { $0.id == id }),
-              row.complete, row.current, row.check != .quarantine, let folder else { throw ActionBlock.localFiles }
-        guard !report.rows.contains(where: { $0.id != id && $0.check == .quarantine && $0.overlaps(row) })
-        else { throw ActionBlock.localFiles }
-        guard let proof else { throw ActionBlock.provenance }
-        let store = await source.actionStore()
-        guard try await !store.hasConflictingOperation(for: row, includingSelf: true) else { throw ActionBlock.pending }
-        let selection = try await Task.detached {
-            try FinderSelection.inspect(folder, row: row, scope: report.namespace, proof: proof)
-        }.value
-        guard try await !store.hasConflictingOperation(for: row, includingSelf: true) else { throw ActionBlock.pending }
-        let latest = try await source.maintenance()
-        guard latest.matches(report), latest.completeScan, !Task.isCancelled, valid() else { throw ActionBlock.unavailable }
-        try proof.verify(folder, scope: report.namespace, members: row.members)
+        let selection = try await localSelection(id, report: report, folder: folder)
+        guard valid() else { throw ActionBlock.unavailable }
         try selection.recheck()
         select(selection.files)
     }
 
-    public func preview(_ id: UUID, report: MaintenanceReport) async throws -> Int {
-        cancel()
-        let ticket = attempt
-        guard let row = report.rows.first(where: { $0.id == id }), row.complete else { throw ActionBlock.unavailable }
-        let store = await source.actionStore()
-        guard try await !store.hasConflictingOperation(for: row) else { throw ActionBlock.pending }
-        let journal = try await store.operation(id)
-        if !journal.isEmpty, try JSONDecoder().decode(Journal.self, from: journal).open { throw ActionBlock.pending }
-        guard report.completeScan else { throw ActionBlock.mismatch }
-        guard row.archived, !row.held, row.check != .quarantine,
-              row.decision == .rejected || (row.decision == .resolved && row.check == .passed)
-        else { throw ActionBlock.decision }
-        let engine = authority.map { Cleanup($0, source, store, id) }
-        if let engine {
-            let plan = try await engine.preview()
-            guard ticket == attempt, !Task.isCancelled, plan.revision == report.revision, plan.generation == report.generation,
-                  plan.scope == report.namespace, plan.row == row else { throw ActionBlock.unavailable }
-            intendedMembers = Array(row.details.suffix(plan.targets.count))
-            approval = (engine, plan)
-            return plan.proposed
-        }
-        throw ActionBlock.authorization
-    }
-
-    public func reconcile(_ id: UUID) async throws -> String {
-        guard let authority else { throw ActionBlock.authorization }
-        let engine = Cleanup(authority, source, await source.actionStore(), id)
-        try await engine.reconcile()
-        if engine.log.open { throw ActionBlock.unknown }
-        if engine.log.attempts.isEmpty { return "No previous operation." }
-        return "Confirmed removed: \(engine.log.credit) bytes. Still charged: \(engine.log.liability) bytes. No request resent."
-    }
-
-    public func cancel() {
-        if let epoch = approval?.1.epoch ?? dispatchEpoch, authority?.epoch == epoch {
-            authority?.epoch = UUID()
-        }
-        attempt = UUID()
-        approval = nil
-        intendedMembers = []
-    }
-
-    public func confirm(_ id: UUID) async throws {
-        guard let (engine, plan) = approval, plan.row.id == id else { throw ActionBlock.unavailable }
-        approval = nil
-        dispatchEpoch = plan.epoch
-        defer { dispatchEpoch = nil }
-        try await engine.confirm(plan)
-        guard !engine.log.open, engine.log.confirmed == plan.original else { throw ActionBlock.pending }
+    public func localSelection(_ id: UUID, report: MaintenanceReport, folder: SyncFolder?) async throws -> FinderSelection {
+        guard let row = report.rows.first(where: { $0.id == id }), let folder, let proof
+        else { throw ActionBlock.provenance }
+        let selection = try await Task.detached {
+            try FinderSelection.inspect(folder, row: row, scope: report.namespace, proof: proof)
+        }.value
+        guard try await source.maintenance().matches(report), !Task.isCancelled else { throw ActionBlock.unavailable }
+        try selection.recheck()
+        return selection
     }
 }
