@@ -24,6 +24,7 @@ The first release covers WsprryPi. Schedule all remaining QRSSMac work, includin
 | Before 10 | [Permanent archive containment](docs/decisions/ADR-028.md) | Complete | Treat all archives as untrusted throughout retention. |
 | 10 | [Retention, cleanup, and maintenance](docs/development/phase-10-prompt.md) | Complete | [Inbox, Archived, file links, and recovery](docs/maintenance.md). Gate I remains separate |
 | 10.1 | [Documentation](docs/implementation-plan.md#phase-101--documentation) | Not started | Reconcile engineering references and verify the adoption guide from a clean checkout. |
+| 10.2 | [External application definitions](docs/implementation-plan.md#phase-102--external-application-definitions) | Not started | Add standard manual ZIP projects through the Projects folder and Reload Definitions without rebuilding. Verify migration, isolation, and recovery. |
 | 11 | Release qualification | Not started | Security, installation, migration, recovery, and reproducibility. Gates J and K remain separate |
 | 9 (post-release) | QRSSMac producer integration | Not started | QRSSMac and combined qualification, Gate H, ordinary ZIP fallback, encrypted submission, consent, and partial evidence |
 

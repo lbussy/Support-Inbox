@@ -2166,13 +2166,32 @@ Run both unchanged LAN and SSH fixtures through both paths with synthetic GitHub
 
 ---
 
+## Phase 10.2 — External application definitions
+
+Enable a maintainer to add a standard manual ZIP project to the installed Mac app without rebuilding or restarting it. Follow the [detailed design and failure cases](development/application-definitions-plan.md). Phase 10.1 documents existing behavior. Update that guide as part of this phase once the workflow is verified.
+
+### Tasks
+
+- Capture compatibility baselines for WsprryPi and QRSSMac. Replace fixed project choices with stable IDs and versioned definitions across storage, inspection, settings, filtering, and history. Preserve protected built-in validators, existing evidence, quarantine, and delivery permissions.
+- Provide **Show Projects Folder** and **Reload Definitions** under Settings → Projects. Read candidate JSON files from `~/Library/Application Support/Support Inbox/Projects/` only on explicit reload. Review the whole batch, check synthetic samples, and apply approved snapshots atomically in the manual SQLite store. Preserve installed state on missing files, invalid edits, or cancellation.
+- Implement the bounded standard ZIP profile, revision and rollback rules, manual case recovery, and backup coverage. Supply the template, schemas, fixtures, and operator instructions. Complete steps 1–3 and the manual portion of step 5 in the detailed design.
+- Keep implementation and offline synthetic testing subject to separate Gate B authorization. Defer step 4 and its qualification for new encrypted pairs and folder monitoring. Keep existing monitoring operational. Leave online provisioning, producer changes, remote grants, and post-release Phase 9 outside this phase.
+
+### Acceptance
+
+- On fresh and upgraded installations, use Finder and the same installed build to add two previously unknown projects. Inspect independent synthetic reports, distinguish identical filenames across projects, and retrieve cases after restart and offline restore without the source files.
+- Pass the detailed failure matrix, including stale previews, interrupted commits, unsafe paths, rollback, and quarantine. Verify the [ADR-028](decisions/ADR-028.md) restrictions and both legacy compatibility suites. Confirm that local definitions grant no provider access.
+- Repeat the documented onboarding workflow offline with an independent maintainer. Record build identity, checks, failures, and skipped work. Repeat adversarial review after corrections and carry the verified scenarios into Phase 11 regression testing.
+
+---
+
 ## Phase 11 — Release qualification
 
 - **Objective:** Establish a secure, reproducible maintainer release.
 
 ### Tasks
 
-- Complete full regression testing.
+- Complete full regression testing, including the [Phase 10.2 onboarding and recovery cases](#phase-102--external-application-definitions).
 - Perform fresh-account and upgrade tests.
 - Perform extended idle and sleep/wake testing.
 - Perform security review.
