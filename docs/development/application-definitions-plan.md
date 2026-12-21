@@ -1,6 +1,6 @@
 # Adding applications without rebuilding Support Inbox
 
-Proposed design for [Phase 10.1](../implementation-plan.md#phase-101--external-application-definitions) on the [roadmap](../../ROADMAP.md). This Gate A documentation grants no implementation authority and leaves active intake unchanged.
+Proposed design for [Phase 16](../implementation-plan.md#phase-16--external-application-definitions) on the [roadmap](../../ROADMAP.md). This Gate A documentation grants no implementation authority and leaves active intake unchanged.
 
 ## Success criterion
 
@@ -195,7 +195,7 @@ Require the operator to confirm the expected project ID and public recipient fin
 
 ## Proposed sequence and exit checks
 
-All five steps are required for Phase 10.1. Qualify against isolated local Dropbox-shaped fixtures and disposable identities with network access blocked. Live synchronization and provider provisioning require separate authority.
+All five steps are required for Phase 16. Qualify against isolated local Dropbox-shaped fixtures and disposable identities with network access blocked. Live synchronization and provider provisioning require separate authority.
 
 1. **Freeze compatibility.** Inventory project literals, database constraints, file naming, UI assumptions, and per-project permissions. Capture synthetic baseline results for both projects, including failures and recovery. Review the standard contract against a third sample producer before freezing it.
 2. **Introduce the registry.** Convert persistence and core APIs first. Run fresh installation, migration, interruption, restart, and rollback tests. Verify both legacy projects behave identically and no unknown ID defaults to either one.
@@ -213,4 +213,4 @@ The directory review traced configuration ownership through Application.swift an
 
 ## Stopping point
 
-Planning only. No schema, migration, runtime behavior, producer change, or deployment has been implemented or tested. Phase 10.1 remains open until manual ZIP import, encrypted pair import, automatic folder discovery and monitoring, recovery, and their documentation pass the applicable exit checks.
+Planning only. No schema, migration, runtime behavior, producer change, or deployment has been implemented or tested. Phase 16 remains open until manual ZIP import, encrypted pair import, automatic folder discovery and monitoring, recovery, and their documentation pass the applicable exit checks.

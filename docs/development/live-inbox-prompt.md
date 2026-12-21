@@ -1,4 +1,4 @@
-# Phase 8.2 implementation prompt — Live WsprryPi inbox
+# Phase 12 implementation prompt — Live WsprryPi inbox
 
 ## Assignment
 

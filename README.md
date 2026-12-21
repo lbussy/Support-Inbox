@@ -38,4 +38,4 @@ The original experimental worktree is unnecessary for local qualification. No de
 
 ## Development planning
 
-Use the [implementation prompt](docs/development/implementation-prompt.md) with the complete plan for a separately authorized assignment. Phase 7 remains in progress. Live Dropbox validation, Cloudflare deployment, and external benchmarks require separate authorization. See the [phase TODO list](TODO.md).
+Use the [implementation prompt](docs/development/implementation-prompt.md) with the complete plan for a separately authorized assignment. See the [roadmap](ROADMAP.md) for current phase numbers and status. Live Dropbox validation, Cloudflare deployment, and external benchmarks require separate authorization. See the [phase TODO list](TODO.md).
