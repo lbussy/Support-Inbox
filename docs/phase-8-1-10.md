@@ -41,6 +41,8 @@ Final reassessment found no remaining blocking Gate B finding. The exposure from
 
 ## Reproduction and evidence
 
+These commands describe the historical build. For current shell checks use the [engineering setup](development.md#build-and-run), which now requires disposable standard pairs.
+
 Used Node 26.15.1, Wrangler 4.171.1, digest-checked workerd, age 1.4.0, Swift 6.4.4 and Xcode 27.3. All output used private temporary directories. From the checkout with work set to a private external directory, run the following.
 
 ```bash

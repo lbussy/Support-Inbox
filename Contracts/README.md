@@ -8,7 +8,8 @@ Select a project from trusted intake configuration before interpreting untrusted
 | QRSSMac GUI | [ZIP and internal manifest v1](QRSSMac/manifest-v1.md) | Existing compatibility reference |
 | Future QRSSMac producer | [External v1 receipt](QRSSMac/receipt-v1.md) | Draft for synthetic testing |
 | Future coordinator | [Trusted declaration and completion](Common/declaration.md) | Required bindings, authentication mechanism open |
-| Support Inbox | [Lifecycle and classifications](../docs/submission-lifecycle.md) | Behavioral requirements, no application implementation |
+| Standard producers | [ZIP, receipt, schemas, and synthetic examples](Standard/README.md) | Local project onboarding and monitored pairs |
+| Support Inbox | [Lifecycle and classifications](../docs/submission-lifecycle.md) | See the [current implementation boundaries](../docs/architecture.md) |
 
 Document any incompatible change with a new explicit version and compatibility decision before deployment. Review both writers and readers. Reconcile positive and negative examples through the [offline comparison](../Tests/Contracts/README.md). Keep the current WsprryPi bytes and QRSSMac internal manifest intact.
 

@@ -1,6 +1,10 @@
-# Proposed architecture
+# Support Inbox architecture
 
-Support Inbox is intended to run on the maintainer’s Apple silicon Mac. The [research lab](../Development/Qualification/README.md) demonstrates isolated experiments. The [sample app](development.md) uses a [local SQLite coordinator](data-model.md) with synthetic inputs. The [separate inspector](archive-inspection.md) uses its own local ledger for manual imports. The [upload coordinator](upload-qualification.md) runs offline in Node and as a [local Worker with a SQLite Durable Object](phase-7-worker.md). Each [project deployment](decisions/ADR-019.md) has its own ledger and signing keys, independent of the Mac. Production intake remains future work.
+The [Mac app](development.md) reads local files. The active [WsprryPi controlled beta](phase-8-1-10-gate-j.md#activation-result) admits eligible issues and one-time PINs at the service. The reporter uploads through short-lived direct links. Dropbox desktop synchronizes the pair to a maintainer-selected folder. The reader reconciles both files, checks the project-specific receipt and encrypted bytes, and asks before decrypting. See [live intake](dropbox-integration.md) and [retention](maintenance.md). QRSSMac online integration remains post-release.
+
+For [standard projects](../Contracts/Standard/README.md), discovery lists immediate children of an approved parent. Setup binds one folder to one permanent ID. Definitions, static artwork, and key references have separate approval paths. A watcher admits complete encrypted pairs for later inspection. Manual import can work without a watcher. After approval, the reader checks the decrypted ZIP and its manifest under the pinned revision. Neither a matching receipt nor a valid manifest authenticates the sender. The [manual store](data-model.md#standard-project-recovery) preserves case outcomes and eligible originals. The demo, legacy reader, and manual store have separate ownership.
+
+The [research lab](../Development/Qualification/README.md) and [bounded upload coordinator](upload-qualification.md) describe separate experiments. The following end-to-end model is a design target. Direct beta links do not provide its hard transfer bounds or a trusted coordinator declaration to the local reader.
 
 The [App Folder decision](decisions/ADR-022.md) separates server upload destinations. On the Mac the operator maps the WsprryPi project to the local arrival directory. Dropbox desktop owns synchronization.
 
@@ -19,15 +23,19 @@ The [local reader](dropbox-integration.md) uses filesystem events, bounded reads
 
 ## Qualification endpoint
 
+Historical experiment only. For current service state and separately authorized rollback, consult the [Gate J record](phase-8-1-10-gate-j.md#stop-and-rollback).
+
 [ADR-023](decisions/ADR-023.md) selects one temporary Cloudflare-provided HTTPS URL for WsprryPi qualification. Its Worker verifies a short-lived bearer token before accessing the coordinator. Gate E supports control probes and operator shutdown only. Separately authorized synthetic uploads must still pass all admission and storage controls. Production and the existing beta issuer remain independent.
 
 ## Application boundaries
 
 The SwiftUI and AppKit shell owns the menu bar, inbox, settings, and optional login launch. Closing the window leaves monitoring available. Keep status accessible without color and avoid sensitive notification text. Use explicit interfaces for the coordinator, provider, Keychain, cryptographic operations, archive inspection, project profiles, persistence, retention, and alerts. Replace external dependencies with deterministic mocks in routine tests.
 
-The local SQLite layer serializes schema setup, jobs, revision identities, and bounded activity history. The [verification package](cryptographic-validation.md) reports revision-specific cryptographic results in memory. Verification remains unchecked in the ledger. The independent UI examples illustrate future verification outcomes. Keep secrets in Keychain and diagnostic contents in restricted application storage outside synchronized folders. Reconcile interrupted downloads, temporary plaintext, and filesystem promotion against durable intent. Preserve ambiguous evidence. Bound jobs, disk, memory, and time independently.
+The local SQLite layer serializes schema setup, jobs, revision identities, and bounded activity history. The [verification package](cryptographic-validation.md) reports revision-specific cryptographic results in memory. Synthetic possession records remain unverified. Standard cases persist bounded results independently of a fresh inspection. Keep secrets in Keychain and diagnostic contents in restricted application storage outside synchronized folders. Reconcile interrupted downloads, temporary plaintext, and filesystem promotion against durable intent. Preserve ambiguous evidence. Bound jobs, disk, memory, and time independently.
 
 ## Trust and disposition
+
+The following sequence describes the trusted-declaration design. For local inputs use the applicable [contract](../Contracts/README.md). Never manufacture a declaration from a receipt.
 
 1. Discover and pair within a trusted project boundary. A download establishes local possession only.
 2. Verify the exact receipt digest against the trusted declaration, validate the profile, and check ciphertext length, ordinary SHA-256, Dropbox content hash, and expected object identity.

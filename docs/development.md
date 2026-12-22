@@ -6,23 +6,20 @@ The Mac app uses Swift 6, SwiftUI, AppKit, and ServiceManagement. Use an Apple s
 
 ## Build and run
 
-Run from the repository root. Keep DerivedData, package output, and captures outside Git. The Xcode project uses the [local package](../Packages/IntakeCore/Package.swift) without remote dependencies. Use an interactive desktop session for the window checks. Quit any other copy first.
+Use a clean local checkout of the revision under review. Quit other copies and run one shell check at a time on an unlocked desktop with window capture available. Use a new Bash session in the repository root. Follow the [evaluation prerequisites and setup](getting-started.md#run-a-private-evaluation). For an engineering build of your checkout, run just the lines between the “Begin shared build and fixture setup” and “End shared build and fixture setup” comments. Keep the same shell open. This builds the unsigned Debug app with local packages and creates the required disposable pairs. Do not run the adopter checkout or switch revisions.
+
+Confirm the build succeeded and both project folders exist under the printed fixtures path. A bare --shell-check can fail when the external store is missing. Without the fixture environment five security checks also skip. Run the engineering checks below in that shell. Stop if the network restriction is unavailable. The [localhost callback](testing.md#explicit-localhost-callback-check) requires a separately scoped network profile and is expected to skip here.
 
 ```bash
-set -e
-work=$(mktemp -d /private/tmp/support-inbox.XXXXXXXX)
-swift test --package-path Packages/IntakePersistence --scratch-path "$work/persistence"
-bash Tests/Recovery/run.sh
-swift test --package-path Packages/IntakeSecurity --scratch-path "$work/security"
-swift test --package-path Packages/IntakeCore --scratch-path "$work/swift"
-xcodebuild -project "App/Support Inbox.xcodeproj" -scheme "Support Inbox" \
-    -configuration Debug -derivedDataPath "$work/DerivedData" \
-    -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO build
-app="$work/DerivedData/Build/Products/Debug/Support Inbox.app"
-"$app/Contents/MacOS/Support Inbox" --shell-check
+for package in IntakeCore IntakePersistence IntakeSecurity DropboxIntegration; do
+  sandbox-exec -p "$profile" swift test --disable-sandbox \
+    --package-path "Packages/$package" --scratch-path "$work/$package"
+done
+sandbox-exec -p "$profile" bash Tests/Recovery/run.sh
+sandbox-exec -p "$profile" "$app" --shell-check
 ```
 
-The Debug check opens real windows, targets only its own windows for capture, and prints the private temporary capture directory. Expect “Shell checks passed” and a successful exit. It injects a fake login service and never changes login items. The check requires local window capture to be available. A busy lock, timeout, missing window, or failed check must return a nonzero exit status. Review the images privately. The Release configuration omits this harness. For offline interactive evaluation, quit any other copy and run `open "$app" --args --demo` after the check exits.
+The Debug check opens real windows, targets only its own windows for capture, and prints the private temporary capture directory. Expect “Shell checks passed” and a successful exit. It injects a fake login service and never changes login items. The check requires local window capture to be available. A busy lock, timeout, missing window, or failed check must return a nonzero exit status. Review the images privately. The Release configuration omits this harness. For optional interactive evaluation follow [demo mode](#using-the-sample-inbox) before [cleanup](getting-started.md#troubleshooting-and-cleanup). Demo history can persist separately in the sample ledger.
 
 ## Use the WsprryPi inbox
 
@@ -60,6 +57,8 @@ In [demo mode](#using-the-sample-inbox), open **Settings → Simulation** and se
 
 ## Inspect a local submission
 
+This window handles the built-in formats. For a standard project use [project-specific ZIP or pair import](development/phase-16-offline.md#onboard-and-review).
+
 Open **Import Submission…** (⌘O) from the menu bar or use the inbox import button. **Show Inspection** (⌘2) brings the separate window forward. The six example cases, background checks, activity, and sample storage display stay independent of actual imports. Only select material you intend to keep locally.
 
 - **Legacy QRSSMac** — Select one ordinary diagnostic ZIP. No account, key, or network is required. The label **Manual import · Unencrypted legacy ZIP** remains visible after structural inspection and repeated imports.
@@ -75,7 +74,7 @@ Use an independently trusted installation of age and a separately verified binar
 
 ## Using the sample inbox
 
-Quit Support Inbox first. Run `open -a "Support Inbox" --args --demo` with a build that includes Phase 8.2. Quit and launch normally to return to live mode. Demo disables real imports, login changes, account access, and PIN management. It opens Needs Review. Archive, Restore, Mark as Resolved, and Reopen affect only synthetic rows for the current demo session. Demo never offers live file actions. Select a project or status, sort by column headers, and search the current set by case, project, or status. Arrow between selected rows to compare explanations and check results. Hash mismatches stay in Quarantine. The ordinary ZIP sample retains its unverified label.
+Quit Support Inbox first. From the build session, run `open "$work/Derived/Build/Products/Debug/Support Inbox.app" --args --demo`. Quit and launch normally to return to live mode. Demo disables real imports, login changes, account access, and PIN management. It opens Needs Review. Archive, Restore, Mark as Resolved, and Reopen affect only synthetic rows for the current demo session. Demo never offers live file actions. Select a project or status, sort by column headers, and search the current set by case, project, or status. Arrow between selected rows to compare explanations and check results. Hash mismatches stay in Quarantine. The ordinary ZIP sample retains its unverified label.
 
 Use the menu bar to open the inbox (⌘1), check samples (⌘R), pause or resume automatic checks, view activity (⌘L), open settings (⌘,), or quit (⌘Q). Shortcuts apply while the app has focus. Closing the window with ⌘W leaves monitoring active. A manual check remains available while automatic checks are paused.
 
@@ -83,7 +82,9 @@ In live mode only, **Launch at login changes the Mac’s real login items.** Lea
 
 ## Adapt the sample inbox to another project
 
-First run the unchanged build and checks above. This example adds a fictional project named Demo to a development copy. It exercises presentation only. The shell uses compiled sample definitions, with no runtime project registration or upload endpoint. Adding a presentation row leaves the two [local persistence profiles](data-model.md) unchanged. Keep the ledger markers synthetic and independent of the sample table. If you are adapting the architecture for a separate app, confirm permission to reuse code before copying it. The repository owner has not selected a general software license.
+This developer exercise edits the demo. For a real standard producer use [folder onboarding](getting-started.md#try-the-controls-with-disposable-files).
+
+First run the unchanged build and checks above. This example adds a fictional project named Demo to a development copy. It exercises presentation only. The demo uses compiled sample definitions. Runtime project setup belongs to the separate local reader. Adding a presentation row leaves the two [local persistence profiles](data-model.md) unchanged. Keep the ledger markers synthetic and independent of the sample table. If you are adapting the architecture for a separate app, confirm permission to reuse code before copying it. The repository owner has not selected a general software license.
 
 1. Add `demo = "Demo"` beside `qr` in [Folder](../Packages/IntakeCore/Sources/IntakeCore/Inbox.swift). The project filter compares the display string to `Submission.project`. Use the same enum value everywhere and keep project names distinct from status filters.
 2. Add this entry to the array returned by [Samples.cases](../Packages/IntakeCore/Sources/InboxSamples/Samples.swift). Keep IDs unique across all sample projects because the table uses them for selection.
@@ -111,10 +112,10 @@ Start with the [producer comparison](existing-project-integration.md) and [contr
 
 ## Testing an encrypted producer
 
-Read the [verification API and trust boundary](cryptographic-validation.md). Exercise the [offline launcher](../Tests/Contracts/README.md) with trusted local clones. The Swift package test alone covers hash vectors. The launcher also compares producer bytes with the Swift parser and runs decryption through the actual local coordinator. Its [probe](../Tests/Contracts/CryptoProbe.swift) shows how to supply metadata and disposable identities. It intentionally constructs test commitments locally. A live integration must obtain them independently from the coordinator.
+Read the [verification API and trust boundary](cryptographic-validation.md). Exercise the [offline launcher](../Tests/Contracts/README.md) with trusted local clones. The package tests include hash vectors and synthetic inspection checks. The launcher also compares producer bytes with the Swift parser and runs decryption through the actual local coordinator. Its [probe](../Tests/Contracts/CryptoProbe.swift) shows how to supply metadata and disposable identities. It intentionally constructs test commitments locally. A live integration must obtain them independently from the coordinator.
 
 ## Boundaries and review
 
-[Application](../App/Sources/Application.swift) owns the status item, single-instance lock, windows, and fixed lifecycle log messages. [IntakeCore](../Packages/IntakeCore/Sources/IntakeCore/Inbox.swift) holds session-only presentation state. [InboxSamples](../Packages/IntakeCore/Sources/InboxSamples/Samples.swift) supplies six fictional cases and a cancellable two-second check. Only the sample inbox uses a five-minute timer. Activity displays up to 50 entries. The [SQLite ledger](data-model.md) keeps up to 500 processing events and two unverified synthetic markers under `~/Library/Application Support/Support Inbox Samples/`. UI selections and pause state reset at launch. The Debug test uses a separate disposable store. The [inspection window](../App/Sources/Inspection.swift) uses a separate store and reviewer. Only the local [sample provider](dropbox-integration.md) is connected. No deletion service is available.
+[Application](../App/Sources/Application.swift) owns the status item, single-instance lock, windows, and fixed lifecycle log messages. [IntakeCore](../Packages/IntakeCore/Sources/IntakeCore/Inbox.swift) holds session-only presentation state. [InboxSamples](../Packages/IntakeCore/Sources/InboxSamples/Samples.swift) supplies six fictional cases and a cancellable two-second check. The sample inbox has a five-minute timer. External project discovery also reconciles every five minutes independently of event hints. Activity displays up to 50 entries. The [SQLite ledger](data-model.md) keeps up to 500 processing events and two unverified synthetic markers under `~/Library/Application Support/Support Inbox Samples/`. UI selections and pause state reset at launch. The Debug test uses a separate disposable store. The [inspection window](../App/Sources/Inspection.swift) uses a separate store and reviewer. Only the local [sample provider](dropbox-integration.md) is connected. No deletion service is available.
 
 Review the [product context](../PRODUCT.md) and [native design](../DESIGN.md) with Impeccable. Inspect Needs Review at 1050 × 660 points, Quarantine and an empty search at 820 × 570, and the settings tabs. Check keyboard selection, the divider, menu commands during a check, resizing, both appearances, and text alongside status symbols. Review the captures at native and logical scale. Distinguish this from physical testing on different displays or a VoiceOver walkthrough.

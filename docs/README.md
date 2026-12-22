@@ -1,16 +1,22 @@
 # Support Inbox documentation
 
+[Evaluate the app offline](getting-started.md) · [Build and test](development.md#build-and-run) · [Standard report contract](../Contracts/Standard/README.md) · [Walkthrough verification](development/phase-17-assessment.md)
+
 Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation plan](implementation-plan.md) for requirements, and the [implementation prompt](development/implementation-prompt.md) for execution boundaries. The [decision register](decisions/README.md) tracks unresolved questions.
 
 - [WsprryPi APT handoff](development/wsprrypi-apt-handoff.md) covers Cloudflare ownership, GitHub distribution, and Dropbox boundaries.
 
-- [WsprryPi controlled beta activation](phase-8-1.md) covers the earlier rollback and remaining verification. See [ADR-025](decisions/ADR-025.md) and the [WsprryPi implementation handoff](development/wsprrypi-pi-upload-handoff.md).
+- [WsprryPi controlled beta activation](phase-8-1.md) covers earlier rollback and historical verification. See [ADR-025](decisions/ADR-025.md) and the [WsprryPi implementation handoff](development/wsprrypi-pi-upload-handoff.md).
+
+## Deployment status
+
+Use the [Gate J activation result](phase-8-1-10-gate-j.md#activation-result) for the last recorded WsprryPi configuration, including the automatic issue allowance and five concurrent PINs. The [stop and rollback proposal](phase-8-1-10-gate-j.md#stop-and-rollback) is historical. Its authority is spent. Earlier trial endpoints, transfer experiments, and cutover proposals are not installation instructions. A local project cannot authorize a deployment. Obtain fresh [Section 21 authorization](implementation-plan.md#21-external-execution-authorization-gates) before changing services or performing live checks. Release qualification and publication remain separate.
 
 ## Design and risk
 
 - [Local macOS development](development.md) covers the build, manual imports, UI checks, and a worked example of adding a sample project.
 - [Dropbox intake](dropbox-integration.md) explains the offline simulation, read-only client, and recovery limits.
-- [Architecture](architecture.md) describes the proposed data flow, trust checks, and operator decisions.
+- [Architecture](architecture.md) distinguishes the current and proposed data flows, trust checks, and operator decisions.
 - [Local data model and recovery](data-model.md) covers the SQLite schema, job ownership, budgets, interruption decisions, and backup limits.
 - [Submission lifecycle](submission-lifecycle.md) separates possession, verification, and maintainer decisions.
 - [Cryptographic validation](cryptographic-validation.md) and [archive inspection](archive-inspection.md) define checks before review.

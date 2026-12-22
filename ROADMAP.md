@@ -24,7 +24,7 @@ The first release covers WsprryPi. Schedule all remaining QRSSMac work, includin
 | 14 | [Permanent archive containment](docs/decisions/ADR-028.md) | Complete | Treat all archives as untrusted throughout retention. |
 | 15 | [Retention, cleanup, and maintenance](docs/development/phase-15-prompt.md) | Complete | [Inbox, Archived, file links, and recovery](docs/maintenance.md). Gate I remains separate |
 | 16 | [External application definitions](docs/implementation-plan.md#phase-16--external-application-definitions) | Complete | [Acceptance evidence](docs/development/phase-16-assessment.md). Discover one folder per application under Dropbox Support Inbox. Monitor encrypted pairs and support manual imports without rebuilding. Review optional Branding assets and Configuration JSON. Verify isolation and recovery. |
-| 17 | [Documentation](docs/implementation-plan.md#phase-17--documentation) | Not started | Reconcile engineering references and verify the adoption guide from a clean checkout. |
+| 17 | [Documentation](docs/implementation-plan.md#phase-17--documentation) | Complete | [Offline evaluation](docs/getting-started.md) and [clean-checkout evidence](docs/development/phase-17-assessment.md). |
 | 18 | Release qualification | Not started | Security, installation, migration, recovery, and reproducibility. Gates J and K remain separate |
 | 19 (post-release) | QRSSMac producer integration | Not started | QRSSMac and combined qualification, Gate H, ordinary ZIP fallback, encrypted submission, consent, and partial evidence |
 

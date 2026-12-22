@@ -15,6 +15,17 @@ Use [Section 20 of the plan](implementation-plan.md) for the full size matrix, t
 | External qualification | Demonstrate actual provider limits, offset and deletion semantics, invocation telemetry, costs, and teardown. Separate sink and real-provider results. | Gates C through F and I as applicable. Never reuse historical approvals. |
 | Release | Fresh installation, upgrades, signature and dependency checks, Keychain continuity, live macOS folder and notification permission prompts (allow, deny, and recover), security review, and recovery. | Activation and release require distinct Gates J and K. |
 
+## Standard project checks
+
+Use the [offline evaluation](getting-started.md#run-a-private-evaluation) for fixture preparation, native onboarding, encrypted inspection, and rollback coverage. Verify that independentPairs actually ran. After the [engineering checks](development.md#build-and-run), keep the same shell, app, fixture environment, and network profile. Run the following before cleanup. The interruption probe simulates the Keychain grant in a private copy. Expect verify-grant and recheck-grant, followed by successful upgrades from schemas 1, 2, and 3. Missing fixture variables can omit coverage.
+
+```bash
+sandbox-exec -p "$profile" bash Tests/Recovery/phase16.sh
+sandbox-exec -p "$profile" bash Tests/Recovery/upgrade.sh "$app"
+```
+
+See the [contract launcher](../Tests/Contracts/README.md) for separate producer compatibility checks. Keep active intake and real credentials outside these exercises.
+
 ## Native application foundation
 
 Follow the [local build and shell checks](development.md). The package suite checks selection, search, cancellation, background checks, failures, and bounded history. The Debug app exercises a competing lock, keyboard selection, actual status-menu actions, completion with the window closed, reopening, pause and resume, activity, simulated login approval and failure, and termination. Inspect rendered output separately. Live registration and a real login are outside this synthetic check.

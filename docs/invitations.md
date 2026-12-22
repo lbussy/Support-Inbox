@@ -2,7 +2,7 @@
 
 **17 December 2026 · Owner decision for support submissions.** Do not check Dropbox account space, request a temporary quota grant, or require a fresh storage reading before opening intake, issuing invitations, or accepting submissions. This supersedes earlier preflight and admission instructions. Keep project limits and existing access controls. If Dropbox rejects a write, report the failure and preserve the local export.
 
-[ADR-026](decisions/ADR-026.md) defines the policy. [Gate J](phase-8-1-10-gate-j.md#activation-result) verified production delivery and decryption for both issue and PIN submissions.
+[ADR-027](decisions/ADR-027.md) governs current admission. [ADR-026](decisions/ADR-026.md) records the earlier invitation policy. [Gate J](phase-8-1-10-gate-j.md#activation-result) verified production delivery and decryption for both issue and PIN submissions.
 
 ## Current controlled beta
 
@@ -55,6 +55,8 @@ Run the [direct suite](../Services/Cloudflare/test-direct.sh) with the approved 
 Use the existing [package and contract checks](testing.md), plus the Debug shell checks with isolated preferences. The invitation UI fixture uses a non-networking operator. No real Keychain entry or account is required.
 
 ## Local assessment record
+
+The remaining sections preserve historical test and deployment details. Do not use old package names or approval text as a new deployment procedure. See the [deployment status](README.md#deployment-status).
 
 The first combined Worker check stalled after the transfer checks. The revised driver drains response bodies and the full network-denied reruns passed. A Swift test initially expected the original ID even on a deliberately mismatched request. The corrected assertion checks the actual request ID and still requires rejection of the wrong response. Review also separated status authority from management, isolated server-generated stems from operator request IDs, kept disabled maintenance on the beta ledger, and fenced earlier invitations on generation changes.
 

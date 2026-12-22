@@ -2,6 +2,8 @@
 
 ## Submission actions on this Mac
 
+These archive and link actions apply to the legacy reader. Standard projects use Open Case and [project history](getting-started.md#try-the-controls-with-disposable-files).
+
 **Inbox** lists unarchived, complete submissions in the WsprryPi folder selected under **Settings → Projects**. **Archived** lists submissions moved there, including those saved before this update and those whose originals are gone. Search or sort either list. Double-click a row or press ⌘Return to inspect it. Archive contents remain untrusted. Decryption still requires approval.
 
 Switch mailboxes at the top of the sidebar. Project and status counts follow the selected mailbox. The [detail pane](development.md#reviewing-submissions) shows the last recorded checks. Selecting a row never starts decryption.
@@ -27,7 +29,9 @@ The moves are separate. Archived deletion checks the folder again before removin
 
 ## Recovery
 
-Preserve the original private root. Schema 3 adds maintenance history, retained references with SHA-256 digests, and operation journals in one transaction. If migration fails, stop, preserve the database and companion files, and retry against a private copy after addressing storage or version problems. Never reset the store or downgrade. Older inventory needs reconciliation. Keep the authorized reader binding unchanged.
+This section covers the legacy archive store. For standard projects use [manual store recovery](data-model.md#standard-project-recovery).
+
+Preserve the original private root. Schema 3 introduced maintenance history, retained references with SHA-256 digests, and operation journals in one transaction. If migration fails, stop, preserve the database and companion files, and retry against a private copy after addressing storage or version problems. Never reset the store or downgrade. Older inventory needs reconciliation. Keep the authorized reader binding unchanged.
 
 Use the existing coordinator backup API with a fresh private sibling. Check for successful completion before using the destination. It includes retained pairs and the database. Preserve all other downloads, manual inspection records, and staging separately. An interrupted destination is incomplete. Never merge it into the source. Restore to an isolated private root, reopen with compatible software, and reconcile missing files and interrupted jobs. Compare both member lengths and hashes through guarded review. Preserve uncertain files and any unexpected legacy contents. Do not clear an operation or infer success from absence.
 

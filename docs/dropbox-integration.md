@@ -2,6 +2,8 @@
 
 ## What runs
 
+Use this page for the legacy WsprryPi Incoming folder only. Keep it separate from the [standard application parent](getting-started.md#try-the-controls-with-disposable-files). The latter has its own periodic discovery and per-project approval.
+
 The [Mac inbox](development.md#use-the-wsprrypi-inbox) reads the project folder chosen by the maintainer. Dropbox desktop can synchronize the files independently. The Mac app does not use Dropbox OAuth, a Dropbox API client, or a periodic listing. Cloudflare continues to handle uploads. QRSSMac retains manual import.
 
 ## Discovery and recovery

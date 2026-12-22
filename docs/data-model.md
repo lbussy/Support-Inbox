@@ -10,7 +10,7 @@ The app uses `~/Library/Application Support/Support Inbox Samples/` for isolated
 
 ## Manual imports
 
-The manual store is independent of the sample ledger. Its two UUID columns encode the two halves of SHA-256 over the binary input digest followed by exact receipt bytes when supplied. The project and fixed local revision complete the key. Reopening the same input checks the stored bytes again. A check made against a local pair carries no provider authority. Keep the external receipt for reinspection. The ledger stores neither keys nor diagnostic text.
+The manual store is independent of the sample ledger. For legacy imports, its two UUID columns encode the two halves of SHA-256 over the binary input digest followed by exact receipt bytes when supplied. The project and fixed local revision complete the key. Reopening the same input checks the stored bytes again. A check made against a local pair carries no provider authority. Keep the external receipt for reinspection. The ledger stores neither keys nor diagnostic text.
 
 The [vault](../Packages/IntakePersistence/Sources/IntakePersistence/Vault.swift) requires a local volume and a direct Application Support child or local test storage under the system temporary roots. It checks resolved parents before creation, denies redirected ancestors and cloud paths including CloudStorage, Dropbox, OneDrive, and iCloud Drive, and rejects symbolic links at the store and staging directories. There is no fallback to the selected source directory. The app never unpacks members to a filesystem. Only original ZIPs or ciphertext are retained under opaque names. Quarantine marks the exact revision blocked in SQLite and keeps evidence in place. The reader refuses blocked records even after restart. No automatic promotion or deletion occurs.
 
@@ -22,18 +22,22 @@ Verification results are scoped to the in-memory input revisions. Restart requir
 
 ## Current schema
 
-Schema **version 2** adds a bounded page checkpoint to the existing development ledger. Creation runs in a single immediate transaction. SQLite user_version and the ordered migration history must agree. A newer schema, unexpected nonempty unversioned database, broken integrity check, or failed step stops opening. Never reset a failed database automatically. Tests open a version 1 development store, verify that adding the table preserves project settings, and simulate a failed later change. No released data format is assumed.
+The current schema is **version 4**. Version 2 added page checkpoints, version 3 added retained evidence and maintenance journals, and version 4 added the standard project registry and case history. See the [ordered migrations](../Packages/IntakePersistence/Sources/IntakePersistence/Database.swift). Creation runs in a single immediate transaction. SQLite user_version and the ordered migration history must agree. A newer schema, unexpected nonempty unversioned database, broken integrity check, or failed step stops opening. Never reset a failed database automatically. Tests open a version 1 development store, verify that adding the table preserves project settings, and simulate a failed later change. No released data format is assumed.
 
 | Table | Key and relationship | Contents |
 |---|---|---|
 | schema_migrations | version | Applied version and UTC epoch time |
-| projects | id | Compiled WsprryPi and QRSSMac identifiers and enablement |
+| projects | id | Built-in and registered project identifiers and enablement |
 | submissions | id, unique project + identity + revision | Project reference, declaration UUIDs, expected bytes, transport, verification, and disposition |
 | processing_jobs | submission references submissions.id, unique active owner | One local acquisition job per revision with state, fencing token, failure count, and due time |
 | artifacts | submission references submissions.id, unique name | Zero or one generated storage UUID and write phase |
 | processing_events | id, submission references submissions.id | Fixed event vocabulary and UTC epoch time, capped at 500 globally |
 | provider_cursors | project references projects.id | Synthetic monotonic page sequence in one test namespace |
 | dropbox_pages | project references projects.id | Generation, read suspension, and a bounded Base64-encoded JSON inventory with namespace, root, cursor, file paths, provider IDs, revisions, lengths, hashes, and pair references |
+| maintenance, retained, maintenance_operations | Project, submission, or operation token | Archive state, retained digests, and interrupted operations |
+| installation, project_setup, pending_keys | Store, setup marker, or project | Installation identity, reference seeding, and incomplete grants |
+| definitions, active_definitions, branding | Permanent project ID and revision where applicable | Retained definitions, active selection, and validated artwork |
+| manual_originals, standard_cases, pair_conflicts | Submission and project bindings | Original digests, revision-specific outcomes, and conflicting deliveries |
 
 The [Dropbox simulation](dropbox-integration.md) uses a separate private Application Support directory named `Support Inbox Dropbox Samples v4`. Its checkpoint contains sensitive metadata. Base64 supplies a storage representation without confidentiality. The ledger stores each receipt and ciphertext separately using the same job and private file controls. The checkpoint maps the pair to their local identities. Keep all tokens, private identities, file bodies, and diagnostics out of SQLite.
 
@@ -65,6 +69,13 @@ The [profiles](../Packages/IntakePersistence/Sources/IntakePersistence/Coordinat
 
 Development defaults allow 128 outstanding jobs and 512 MiB of logical artifact bytes, with 1 GiB of free space held back. Charge actual managed files plus full queued, retrying, and running declarations. Partial files can be charged twice until reconciliation. Uncertainty reduces availability. Recheck before admission, claim, and writing. The database has a separate 32 MiB page limit. Allow extra space for SQLite journals, filesystem allocation, and backups. These are local safeguards, independent of [remote capacity](storage-abuse-prevention.md).
 
-Use `backup(to:)` with a new private sibling root under an existing trusted parent. SQLite copies the database and checks integrity. The coordinator exclusively creates the destination directory and rejects existing paths and locations inside the active store. Schema 3 backups include metadata and both members of explicitly pinned archives. Preserve the original and all other files separately. See [maintenance recovery](maintenance.md). For a restore drill, use an isolated copy, reopen it with the same limits, and inspect snapshots, history, missing evidence, and outstanding bytes. Opening performs reconciliation and may change the copy. Treat backups as sensitive. Never use a restored database to clear remote liabilities. No automated restore, purge, or remote operation runs.
+Use `backup(to:)` with a new private sibling root under an existing trusted parent. SQLite copies the database and checks integrity. The coordinator exclusively creates the destination directory and rejects existing paths and locations inside the active store. Current backups include metadata, both members of explicitly pinned archives, and eligible manual originals in that store. Preserve the original and all other files separately. See [maintenance recovery](maintenance.md). For a restore drill, use an isolated copy, reopen it with the same limits, and inspect snapshots, history, missing evidence, and outstanding bytes. Opening performs reconciliation and may change the copy. Treat backups as sensitive. Never use a restored database to clear remote liabilities. No automated restore, purge, or remote operation runs.
+
+## Standard project recovery
+
+1. Before upgrading, quit the app and preserve a private copy of each original store and matching vault. The pre-upgrade SQLite snapshot alone cannot recover the files. Do not open a migrated store with an older binary.
+2. In Settings → Projects → Tools, choose **Back Up Manual Store…** and a new private location outside synchronized storage. Wait for confirmation. The [backup routine](../Packages/IntakePersistence/Sources/IntakePersistence/Coordinator.swift) checks lengths and digests, copies the database, changes the installation token, and clears setup and pending-key markers. Preserve the original if anything fails. Discard incomplete test destinations only after identifying them.
+3. Reopen a copy in isolation with a compatible reader. There is no automatic restore or merge. Use the [synthetic restore exercise](getting-started.md#run-a-private-evaluation) to verify the procedure without replacing a live root. Confirm active definitions and history first. A blocked case stays blocked. A historical result does not imply the original is available.
+4. Keep watchers paused. Recover the original project binding and separately authorized key access before monitoring. For encrypted reinspection supply the exact matching receipt and approve decryption again. If the source or key is missing, preserve the history and stop. Keep private identities, external receipts, local proposals, and synchronized sources under separate recovery arrangements. A backup does not grant provider or Keychain access.
 
 [Tests and interruption checks](testing.md) cover the implemented guarantees.

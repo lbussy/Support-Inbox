@@ -25,11 +25,11 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-019 · Project accounts and partitioned intake](ADR-019.md) | Local partitions, layout superseded by ADR-022 | 8 |
 | [ADR-020 · WsprryPi-first qualification and beta cutover](ADR-020.md) | Controlled beta development exception approved, Gate G local integration complete | 8 and 9 |
 | [ADR-021 · Cloudflare front end for GitHub-hosted APT releases](ADR-021.md) | Hosting split selected, routing proposed | Separate WsprryPi distribution work |
-| [ADR-022 · One Dropbox App Folder per project](ADR-022.md) | Isolation reviewed, live writes blocked | 8 |
+| [ADR-022 · One Dropbox App Folder per project](ADR-022.md) | Isolation reviewed, WsprryPi controlled beta only | 8 |
 | [ADR-023 · Temporary WsprryPi qualification endpoint](ADR-023.md) | Temporary endpoint removed | 8 |
 | [ADR-024 · WsprryPi controlled beta activation](ADR-024.md) | Controlled beta active | 10 |
 | [ADR-025 · Shared Pi-side uploads](ADR-025.md) | Gate G complete, live deliveries verified, consent repair verified | 10 |
-| [ADR-026 · Six-digit invitations and protocol eligibility](ADR-026.md) | Gate J active, zero issue allowances and no invitations at activation | 10 (controlled activation) |
+| [ADR-026 · Six-digit invitations and protocol eligibility](ADR-026.md) | Historical activation with zero allowances, superseded by ADR-027 | 10 (controlled activation) |
 | [ADR-028 · All diagnostic content remains untrusted](ADR-028.md) | Selected | 14 and throughout retention |
 | [ADR-027 · WsprryPi issue and PIN intake](ADR-027.md) | Storage risk accepted for both paths, [R19 closed](../phase-8-1-10-qualification-r19.md#accepted-closeout), delivery verified, controlled exceptions accepted, [Gate J active](../phase-8-1-10-gate-j.md#activation-result) | 11 |
 

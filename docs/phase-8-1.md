@@ -1,5 +1,7 @@
 # Phase 8.1 · WsprryPi controlled beta
 
+**Historical procedure.** The [later Gate J decision](phase-8-1-10-gate-j.md#activation-result) supersedes the original activation sequence and limits. Do not replay these steps.
+
 **17 December 2026 · Owner decision for support submissions.** Do not check Dropbox account space, request a temporary quota grant, or require a fresh storage reading before opening intake, issuing invitations, or accepting submissions. This supersedes earlier preflight and admission instructions. Keep project limits and existing access controls. If Dropbox rejects a write, report the failure and preserve the local export.
 
 **WsprryPi controlled beta update.** The deployed Worker no longer applies daily or cumulative submission limits to invitation or issue requests. Keep the historical counters, per-issue allowances, single-use PINs, expiry, guess limits, and per-artifact checks. Earlier references to daily slots and pair reservations describe previous policy. Generation 9 uses protocol 2 with a nonrestrictive required SemVer field (`0.0.0-0`). The [Option B](implementation-plan.md#option-b) rollout and [controlled verification](#option-b-verification) are complete. Since [Gate J](phase-8-1-10-gate-j.md#activation-result), each valid open WsprryPi issue qualifies automatically once. Follow-ups and private contacts use one-time PINs.

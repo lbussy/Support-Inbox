@@ -4,6 +4,8 @@ Treat all members as hostile, including decrypted and manual imports. [Manual in
 
 ## Implemented limits
 
+The table below covers the two built-in formats. New projects follow the stricter [standard report profile](../Contracts/Standard/README.md), with a maximum 8 MiB ZIP and 32 MiB expanded inventory. The standard review records inventory results rather than offering raw member access.
+
 | Resource | Local ceiling |
 |---|---|
 | WsprryPi | Manual 128 MiB encrypted, 64 MiB TAR.GZ after decryption. The regular admission ceiling stays 25 MiB. |
