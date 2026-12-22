@@ -3,7 +3,7 @@ import IntakePersistence
 
 // The two v1 manifests use only integers, booleans, strings, arrays, objects, and null.
 // Limit recursion and reject duplicate decoded keys before dictionary insertion.
-private enum Value {
+enum Value {
     case object([String: Value]), array([Value]), text(String), integer(Int), boolean(Bool), null
     var text: String? { if case .text(let s) = self { return s }; return nil }
     var number: Int? { if case .integer(let n) = self { return n }; return nil }
@@ -20,7 +20,7 @@ private enum Value {
     }
 }
 
-private struct Document {
+struct Document {
     var bytes: ArraySlice<UInt8>
     let bad = InspectionFailure.manifest
 

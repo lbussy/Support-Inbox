@@ -19,7 +19,7 @@
 | 13 | ✅ | [Show one macOS pop-up when an inbox check detects new WsprryPi packets ready for inspection](docs/development.md#new-packet-alerts) |
 | 14 | ✅ | [Permanent archive containment](docs/decisions/ADR-028.md) |
 | 15 | ✅ | [Retention, cleanup, and maintenance](docs/development/phase-15-prompt.md) |
-| 16 | ⏳ | [Add apps without rebuilding using one Dropbox folder per app, monitor encrypted submissions, and import optional Branding and Configuration through Reload Definitions](docs/implementation-plan.md#phase-16--external-application-definitions) · [Implementation prompt](docs/development/phase-16-prompt.md) · [Design and acceptance cases](docs/development/application-definitions-plan.md) |
+| 16 | ✅ | [Add apps without rebuilding using one Dropbox folder per app, monitor encrypted submissions, and import optional Branding and Configuration through Reload Definitions](docs/implementation-plan.md#phase-16--external-application-definitions) · [Implementation prompt](docs/development/phase-16-prompt.md) · [Design and acceptance cases](docs/development/application-definitions-plan.md) |
 | 17 | ▧ | [Clean up engineering documentation and write a getting-started guide for prospective adopters](docs/development/phase-17-prompt.md) |
 | 18 | ▧ | Release qualification |
 

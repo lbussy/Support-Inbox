@@ -11,7 +11,7 @@
             developmentRegion = en;
             knownRegions = (en, Base);
             mainGroup = AAAAAAAAAAAAAAAAAAAAAA03;
-            packageReferences = (AAAAAAAAAAAAAAAAAAAAAA04, AAAAAAAAAAAAAAAAAAAAAA21, AAAAAAAAAAAAAAAAAAAAAA24);
+            packageReferences = (AAAAAAAAAAAAAAAAAAAAAA04, AAAAAAAAAAAAAAAAAAAAAA21, AAAAAAAAAAAAAAAAAAAAAA24, AAAAAAAAAAAAAAAAAAAAAA27);
             preferredProjectObjectVersion = 77;
             productRefGroup = AAAAAAAAAAAAAAAAAAAAAA05;
             projectDirPath = "";
@@ -30,7 +30,7 @@
             dependencies = ();
             fileSystemSynchronizedGroups = (AAAAAAAAAAAAAAAAAAAAAA09);
             name = "Support Inbox";
-            packageProductDependencies = (AAAAAAAAAAAAAAAAAAAAAA15, AAAAAAAAAAAAAAAAAAAAAA16, AAAAAAAAAAAAAAAAAAAAAA22, AAAAAAAAAAAAAAAAAAAAAA25);
+            packageProductDependencies = (AAAAAAAAAAAAAAAAAAAAAA15, AAAAAAAAAAAAAAAAAAAAAA16, AAAAAAAAAAAAAAAAAAAAAA22, AAAAAAAAAAAAAAAAAAAAAA25, AAAAAAAAAAAAAAAAAAAAAA28);
             productName = "Support Inbox";
             productReference = AAAAAAAAAAAAAAAAAAAAAA10;
             productType = "com.apple.product-type.application";
@@ -39,7 +39,7 @@
         AAAAAAAAAAAAAAAAAAAAAA10 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Support Inbox.app"; sourceTree = BUILT_PRODUCTS_DIR; };
         AAAAAAAAAAAAAAAAAAAAAA11 = { isa = XCConfigurationList; buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA17, AAAAAAAAAAAAAAAAAAAAAA18); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
         AAAAAAAAAAAAAAAAAAAAAA12 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-        AAAAAAAAAAAAAAAAAAAAAA13 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA19, AAAAAAAAAAAAAAAAAAAAAA20, AAAAAAAAAAAAAAAAAAAAAA23, AAAAAAAAAAAAAAAAAAAAAA26); runOnlyForDeploymentPostprocessing = 0; };
+        AAAAAAAAAAAAAAAAAAAAAA13 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA19, AAAAAAAAAAAAAAAAAAAAAA20, AAAAAAAAAAAAAAAAAAAAAA23, AAAAAAAAAAAAAAAAAAAAAA26, AAAAAAAAAAAAAAAAAAAAAA29); runOnlyForDeploymentPostprocessing = 0; };
         AAAAAAAAAAAAAAAAAAAAAA31 = { isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
         AAAAAAAAAAAAAAAAAAAAAA32 = { isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA31; };
         AAAAAAAAAAAAAAAAAAAAAA14 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA32); runOnlyForDeploymentPostprocessing = 0; };
@@ -50,8 +50,11 @@
         AAAAAAAAAAAAAAAAAAAAAA21 = { isa = XCLocalSwiftPackageReference; relativePath = ../Packages/IntakeSecurity; };
         AAAAAAAAAAAAAAAAAAAAAA22 = { isa = XCSwiftPackageProductDependency; package = AAAAAAAAAAAAAAAAAAAAAA21; productName = IntakeSecurity; };
         AAAAAAAAAAAAAAAAAAAAAA24 = { isa = XCLocalSwiftPackageReference; relativePath = ../Packages/DropboxIntegration; };
+        AAAAAAAAAAAAAAAAAAAAAA27 = { isa = XCLocalSwiftPackageReference; relativePath = ../Packages/IntakePersistence; };
         AAAAAAAAAAAAAAAAAAAAAA25 = { isa = XCSwiftPackageProductDependency; package = AAAAAAAAAAAAAAAAAAAAAA24; productName = DropboxIntegration; };
+        AAAAAAAAAAAAAAAAAAAAAA28 = { isa = XCSwiftPackageProductDependency; package = AAAAAAAAAAAAAAAAAAAAAA27; productName = IntakePersistence; };
         AAAAAAAAAAAAAAAAAAAAAA26 = { isa = PBXBuildFile; productRef = AAAAAAAAAAAAAAAAAAAAAA25; };
+        AAAAAAAAAAAAAAAAAAAAAA29 = { isa = PBXBuildFile; productRef = AAAAAAAAAAAAAAAAAAAAAA28; };
         AAAAAAAAAAAAAAAAAAAAAA23 = { isa = PBXBuildFile; productRef = AAAAAAAAAAAAAAAAAAAAAA22; };
         AAAAAAAAAAAAAAAAAAAAAA07 = {
             isa = XCBuildConfiguration;

@@ -48,6 +48,7 @@ struct Preferences: View {
     let inbox: Inbox?
     let login: Login
     let dropbox: DropboxStatus
+    let inspector: InspectionModel
 
     var body: some View {
         if let inbox {
@@ -94,7 +95,7 @@ struct Preferences: View {
                         }
                     }
                 }.formStyle(.grouped).tabItem { Label("General", systemImage: "gearshape") }
-                DropboxAccounts(status: dropbox).tabItem { Label("Projects", systemImage: "folder") }
+                DropboxAccounts(status: dropbox, reviewer: inspector.reviewer).tabItem { Label("Projects", systemImage: "folder") }
                 if let reader = dropbox.reader, UserDefaults.standard.bool(forKey: "WsprryPiInvitationManagement") {
                     Form { InvitationSection(reader: reader, status: dropbox) }
                         .formStyle(.grouped).tabItem { Label("PINs", systemImage: "ticket") }

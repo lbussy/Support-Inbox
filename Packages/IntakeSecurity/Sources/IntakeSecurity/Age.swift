@@ -96,7 +96,7 @@ final class SnapshotFile {
 }
 
 public struct Age: Sendable {
-    private let executable: URL
+    fileprivate let executable: URL
     private let pin: String
     private let timeout: Duration
 
@@ -109,7 +109,7 @@ public struct Age: Sendable {
         self.timeout = timeout
     }
 
-    private func validateExecutable() throws {
+    public func validateExecutable() throws {
         let fd = open(executable.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else { throw VerificationError.executable }
         let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -122,6 +122,11 @@ public struct Age: Sendable {
 
     // No inherited environment, extra descriptors, or reporter-controlled paths.
     private func launch(_ snapshot: FileHandle, input: Pipe, output: Pipe) throws -> pid_t {
+        // When the snapshot already occupies fd 3, dup2(3, 3) can leave close-on-exec
+        // set on Darwin. Always use a distinct source above the child descriptor range.
+        let source = fcntl(snapshot.fileDescriptor, F_DUPFD_CLOEXEC, 4)
+        guard source >= 0 else { throw VerificationError.executable }
+        defer { close(source) }
         var actions: posix_spawn_file_actions_t?
         var attributes: posix_spawnattr_t?
         guard posix_spawn_file_actions_init(&actions) == 0 else { throw VerificationError.executable }
@@ -132,7 +137,7 @@ public struct Age: Sendable {
               posix_spawn_file_actions_adddup2(&actions, input.fileHandleForReading.fileDescriptor, 0) == 0,
               posix_spawn_file_actions_adddup2(&actions, output.fileHandleForWriting.fileDescriptor, 1) == 0,
               posix_spawn_file_actions_addopen(&actions, 2, "/dev/null", O_WRONLY, 0) == 0,
-              posix_spawn_file_actions_adddup2(&actions, snapshot.fileDescriptor, 3) == 0
+              posix_spawn_file_actions_adddup2(&actions, source, 3) == 0
         else { throw VerificationError.executable }
         var args = ["age", "-d", "-i", "-", "/dev/fd/3"].map { (argument: String) in argument.withCString { strdup($0) } }
         defer { for arg in args { free(arg) } }
@@ -147,9 +152,16 @@ public struct Age: Sendable {
 
     func authenticate(_ snapshot: FileHandle, receipt: Receipt, project: Project, identities: any Identities,
                       collect: Bool, beforeLaunch: @Sendable () async throws -> Void) async throws -> Data {
+        try await authenticate(snapshot, size: receipt.archiveSize, hash: receipt.archiveHash, collect: collect,
+                               lookup: { try identities.lookup(project: project, key: receipt.key) }, beforeLaunch: beforeLaunch)
+    }
+
+    func authenticate(_ snapshot: FileHandle, size: Int, hash expected: String, collect: Bool,
+                      lookup: @Sendable () throws -> Data,
+                      beforeLaunch: @Sendable () async throws -> Void) async throws -> Data {
         try validateExecutable()
         var secret: Data
-        do { secret = try identities.lookup(project: project, key: receipt.key) }
+        do { secret = try lookup() }
         catch { throw VerificationError.missingIdentity }
         defer { secret.resetBytes(in: secret.startIndex..<secret.endIndex) }
         guard (secret.count == 74 && secret.starts(with: "AGE-SECRET-KEY-1".utf8) ||
@@ -188,10 +200,10 @@ public struct Age: Sendable {
         while true {
             try Task.checkCancellation()
             guard ContinuousClock.now < deadline else { throw VerificationError.timeout }
-            let n = read(fd, &buffer, min(65536, receipt.archiveSize - total + 1))
+            let n = read(fd, &buffer, min(65536, size - total + 1))
             if n > 0 {
                 total += n
-                guard total <= receipt.archiveSize else { throw VerificationError.limit }
+                guard total <= size else { throw VerificationError.limit }
                 if collect { plaintext.append(contentsOf: buffer.prefix(n)) }
                 buffer.withUnsafeBytes { hash.update(bufferPointer: UnsafeRawBufferPointer(rebasing: $0.prefix(n))) }
             } else {
@@ -199,21 +211,113 @@ public struct Age: Sendable {
                     let result = waitpid(pid, &status, WNOHANG)
                     if result == pid {
                         reaped = true
+                        // A signal or tool runtime failure is not evidence of corrupt ciphertext.
+                        guard status == 0 || status == (1 << 8) else { throw VerificationError.unavailable }
                         guard status == 0 else { throw VerificationError.authentication }
                         break
                     }
                     if result < 0 && errno != EINTR {
                         reaped = errno == ECHILD
-                        throw VerificationError.authentication
+                        throw VerificationError.unavailable
                     }
                 } else if errno != EAGAIN && errno != EINTR {
-                    throw VerificationError.authentication
+                    throw VerificationError.unavailable
                 }
                 try await Task.sleep(for: .milliseconds(1))
             }
         }
-        guard total == receipt.archiveSize, hash.finalize().hex == receipt.archiveHash
+        guard total == size, hash.finalize().hex == expected
         else { throw VerificationError.archiveMismatch }
         return plaintext
+    }
+}
+
+/// A local key reference. The identity is never encoded into the project registry.
+public struct ProjectKey: Codable, Sendable, Equatable {
+    public let project: String
+    public let label: String
+    public let recipient: String
+    public let reference: UUID
+    private let fingerprint: String
+
+    private var query: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "Support Inbox.standard.development",
+            kSecAttrAccount as String: project + ":" + label + ":" + reference.uuidString,
+            kSecAttrSynchronizable as String: false, kSecUseDataProtectionKeychain as String: true,
+        ]
+    }
+
+    public func identity() throws -> Data {
+        var request = query
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        request[kSecUseAuthenticationContext as String] = context
+        request[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess,
+            let bytes = result as? Data, SHA256.hash(data: bytes).hex == fingerprint
+        else { throw VerificationError.missingIdentity }
+        return bytes
+    }
+
+    public func revoke() throws {
+        let code = SecItemDelete(query as CFDictionary)
+        guard code == errSecSuccess || code == errSecItemNotFound else { throw VerificationError.unavailable }
+    }
+
+    public static func enroll(
+        project: String, label: String, recipient: String, file: URL,
+        keygen: URL, pin: String, prepare: @Sendable (ProjectKey) async throws -> Void
+    ) async throws -> ProjectKey {
+        guard project.wholeMatch(of: /[a-z][a-z0-9-]{0,47}/) != nil, Project(rawValue: project) == nil,
+            label.wholeMatch(of: /[a-z0-9][a-z0-9-]{0,63}/) != nil,
+            recipient.wholeMatch(of: /age1[a-z0-9]{58}/) != nil
+        else { throw VerificationError.binding }
+        let tool = try Age(executable: keygen, sha256: pin)
+        try tool.validateExecutable()
+        var secret = try BetaPiIdentity.readIdentity(at: file)
+        defer { secret.resetBytes(in: secret.startIndex..<secret.endIndex) }
+        guard secret.count == 74, secret.starts(with: "AGE-SECRET-KEY-1".utf8) else {
+            throw VerificationError.missingIdentity
+        }
+        let process = Process()
+        let input = Pipe()
+        let output = Pipe()
+        process.executableURL = tool.executable
+        process.arguments = ["-y"]
+        process.environment = [:]
+        process.standardInput = input
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        defer { if process.isRunning { process.terminate() } }
+        try input.fileHandleForWriting.write(contentsOf: secret + Data([10]))
+        try input.fileHandleForWriting.close()
+        let deadline = ContinuousClock.now + .seconds(5)
+        while process.isRunning {
+            guard ContinuousClock.now < deadline else { throw VerificationError.timeout }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        guard process.terminationStatus == 0,
+            try output.fileHandleForReading.read(upToCount: 128) == Data((recipient + "\n").utf8)
+        else { throw VerificationError.unapprovedKey }
+        let binding = ProjectKey(
+            project: project, label: label, recipient: recipient, reference: UUID(),
+            fingerprint: SHA256.hash(data: secret).hex)
+        try await prepare(binding)
+        var request = binding.query
+        request[kSecValueData as String] = secret
+        request[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        try Task.checkCancellation()
+        guard SecItemAdd(request as CFDictionary, nil) == errSecSuccess else {
+            throw VerificationError.unavailable
+        }
+        do { _ = try binding.identity() } catch {
+            try? binding.revoke()
+            throw error
+        }
+        return binding
     }
 }

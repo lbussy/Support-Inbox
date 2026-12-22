@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import CryptoKit
 import ServiceManagement
 import InboxSamples
 import IntakeCore
@@ -23,8 +24,53 @@ private struct OfflineInvitations: InvitationOperator {
 }
 
 extension Application {
+    /// A separate nonvisual probe. It does not satisfy the shell or accessibility checks.
+    static func runProjectChecks() {
+        guard ["INBOX_SYNTHETIC_PAIRS", "INBOX_TEST_AGE", "INBOX_TEST_PIN"].allSatisfy({
+            ProcessInfo.processInfo.environment[$0]?.isEmpty == false
+        }) else { exit(2) }
+        Task { @MainActor in
+            let suite = "SupportInbox.external." + UUID().uuidString
+            let defaults = UserDefaults(suiteName:suite)!
+            let output = URL(fileURLWithPath:"/private/tmp").appendingPathComponent("inbox-review-" + UUID().uuidString)
+            let code: Int32
+            do {
+                try FileManager.default.createDirectory(at:output,withIntermediateDirectories:false,
+                                                        attributes:[.posixPermissions:0o700])
+                let store = output.appendingPathComponent("Store")
+                let seed = ProcessInfo.processInfo.environment["INBOX_TEST_UPGRADE"]
+                if let seed {
+                    guard seed.hasPrefix("/private/tmp/inbox-upgrade."), !seed.contains(".."),
+                          seed.hasSuffix("/Database/support-inbox.sqlite") else { exit(2) }
+                    let folder = store.appendingPathComponent("Database")
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                            attributes: [.posixPermissions: 0o700])
+                    try FileManager.default.copyItem(at: URL(fileURLWithPath: seed),
+                        to: folder.appendingPathComponent("support-inbox.sqlite"))
+                }
+                let app = Application(login:Login(service:TestLogin()),defaults:defaults, inspectionRoot:store)
+                try await checkExternalProjects(app,defaults:defaults,output:output)
+                if let seed {
+                    let version = URL(fileURLWithPath: seed).deletingLastPathComponent()
+                        .deletingLastPathComponent().lastPathComponent
+                    let snapshot = store.appendingPathComponent("Database/before-v4-v\(version).sqlite")
+                    precondition(FileManager.default.fileExists(atPath: snapshot.path))
+                    print("Upgraded project workflow passed from schema", version)
+                }
+                code = 0
+            } catch {
+                print("External project check failed.")
+                code = 1
+            }
+            defaults.removePersistentDomain(forName:suite)
+            try? FileManager.default.removeItem(at:output)
+            exit(code)
+        }
+        RunLoop.main.run()
+    }
+
     static func runChecks(_ app: NSApplication) {
-        DispatchQueue.global().asyncAfter(deadline: .now() + 55) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + 80) {
             FileHandle.standardError.write(Data("Shell check timed out\n".utf8))
             exit(1)
         }
@@ -162,6 +208,10 @@ extension Application {
             let defaults = UserDefaults(suiteName: suite)!
             defer { defaults.removePersistentDomain(forName: suite) }
             let live = Application(login: login, defaults: defaults, inspectionRoot: output.appendingPathComponent("Offline"))
+            let temporary = URL(fileURLWithPath: "/private/tmp").appendingPathComponent("inbox-ui-" + UUID().uuidString)
+            let external = Application(login: login, defaults: defaults, inspectionRoot: temporary)
+            try! await checkExternalProjects(external,defaults:defaults,output:output)
+            try! FileManager.default.moveItem(at: temporary, to: output.appendingPathComponent("External"))
             try! await checkLocalFolder(output)
             await checkAlerts(output)
             await checkLive(live, defaults)
@@ -199,6 +249,344 @@ extension Application {
         withExtendedLifetime(delegate) { app.run() }
     }
 
+    private static func checkExternalProjects(_ live: Application, defaults: UserDefaults, output: URL)
+        async throws
+    {
+        let env = ProcessInfo.processInfo.environment
+        guard let fixtures = env["INBOX_SYNTHETIC_PAIRS"], let binary = env["INBOX_TEST_AGE"],
+            let pin = env["INBOX_TEST_PIN"]
+        else { return }
+        let fm = FileManager.default
+        let base = URL(fileURLWithPath: fixtures)
+        let parent = URL(fileURLWithPath: "/private/tmp").appendingPathComponent(
+            "Support Inbox Fixtures-" + UUID().uuidString)
+        try fm.createDirectory(
+            at: parent, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        let root = try SyncFolder(parent, namespace: "standard")
+        defaults.set(try JSONEncoder().encode(root), forKey: "DiscoveryParent")
+        let reviewer = live.inspector.reviewer
+        let status = live.dropbox
+        status.standardReviewer = reviewer
+        status.exerciseMissedEvents = true
+        let wallClock = CommandLine.arguments.contains("--check-external-projects")
+            && env["INBOX_TEST_REAL_TIMER"] == "1"
+        let started = ContinuousClock.now
+        status.startDiscovery()
+        if !wallClock { status.scheduleDiscovery(interval: .milliseconds(100)) }
+        precondition(status.candidatesForSetup.isEmpty)
+        for name in ["weather", "radio"] {
+            try fm.createDirectory(at: parent.appendingPathComponent(name), withIntermediateDirectories: false)
+        }
+        let unexpected = parent.appendingPathComponent("Unapproved")
+        try fm.createDirectory(at: unexpected, withIntermediateDirectories: false)
+        let deadline = started + .seconds(wallClock ? 325 : 5)
+        while status.candidatesForSetup.count != 3 && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        precondition(status.candidatesForSetup.count == 3 && status.watching.isEmpty)
+        if wallClock {
+            let elapsed = started.duration(to: .now)
+            precondition(elapsed >= .seconds(300))
+            print("Production discovery elapsed", elapsed)
+        }
+        status.scheduleDiscovery()
+        precondition(status.canCheckInbox && !status.canCheck)
+        try fm.removeItem(at: unexpected)
+        status.checkInbox()
+        precondition(status.candidatesForSetup.count == 2)
+        status.exerciseMissedEvents = false
+        let children = status.candidatesForSetup.filter { $0.location.lastPathComponent != "Unapproved" }
+        precondition(children.count == 2)
+        print("Scheduled discovery with file events suppressed passed")
+        let age = try Age(executable: URL(fileURLWithPath: binary), sha256: pin)
+        let notifications = TestAlerts()
+        notifications.state = .allowed
+        let alerts = PacketAlerts(client: notifications, defaults: defaults,
+                                  root: output.appendingPathComponent("ExternalAlerts"))
+        status.alerts = alerts
+        alerts.change(true)
+        await alerts.settle()
+        for child in children {
+            let name = child.location.lastPathComponent
+            try await reviewer.createManualProject(id: name, label: name)
+            try status.bind(child, to: name)
+            let projects = try await reviewer.installedProjects()
+            guard let project = projects.first(where: { $0.id == name }) else { fatalError("Missing project") }
+            let branding = child.location.appendingPathComponent("Branding")
+            try fm.createDirectory(at: branding, withIntermediateDirectories: false)
+            try Data(
+                base64Encoded:
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+            )!.write(to: branding.appendingPathComponent("icon.png"))
+            let review = try await reviewer.stage(
+                project, folder: child.location, configuration: false, branding: true)
+            try await reviewer.applyStage(review, sample: nil, authorized: { child.accessible })
+            let pixels = try await reviewer.artwork(name)?.icon?.pixels
+            precondition(pixels == Data([255, 0, 0, 255]))
+            let source = base.appendingPathComponent(name)
+            let stem = "27dc4ace-ef1b-40b5-9ecc-78bf21060847"
+            let reference = try JSONDecoder().decode(ProjectKey.self,from:JSONSerialization.data(withJSONObject:[
+                "project":name, "label":"test-key", "recipient":"synthetic-" + name,
+                "reference":UUID().uuidString, "fingerprint":"disposable"
+            ]))
+            let pause = name == "weather"
+            notifications.hold = pause
+            let before = notifications.requests.count
+            let suffixes = name == "radio" ? [".zip.age", ".receipt.json"] : [".receipt.json", ".zip.age"]
+            for (index,suffix) in suffixes.enumerated() {
+                try fm.copyItem(
+                    at: source.appendingPathComponent(stem + suffix),
+                    to: child.location.appendingPathComponent(stem + suffix))
+                try await status.exerciseMonitor(name,key:reference)
+                let history = try await reviewer.history(name)
+                precondition(history.count == index)
+            }
+            if pause {
+                let until = ContinuousClock.now + .seconds(3)
+                while !notifications.waiting && ContinuousClock.now < until { await Task.yield() }
+                precondition(notifications.waiting)
+                status.monitor(name, enabled: false)
+                notifications.hold = false
+            }
+            await alerts.settle()
+            precondition(notifications.requests.count == before + (pause ? 0 : 1))
+            try await status.exerciseMonitor(name, key: reference)
+            await alerts.settle()
+            precondition(notifications.requests.count == before + (pause ? 0 : 1))
+            status.monitor(name, enabled: false)
+            precondition(!status.watching.contains(name))
+            let listed = try child.standardReceipts()
+            precondition(listed.count == 1)
+            let receipt = listed[0]
+            _ = try await reviewer.admitPair(
+                receipt: receipt, project: project, key: "test-key", recipient:reference.recipient, authorized: { child.accessible })
+            let key = try Data(contentsOf: base.appendingPathComponent(name + ".identity"))
+            let cases = try await reviewer.history(name)
+            precondition(cases.count == 1 && cases[0].outcome == "pending")
+            status.lockStandardReview()
+            do {
+                _ = try await reviewer.decrypt(
+                    cases[0], receipt: receipt, age: age, lookup: { key },
+                    authorized: { await status.unlocked }, approve: { true })
+                fatalError("Locked inspection succeeded")
+            } catch VerificationError.denied {}
+            status.unlockStandardReview()
+            let count = try await reviewer.decrypt(
+                cases[0], receipt: receipt, age: age, lookup: { key },
+                authorized: { await status.unlocked }, approve: { true })
+            precondition(count == 1)
+            let moved = output.appendingPathComponent("Unavailable-" + name)
+            try fm.moveItem(at: child.location, to: moved)
+            precondition(!child.accessible)
+            status.scanParent()
+            let result = try await reviewer.importZIP(base.appendingPathComponent(name + ".zip"), for: project)
+            precondition(result == 1)
+            try fm.moveItem(at: moved, to: child.location)
+            precondition(child.accessible)
+        }
+        print("First alert, duplicate suppression and pause during delayed authorization passed")
+        status.projectSnapshot = try await reviewer.installedProjects()
+        for project in status.projectSnapshot { await status.refreshCases(project.id) }
+        if CommandLine.arguments.contains("--shell-check") {
+            try await checkDefinitionSheets(status, reviewer: reviewer)
+            let library = NSWindow(contentViewController: NSHostingController(rootView:
+                InboxView(status: status, inbox: nil, importFile: {}, settings: {})))
+            library.isReleasedWhenClosed = false
+            library.makeKeyAndOrderFront(nil)
+            defer { library.close() }
+            try await capture(library, "external", .aqua, size: NSSize(width: 1050, height: 660))
+            guard let table = submissionTable(library.contentView!), table.numberOfRows == 4
+            else { fatalError("Expected four external cases") }
+            precondition(library.makeFirstResponder(table))
+            for (code, scalar) in [(125, NSDownArrowFunctionKey), (125, NSDownArrowFunctionKey), (126, NSUpArrowFunctionKey)] {
+                let before = table.selectedRow
+                let arrow = String(UnicodeScalar(scalar)!)
+                library.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero,
+                    modifierFlags: [.function, .numericPad], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: library.windowNumber, context: nil, characters: arrow,
+                    charactersIgnoringModifiers: arrow, isARepeat: false, keyCode: UInt16(code))!)
+                try await Task.sleep(for: .milliseconds(150))
+                precondition(table.selectedRow == max(0, before + (code == 125 ? 1 : -1)))
+            }
+            status.inboxControls.projectID = "weather"
+            status.inboxControls.query = "27dc4ace"
+            try await capture(library, "external-filter", .darkAqua, size: NSSize(width: 820, height: 570))
+            precondition(table.numberOfRows == 1)
+            table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+            try await capture(library, "external-detail", .darkAqua, size: NSSize(width: 820, height: 570))
+            precondition(hasLabel(library, label: "Open Case…"))
+            let shortcut = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: library.windowNumber,
+                context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+            precondition(library.performKeyEquivalent(with: shortcut))
+            try await Task.sleep(for: .milliseconds(500))
+            guard let detail = library.attachedSheet else { fatalError("Missing case history") }
+            try await capture(detail, "external-history", .darkAqua, size: detail.contentView!.bounds.size)
+            precondition(hasLabel(detail, label: "Done") && hasLabel(detail, label: "Decrypt…"))
+            precondition(!hasLabel(detail, label: "Reinspect"))
+            try await dismissWithEscape(detail)
+            precondition(library.attachedSheet == nil)
+            print("External queue, arrow navigation, filtered case shortcut and Escape passed")
+        }
+        let backup = output.appendingPathComponent("Recovered")
+        try await reviewer.backup(to: backup)
+        let restored = ManualInspection(root: backup)
+        let originalToken = try await reviewer.installationID()
+        let recoveredToken = try await restored.installationID()
+        precondition(originalToken != recoveredToken)
+        defaults.set(originalToken, forKey: "StandardInstallation")
+        defaults.set(["weather"], forKey: "StandardWatching")
+        let recoveredStatus = DropboxStatus(demo: false, root: output, defaults: defaults)
+        recoveredStatus.standardReviewer = restored
+        recoveredStatus.startDiscovery()
+        let limit = ContinuousClock.now + .seconds(3)
+        while defaults.object(forKey: "StandardWatching") != nil && ContinuousClock.now < limit {
+            await Task.yield()
+        }
+        precondition(defaults.object(forKey: "StandardWatching") == nil && recoveredStatus.watching.isEmpty)
+        precondition(recoveredStatus.bindings["weather"]?.accessible == true)
+        print("Restored watchers paused with reachable original folders passed")
+        try fm.moveItem(at: parent, to: output.appendingPathComponent("Detached"))
+        status.scanParent()
+        precondition(!root.accessible && status.watching.isEmpty)
+        for name in ["weather", "radio"] {
+            let items = try await restored.history(name)
+            precondition(items.count == 2 && items.allSatisfy { $0.outcome == "inspected" })
+            let pixels = try await restored.artwork(name)?.icon?.pixels
+            precondition(pixels == Data([255, 0, 0, 255]))
+            let count = try await restored.reopen(items[0])
+            precondition(count == 1)
+            let key = try Data(contentsOf: base.appendingPathComponent(name + ".identity"))
+            let receipt = base.appendingPathComponent(name + "/" + items[1].uuid + ".receipt.json")
+            let checked = try await restored.decrypt(
+                items[1], receipt: receipt, age: age, lookup: { key }, authorized: { true }, approve: { true })
+            precondition(checked == 1)
+        }
+        print("Two standard projects, lock, detached source, and private restore passed")
+    }
+
+
+    private static func dismissWithEscape(_ sheet: NSWindow) async throws {
+        let escape = String(UnicodeScalar(27)!)
+        sheet.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: sheet.windowNumber,
+            context: nil, characters: escape, charactersIgnoringModifiers: escape,
+            isARepeat: false, keyCode: 53)!)
+        try await Task.sleep(for: .milliseconds(500))
+    }
+
+    private static func checkDefinitionSheets(_ status: DropboxStatus, reviewer: ManualInspection) async throws {
+        guard let child = status.bindings["weather"],
+              let project = status.projectSnapshot.first(where: { $0.id == "weather" })
+        else { fatalError("Missing weather setup") }
+        let folder = child.location.appendingPathComponent("Configuration")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let url = try await reviewer.projectsFolder().appendingPathComponent("weather.json")
+        let body = String(decoding: project.bytes, as: UTF8.self)
+        for (target, revision) in [(url, 2), (folder.appendingPathComponent("weather.json"), 3)] {
+            let edit = body.replacingOccurrences(of: #""revision":1"#, with: "\"revision\":\(revision)")
+            try Data(edit.utf8).write(to: target)
+        }
+        for staged in [false, true] {
+            let panel = NSWindow(contentViewController: NSHostingController(rootView: Form {
+                LocalProjects(reviewer: reviewer, status: status, exerciseConfiguration: staged)
+            }.formStyle(.grouped)))
+            panel.isReleasedWhenClosed = false
+            defer { panel.close() }
+            NSApp.activate()
+            panel.makeKeyAndOrderFront(nil)
+            try await capture(panel, staged ? "folder-proposals" : "local-proposals",
+                              staged ? .darkAqua : .aqua, size: NSSize(width: 780, height: 640))
+            if !staged { pressControl(panel, "Reload Definitions") }
+            try await Task.sleep(for: .milliseconds(550))
+            guard let sheet = panel.attachedSheet else { fatalError("Missing review sheet") }
+            if staged {
+                pressControl(sheet, "Use the folder copy instead")
+            }
+            try await capture(sheet, staged ? "source-choice" : "reload-review",
+                              staged ? .darkAqua : .aqua, size: sheet.contentView!.bounds.size)
+            precondition(hasLabel(sheet, label: "Cancel"))
+            let hashes = staged
+                ? [("Local SHA-256", url), ("Folder SHA-256", folder.appendingPathComponent("weather.json"))]
+                : [("SHA-256", url)]
+            for (label, file) in hashes {
+                let digest = SHA256.hash(data: try Data(contentsOf: file)).map { String(format: "%02x", $0) }.joined()
+                precondition(hasLabel(sheet, label: label + " " + digest), "Missing full accessible SHA-256")
+            }
+            try await dismissWithEscape(sheet)
+            let active = try await reviewer.installedProjects()
+            precondition(panel.attachedSheet == nil && active.first { $0.id == "weather" }?.generation == project.generation)
+        }
+        print("Rendered reload cancellation and staged source selection passed")
+    }
+
+    private static func pressControl(_ window: NSWindow, _ label: String) {
+        func press(_ element: Any, _ depth: Int) -> Bool {
+            guard depth < 24, let node = element as? NSObject else { return false }
+            func attribute(_ name: String) -> Any? {
+                node.responds(to: NSSelectorFromString(name)) ? node.value(forKey: name) : nil
+            }
+            if attribute("accessibilityLabel") as? String == label || attribute("accessibilityTitle") as? String == label {
+                if (node as AnyObject).accessibilityPerformPress?() == true { return true }
+            }
+            let children = attribute("accessibilityChildren") as? [Any] ?? []
+            return children.contains { press($0, depth + 1) }
+        }
+        precondition(press(window, 0), "Cannot activate " + label + " visible=\(hasLabel(window, label: label))")
+    }
+
+    private static func checkReaderOrders(_ folder: URL, output: URL) async throws {
+        let fm = FileManager.default
+        for legacyFirst in [true, false] {
+            let suite = "SupportInbox.orders." + UUID().uuidString
+            let defaults = UserDefaults(suiteName: suite)!
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let parent = folder.appendingPathComponent(suite)
+            defer { try? fm.removeItem(at: parent) }
+            let legacy = parent.appendingPathComponent("Legacy")
+            let other = parent.appendingPathComponent("Weather")
+            for url in [legacy, other] { try fm.createDirectory(at: url, withIntermediateDirectories: true) }
+            let root = output.appendingPathComponent(suite)
+            try fm.createDirectory(at: root, withIntermediateDirectories: false)
+            let status = DropboxStatus(demo: false, root: root, defaults: defaults)
+            status.prepareBeta(storageRoot: root)
+            guard let reader = status.reader else { fatalError("Missing synthetic reader") }
+            let choice = try SyncFolder(legacy, namespace: reader.namespace)
+            if !legacyFirst { try status.setParent(parent) }
+            try status.setFolder(choice)
+            while status.working { await Task.yield() }
+            if legacyFirst { try status.setParent(parent) }
+            guard let child = status.candidatesForSetup.first, status.candidatesForSetup.count == 1,
+                  child.location.lastPathComponent == "Weather" else { fatalError("Legacy branch discovered") }
+            try status.bind(child, to: "weather")
+            do {
+                try status.setFolder(SyncFolder(other, namespace: reader.namespace))
+                fatalError("Replaced approved standard reader")
+            } catch SyncError.folderIdentity {}
+            do {
+                try status.setParent(legacy)
+                fatalError("Overlapped legacy reader")
+            } catch {}
+            let stem = "414-" + UUID().uuidString.lowercased()
+            for suffix in [".tar.gz.age", ".receipt.json"] {
+                try Data("fixture".utf8).write(to: legacy.appendingPathComponent(stem + suffix))
+            }
+            for _ in 0..<2 {
+                status.checkInbox()
+                while status.working { await Task.yield() }
+                precondition(status.candidates.count == 1 && status.candidates.first?.stem == stem)
+                precondition(status.candidatesForSetup.isEmpty && status.folder == choice)
+            }
+            let replacement = folder.appendingPathComponent(suite + "-new")
+            defer { try? fm.removeItem(at: replacement) }
+            try fm.createDirectory(at: replacement.appendingPathComponent("Weather"), withIntermediateDirectories: true)
+            try status.setParent(replacement)
+            precondition(status.bindings["weather"] == child && status.candidatesForSetup.count == 1)
+            status.pause()
+        }
+        print("Both reader orders, duplicate rescan and same-name parent switch passed")
+    }
+
     private static func checkLocalFolder(_ root: URL) async throws {
         let suite = "SupportInbox.folder." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
@@ -206,6 +594,7 @@ extension Application {
         let folder = URL(fileURLWithPath: "/private/tmp").appendingPathComponent("Local Inbox " + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try await checkReaderOrders(folder, output: root)
         let savedID = try await exerciseFolder(folder, root: root, defaults: defaults)
         try await archiveReplacement(root: root, defaults: defaults, savedID: savedID)
         try await checkPlacement(root: root, defaults: defaults, id: savedID)
@@ -576,7 +965,7 @@ extension Application {
         try! await capture(live.preferences!, "alerts", .aqua, size: NSSize(width: 600, height: 390))
         try! await capture(live.preferences!, "alerts-dark", .darkAqua, size: NSSize(width: 540, height: 370))
         precondition(hasLabel(live.preferences!, label: "Notify me of new packets"))
-        let accounts = NSWindow(contentViewController: NSHostingController(rootView: DropboxAccounts(status: status)))
+        let accounts = NSWindow(contentViewController: NSHostingController(rootView: DropboxAccounts(status: status, reviewer: live.inspector.reviewer)))
         accounts.title = "Accounts"
         accounts.isReleasedWhenClosed = false
         accounts.makeKeyAndOrderFront(nil)

@@ -86,7 +86,14 @@ final class Vault {
         }
     }
 
-    deinit { close(staging); close(incoming); close(owner) }
+    deinit {
+        close(staging)
+        close(incoming)
+        // A concurrent spawn can briefly hold a duplicate until exec closes it.
+        // Explicitly release our advisory lock before the next coordinator opens.
+        _ = flock(owner, LOCK_UN)
+        close(owner)
+    }
 
     private static func directory(_ url: URL) throws {
         guard mkdir(url.path, 0o700) == 0 || errno == EEXIST else { throw StoreError.unsafePath }
@@ -243,5 +250,38 @@ final class Vault {
         }
         try interrupt(.moved)
         try validateHandles()
+    }
+}
+
+extension Vault {
+    /// Preserve the exact metadata before migrating. Vault originals stay in place.
+    /// A previous attempt's copy is evidence and must never be overwritten.
+    func preserveBeforeMigration(_ db: Database, reserve: Int64) throws {
+        guard let version = try Int(db.scalar("PRAGMA user_version")) else { throw StoreError.schema }
+        guard (1...3).contains(version) else { return }
+        try validateHandles()
+        try db.validate()
+        guard let pages = try Int64(db.scalar("PRAGMA page_count")),
+              let size = try Int64(db.scalar("PRAGMA page_size")), size > 0,
+              let available = try? space(), available >= reserve, pages <= (available - reserve) / size
+        else { throw StoreError.limit }
+        let directory = root.appendingPathComponent("Database")
+        let marker = directory.appendingPathComponent("before-v4-v\(version).sqlite")
+        if try Self.size(marker) != nil {
+            let prior = try Database(marker)
+            try prior.validate()
+            guard try prior.scalar("PRAGMA user_version") == String(version) else { throw StoreError.schema }
+            return
+        }
+        let temporary = directory.appendingPathComponent(UUID().uuidString + ".sqlite")
+        let fd = open(temporary.path,O_CREAT | O_EXCL | O_RDWR | O_NOFOLLOW_ANY | O_CLOEXEC,0o600)
+        guard fd >= 0 else { throw StoreError.unsafePath }
+        defer { close(fd) }
+        do {
+            let copy = try Database(temporary)
+            try db.copy(to:copy)
+            guard try copy.scalar("PRAGMA user_version") == String(version), fsync(fd) == 0 else { throw StoreError.schema }
+        }
+        guard renamex_np(temporary.path,marker.path,UInt32(RENAME_EXCL)) == 0 else { throw StoreError.conflict }
     }
 }

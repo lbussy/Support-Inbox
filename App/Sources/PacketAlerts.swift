@@ -148,6 +148,16 @@ final class PacketAlerts {
         }
         tail = Task { _ = await record.value }
         guard eligible else { return }
+        deliver(record, valid: valid)
+    }
+
+    // Standard projects already deduplicate during durable admission, including the first batch.
+    func newlyStored(_ count: Int, valid: @escaping @MainActor () -> Bool) {
+        guard count > 0, enabled, !requesting, access == .allowed else { return }
+        deliver(Task { count }, valid: valid)
+    }
+
+    private func deliver(_ record: Task<Int, Never>, valid: @escaping @MainActor () -> Bool) {
         #if DEBUG
         deliveries += 1
         #endif

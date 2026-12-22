@@ -54,7 +54,7 @@ struct ArchiveReader {
         return pieces
     }
 
-    mutating func add(_ path: String, directory: Bool, contents: Data, pi: Bool) throws {
+    mutating func add(_ path: String, directory: Bool, contents: Data, pi: Bool, opaque: Bool = false) throws {
         try checkpoint()
         guard seen.count < 4096, contents.count <= min(remaining, 64 * Self.mib) else {
             throw InspectionFailure.limit
@@ -108,7 +108,7 @@ struct ArchiveReader {
             manifest = contents
         }
         var preview: String?
-        if previewBudget > 0 && [".txt", ".json", ".log", ".jsonl", ".ips", ".crash"].contains(where: relative.lowercased().hasSuffix) {
+        if !opaque && previewBudget > 0 && [".txt", ".json", ".log", ".jsonl", ".ips", ".crash"].contains(where: relative.lowercased().hasSuffix) {
             let sample = contents.prefix(min(16384, previewBudget))
             if !sample.contains(0) {
                 let text = String(decoding: sample, as: UTF8.self)

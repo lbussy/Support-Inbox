@@ -13,7 +13,7 @@ Use [Section 20 of the plan](implementation-plan.md) for the full size matrix, t
 | Local lifecycle | Unit and integration tests for state transitions, migrations, hash boundaries, decryption, archive validation, resource limits, duplicate events, and recovery after interruption. | Gate B within the selected phase. Keep all private output outside Git. |
 | UI and performance | Measure idle and busy behavior, memory, disk, wake, and large inbox responsiveness. Review keyboard access, contrast, scaling, notifications, and both appearances using Impeccable. | Baseline before selecting thresholds. Simulate services first. |
 | External qualification | Demonstrate actual provider limits, offset and deletion semantics, invocation telemetry, costs, and teardown. Separate sink and real-provider results. | Gates C through F and I as applicable. Never reuse historical approvals. |
-| Release | Fresh installation, upgrades, signature and dependency checks, Keychain continuity, security review, and recovery. | Activation and release require distinct Gates J and K. |
+| Release | Fresh installation, upgrades, signature and dependency checks, Keychain continuity, live macOS folder and notification permission prompts (allow, deny, and recover), security review, and recovery. | Activation and release require distinct Gates J and K. |
 
 ## Native application foundation
 

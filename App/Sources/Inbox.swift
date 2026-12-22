@@ -1,3 +1,4 @@
+import IntakePersistence
 import SwiftUI
 import IntakeCore
 import DropboxIntegration
@@ -165,9 +166,36 @@ struct QueueRow: Identifiable {
     let folder: Folder
     let checks: [(String, String)]
     let live: InboxRow?
+    private(set) var standard: StandardCase?
+
+    init(_ item: StandardCase, label: String) {
+        standard = item
+        live = nil
+        id = "standard/\(item.project)/\(item.id)"
+        project = label
+        title = "Case #\(item.id)"
+        received = item.created
+        switch item.outcome {
+        case "inspected":
+            folder = .review
+            status = "Ready for review"
+            explanation = "The stored archive matched its inventory during the last inspection."
+            checks = [("Inventory", "Matched")]
+        case "pending":
+            folder = .pending
+            status = "Awaiting inspection"
+            explanation = "The original is stored. Open the case to inspect it."
+            checks = [("Inspection", "Pending")]
+        default:
+            folder = .quarantine
+            status = "Quarantined"
+            explanation = "Inspection is blocked. The original evidence is preserved."
+            checks = [("Inspection", "Blocked")]
+        }
+    }
     var person: String { live?.person ?? "" }
     var email: String { live?.email ?? "" }
-    var reference: String { live?.reference ?? "" }
+    var reference: String { live?.reference ?? standard?.uuid ?? "" }
 
     init(_ sample: Submission) {
         id = sample.id
@@ -208,20 +236,40 @@ struct QueueRow: Identifiable {
     }
 
     func matches(_ filter: Folder) -> Bool {
-        filter == .all || project == filter.rawValue || folder == filter
+        filter == .all || (standard == nil && project == filter.rawValue) || folder == filter
     }
 }
 
 @MainActor @Observable
 final class InboxControls {
+    var projectID: String?
     var filter: Folder = .all
     var contacts = false
     var query = ""
 }
 
 struct InboxView: View {
+    private struct HistoryRoute: Identifiable {
+        let id = UUID()
+        let project: String?
+        let caseID: Int64?
+    }
+
+    @State private var historyRoute: HistoryRoute?
+    @State private var caseSelection: String?
+
+    private func openCase(_ item: StandardCase) {
+        historyRoute = HistoryRoute(project: item.project, caseID: item.id)
+    }
     private var controls: InboxControls { status.inboxControls }
-    private var contacts: Bool { inbox == nil && controls.contacts }
+    private var contacts: Bool { inbox == nil && controls.projectID == nil && controls.contacts }
+    private var externalID: String? {
+        guard inbox == nil, !archived else { return nil }
+        return controls.projectID ?? selected?.standard?.project
+    }
+    private var externalOnly: Bool {
+        inbox == nil && !archived && folder == .all && items.isEmpty && !status.projectSnapshot.isEmpty
+    }
     @FocusState private var searching: Bool
     private var folder: Folder { inbox?.folder ?? controls.filter }
     private var search: Binding<String> {
@@ -232,11 +280,14 @@ struct InboxView: View {
     private var selectedKey: Binding<String?> {
         Binding(get: {
             if let inbox { return inbox.selection }
-            return selection?.uuidString
+            return caseSelection ?? selection?.uuidString
         }, set: { value in
             if let inbox {
                 inbox.selection = value
-            } else { selection = value.flatMap(UUID.init(uuidString:)) }
+            } else {
+                selection = value.flatMap(UUID.init(uuidString:))
+                caseSelection = value?.hasPrefix("standard/") == true ? value : nil
+            }
         })
     }
     private var selected: QueueRow? {
@@ -245,7 +296,10 @@ struct InboxView: View {
     }
     private var queue: [QueueRow] {
         if let inbox { return inbox.contents(.all, archived: archived).map(QueueRow.init) }
-        return items.map { item in
+        let local: [QueueRow] = archived ? [] : status.projectSnapshot.flatMap { project in
+            (status.standardInbox[project.id] ?? []).map { QueueRow($0, label: project.label) }
+        }
+        return local + items.map { item in
             let details = archived ? status.archivedDetails[item.id].map { [item.stem: $0] } ?? [:] : status.pinDetails
             return QueueRow(InboxRow(item, details: details), record: status.records[item.id])
         }
@@ -254,8 +308,9 @@ struct InboxView: View {
         if let inbox { return inbox.visible.map(QueueRow.init).sorted(using: order) }
         let term = controls.query.trimmingCharacters(in: .whitespacesAndNewlines)
         return queue.filter { row in
-            row.matches(folder) && (term.isEmpty ||
-                [row.project, row.title, row.status, row.reference, row.person, row.email]
+            row.matches(folder) && (controls.projectID == nil || row.standard?.project == controls.projectID)
+                && (term.isEmpty ||
+                [row.project, row.standard?.project ?? "", row.title, row.status, row.reference, row.person, row.email]
                     .joined(separator: " ").localizedCaseInsensitiveContains(term))
         }.sorted(using: order)
     }
@@ -334,7 +389,7 @@ struct InboxView: View {
         let records = queue
         return ForEach(folders) { value in
             Label(value.rawValue, systemImage: value.symbol)
-                .badge(records.filter { $0.matches(value) }.count).tag(value)
+                .badge(records.filter { $0.matches(value) }.count).tag(value.rawValue)
         }
     }
 
@@ -348,18 +403,63 @@ struct InboxView: View {
                 Text("Inbox").tag(false)
                 Text("Archived").tag(true)
             }.pickerStyle(.segmented).labelsHidden().padding(12)
-            List(selection: Binding<Folder?>(get: { folder }, set: { value in
-                guard let value else { return }
-                if let inbox { inbox.folder = value } else { controls.filter = value }
+            List(selection: Binding<String?>(get: {
+                if inbox == nil, let id = controls.projectID { return "project/" + id }
+                return folder.rawValue
+            }, set: { key in
+                guard let key else { return }
+                if let inbox { inbox.folder = Folder(rawValue: key) ?? .all }
+                else {
+                    controls.projectID = key.hasPrefix("project/") ? String(key.dropFirst(8)) : nil
+                    controls.filter = Folder(rawValue: key) ?? .all
+                }
             })) {
-                Section("Projects") { filters([.all, .pi, .qr]) }
+                Section("Projects") {
+                    filters([.all, .pi, .qr])
+                    if inbox == nil && !archived {
+                        ForEach(status.projectSnapshot, id: \.id) { project in
+                            Label(project.label, systemImage: "folder")
+                                .badge(status.standardInbox[project.id]?.count ?? 0)
+                                .help(project.id).tag("project/" + project.id)
+                        }
+                    }
+                }
                 Section("Status") { filters([.review, .pending, .quarantine, .resolved]) }
             }.listStyle(.sidebar)
             if inbox != nil {
                 Label("Sample data", systemImage: "testtube.2").padding()
+            } else if let id = controls.projectID {
+                Button("Project Cases…", systemImage: "folder") {
+                    historyRoute = HistoryRoute(project: id, caseID: nil)
+                }.padding(.vertical, 14)
             } else if !centeredImport {
                 Button("Import Submission…", systemImage: "square.and.arrow.down", action: importFile)
                     .help("Import a QRSSMac ZIP or encrypted submission (⌘O)").padding(.vertical, 14)
+            }
+            if inbox == nil, let reviewer = status.standardReviewer {
+                Menu("Project History", systemImage: "clock.arrow.circlepath") {
+                    Button("All Local Projects…") {
+                        historyRoute = HistoryRoute(project: nil, caseID: nil)
+                    }
+                    ForEach(status.projectSnapshot, id: \.id) { project in
+                        Button("\(project.label) · \(project.id)…") {
+                            historyRoute = HistoryRoute(project: project.id, caseID: nil)
+                        }
+                    }
+                }.padding(12)
+                .sheet(item: $historyRoute) { route in
+                    VStack(alignment: .leading) {
+                        HStack {
+                            Text("Project history").font(.title2.bold())
+                            Spacer()
+                            Button("Done") { historyRoute = nil }.keyboardShortcut(.cancelAction)
+                        }
+                        Form {
+                            LocalProjects(reviewer: reviewer, status: status, historyOnly: true,
+                                          focusedProject: route.project, focusedCase: route.caseID)
+                        }.formStyle(.grouped)
+                    }.padding().frame(minWidth:620,minHeight:480)
+                }
             }
         }.frame(minWidth: 185, idealWidth: 205, maxWidth: 240)
     }
@@ -373,11 +473,11 @@ struct InboxView: View {
                 Button("Check Samples Now", systemImage: "arrow.clockwise", action: inbox.check)
                     .disabled(inbox.busy).help("Check Samples Now (⌘R)")
             } else {
-                if folder != .qr {
+                if folder != .qr && controls.projectID == nil {
                     columnButton
                 }
-                Button("Check Now", systemImage: "arrow.clockwise", action: status.checkBeta)
-                    .disabled(!status.canCheck).help("Check Now (⌘R)")
+                Button("Check Now", systemImage: "arrow.clockwise", action: status.checkInbox)
+                    .disabled(!status.canCheckInbox).help("Check Now (⌘R)")
             }
             if inbox != nil || folder != .qr { searchField }
             Button("Settings", systemImage: "gearshape", action: settings).help("Settings (⌘,)")
@@ -463,10 +563,14 @@ struct InboxView: View {
                                 Divider()
                                 ForEach(item.links) { link in Link(destination: link.id) { Text(verbatim: link.title) } }
                             }
+                        } else if let item = row.standard {
+                            Button("Open Case…") { openCase(item) }
                         } else { sampleAction(row) }
                     }
                 } primaryAction: { ids in
-                    if let item = rows.first(where: { ids.contains($0.id) })?.live {
+                    let row = rows.first(where: { ids.contains($0.id) })
+                    if let item = row?.standard { openCase(item) }
+                    else if let item = row?.live {
                         status.review(item.candidate, archived: archived)
                     }
                 }
@@ -482,13 +586,17 @@ struct InboxView: View {
                     HStack {
                         Text("\(row.project)  /  \(row.title)").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        if row.live == nil { Menu("Actions") { sampleAction(row) }.fixedSize() }
+                        if inbox != nil { Menu("Actions") { sampleAction(row) }.fixedSize() }
                     }
                     Label(row.status, systemImage: row.folder.symbol).accessibilityLabel(row.status).font(.headline)
                         .foregroundStyle(row.folder == .quarantine ? Color.red : row.folder == .review ? Color.blue : Color.primary)
                     if let live = row.live {
                         Text((["Reference " + live.reference, live.person, live.email].filter { !$0.isEmpty }).joined(separator: " · "))
                             .textSelection(.enabled)
+                    }
+                    if let item = row.standard {
+                        Text("\(item.project) · Revision \(item.revision) · " +
+                             (item.uuid.isEmpty ? "Manual ZIP" : item.uuid)).textSelection(.enabled)
                     }
                     Text("All diagnostic content remains untrusted.").font(.callout)
                     Text(row.explanation).fixedSize(horizontal: false, vertical: true)
@@ -539,7 +647,11 @@ struct InboxView: View {
                     Button("Open Settings", action: settings)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if inbox == nil && items.isEmpty {
+        } else if rows.isEmpty && (externalOnly || controls.projectID != nil) && controls.query.isEmpty {
+            ContentUnavailableView("No project cases", systemImage: "tray",
+                                   description: Text("Open Project History to import a report."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if inbox == nil && queue.isEmpty && !externalOnly && controls.projectID == nil {
             if archived {
                 ContentUnavailableView(status.archiveError ? "Archive unavailable" : "No archived submissions",
                     systemImage: "archivebox",
@@ -577,6 +689,10 @@ struct InboxView: View {
                         Text("Inspection in progress…")
                     } else if archived {
                         Text("Saved on this Mac")
+                    } else if let id = externalID {
+                        Text("Project · " + id).lineLimit(1)
+                    } else if externalOnly {
+                        Text("Select a case to review its evidence.")
                     } else if status.betaMessage != DropboxStatus.selectionPrompt {
                         Text(status.betaMessage).lineLimit(2)
                     }
@@ -584,8 +700,9 @@ struct InboxView: View {
                     if let item = selected?.live {
                         Menu("Actions") { commands(item.id) }.fixedSize().accessibilityLabel("Submission actions")
                     }
-                    Button("Inspect Submission…") {
-                        if let item = selected?.live { status.review(item.candidate, archived: archived) }
+                    Button(selected?.standard == nil ? "Inspect Submission…" : "Open Case…") {
+                        if let item = selected?.standard { openCase(item) }
+                        else if let item = selected?.live { status.review(item.candidate, archived: archived) }
                     }.keyboardShortcut(.return, modifiers: [.command])
                         .disabled(status.working || status.reviewBusy() || selected == nil)
                 }.padding(12)
@@ -607,8 +724,14 @@ struct InboxView: View {
         } else {
             HStack {
                 if status.working { ProgressView().controlSize(.small) }
-                if !items.isEmpty && folder != .qr { Text("\(rows.count) of \(items.count)") }
-                if status.actionMessage.isEmpty {
+                if !queue.isEmpty && folder != .qr { Text("\(rows.count) of \(queue.count)") }
+                if let id = externalID {
+                    Text(status.progress[id] ?? (status.watching.contains(id) ? "Monitoring" : "Monitoring paused"))
+                    Spacer()
+                } else if externalOnly {
+                    Text(status.discoveryMessage.isEmpty ? "Local projects" : status.discoveryMessage)
+                    Spacer()
+                } else if status.actionMessage.isEmpty {
                     ViewThatFits(in: .horizontal) {
                         HStack {
                             Text(status.monitorLabel).fixedSize()
@@ -652,6 +775,8 @@ struct InboxView: View {
         .modifier(LocalActions(status: status, selection: selection, pair: $pair, pending: $pending,
                                message: $status.actionMessage, deletable: $deletable))
         .onChange(of: archived) {
+            controls.projectID = nil
+            caseSelection = nil
             controls.filter = .all
             controls.query = ""
             selection = nil
@@ -660,11 +785,12 @@ struct InboxView: View {
             status.actionMessage = ""
             if inbox == nil && archived && !status.working { Task { await status.refreshArchives() } }
         }
-        .onChange(of: folder) { selection = nil; pending = nil; status.actionMessage = "" }
+        .onChange(of: controls.projectID) { caseSelection = nil; selection = nil; pending = nil }
+        .onChange(of: folder) { caseSelection = nil; selection = nil; pending = nil; status.actionMessage = "" }
         .onChange(of: contacts) {
             order = contacts ? [KeyPathComparator(\QueueRow.title)] : [KeyPathComparator(\QueueRow.received, order: .reverse)]
         }
-        .onChange(of: controls.query) { selection = nil; status.actionMessage = "" }
+        .onChange(of: controls.query) { caseSelection = nil; selection = nil; status.actionMessage = "" }
         .onChange(of: rows.map(\.id)) {
             if selected == nil { selectedKey.wrappedValue = inbox == nil ? nil : rows.first?.id }
         }

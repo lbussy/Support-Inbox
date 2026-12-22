@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 @MainActor @Observable
 final class InspectionModel {
-    private let reviewer: ManualInspection
+    let reviewer: ManualInspection
     private var work: Task<Void, Never>?
     var report: InspectionReport?
     var localContext: String?
@@ -18,7 +18,7 @@ final class InspectionModel {
 
     var onInspection: (() -> Void)?
     var onInvitation: ((UUID, DirectCandidate) -> Void)?
-    init(root: URL) { reviewer = ManualInspection(root: root) }
+    init(root: URL) { reviewer = ManualInspection(root: root, artworkWorker: Bundle.main.executableURL) }
 
     private var directReview: UUID?
     private var archivedReview = false

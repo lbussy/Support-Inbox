@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "projectID": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,47}$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
+    },
+    "submissionID": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
+    },
+    "filename": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.zip\\.age$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
+    },
+    "keyID": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
+    },
+    "ciphertextBytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8454144
+    },
+    "ciphertextSHA256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
+    },
+    "zipBytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8388608
+    },
+    "zipSHA256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "projectID",
+    "submissionID",
+    "filename",
+    "keyID",
+    "ciphertextBytes",
+    "ciphertextSHA256",
+    "zipBytes",
+    "zipSHA256"
+  ],
+  "additionalProperties": false
+}

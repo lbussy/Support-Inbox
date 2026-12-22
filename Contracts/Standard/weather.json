@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "weather",
+  "revision": 2,
+  "displayName": "Weather",
+  "profile": "standard-report-v1",
+  "archive": "zip",
+  "maxArchiveBytes": 8388608,
+  "files": [
+    {
+      "path": "data.txt",
+      "required": true,
+      "maxBytes": 1048576
+    }
+  ]
+}

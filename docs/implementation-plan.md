@@ -2181,7 +2181,7 @@ Discover each new application folder directly under the selected Dropbox Support
 
 - On fresh and upgraded installations, create two previously unknown application folders under one simulated Dropbox parent with the same running build and no custom JSON. Verify independent discovery, setup, monitoring, encrypted and manual intake, staged JSON and branding imports, conflicting sources, invalid images, and optional local overrides. Inspect independent synthetic reports, distinguish identical filenames across projects, and recover history and eligible originals after restart and offline restore without the source folders. Require the matching receipt and fresh approval for encrypted reinspection.
 - Pass the detailed failure matrix, including stale previews, interrupted commits, unsafe paths, rollback, quarantine, crossed pairs, key revocation, duplicate delivery, missed events, and folder replacement. Verify the [ADR-028](decisions/ADR-028.md) restrictions and both legacy compatibility suites. Confirm that local definitions grant no provider access.
-- Repeat the documented onboarding workflow offline with an independent maintainer. Record build identity, checks, failures, and skipped work. Repeat adversarial review after corrections and carry the verified scenarios into Phase 18 regression testing.
+- The independent [Case 26 walkthrough](development/phase-16-offline.md) is deferred until another project is added. Record build identity, checks, failures, and skipped work. Repeat adversarial review after corrections and carry the verified scenarios into Phase 18 regression testing.
 
 ---
 

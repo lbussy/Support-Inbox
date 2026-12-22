@@ -180,6 +180,59 @@ final class Database {
             "CREATE TABLE maintenance(project TEXT PRIMARY KEY REFERENCES projects(id), body TEXT NOT NULL) STRICT",
             "CREATE TABLE retained(submission INTEGER PRIMARY KEY REFERENCES submissions(id), digest TEXT NOT NULL) STRICT",
             "CREATE TABLE maintenance_operations(token TEXT PRIMARY KEY, body TEXT NOT NULL) STRICT"
+        ],
+        [
+            "CREATE TABLE pending_keys(project TEXT PRIMARY KEY REFERENCES projects(id), token TEXT NOT NULL UNIQUE) STRICT",
+            "CREATE TABLE installation(token TEXT PRIMARY KEY) STRICT",
+            "INSERT INTO installation VALUES (hex(randomblob(16)))",
+            "CREATE TABLE project_setup(seeded INTEGER PRIMARY KEY CHECK(seeded=1)) STRICT",
+            """
+            CREATE TABLE definitions(
+                project TEXT NOT NULL REFERENCES projects(id) CHECK(project NOT IN ('wsprrypi','qrssmac')),
+                revision INTEGER NOT NULL CHECK(revision BETWEEN 1 AND 2147483647),
+                body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 262144),
+                digest TEXT NOT NULL CHECK(length(digest)=64),
+                PRIMARY KEY(project,revision)
+            ) STRICT
+            """,
+            """
+            CREATE TABLE active_definitions(
+                project TEXT PRIMARY KEY, revision INTEGER NOT NULL,
+                label TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                generation INTEGER NOT NULL CHECK(generation>0),
+                FOREIGN KEY(project,revision) REFERENCES definitions(project,revision)
+            ) STRICT
+            """,
+            """
+            CREATE TABLE manual_originals(
+                submission INTEGER PRIMARY KEY REFERENCES submissions(id),
+                digest TEXT NOT NULL CHECK(length(digest)=44)
+            ) STRICT
+            """,
+            """
+            CREATE TABLE standard_cases(
+                submission INTEGER PRIMARY KEY REFERENCES manual_originals(submission),
+                project TEXT NOT NULL, revision INTEGER NOT NULL, created INTEGER NOT NULL DEFAULT(unixepoch()),
+                uuid TEXT, receipt TEXT, key_label TEXT, recipient TEXT,
+                outcome TEXT NOT NULL DEFAULT 'pending' CHECK(outcome IN ('pending','inspected','blocked')),
+                UNIQUE(project,uuid),
+                FOREIGN KEY(project,revision) REFERENCES definitions(project,revision)
+            ) STRICT
+            """,
+            """
+            CREATE TABLE pair_conflicts(
+                project TEXT NOT NULL REFERENCES projects(id), uuid TEXT NOT NULL,
+                receipt TEXT NOT NULL, ciphertext TEXT NOT NULL,
+                PRIMARY KEY(project,uuid,receipt,ciphertext)
+            ) STRICT
+            """,
+            """
+            CREATE TABLE branding(
+                project TEXT PRIMARY KEY REFERENCES active_definitions(project),
+                generation INTEGER NOT NULL CHECK(generation>0),
+                pixels TEXT NOT NULL, digest TEXT NOT NULL
+            ) STRICT
+            """
         ]
     ]
 }

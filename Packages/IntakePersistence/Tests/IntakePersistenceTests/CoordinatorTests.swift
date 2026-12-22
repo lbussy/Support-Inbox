@@ -284,7 +284,7 @@ func interruption(_ point: Checkpoint) async throws {
         try db.migrate(simulated)
         try db.migrate(simulated)
         #expect(try db.scalar("SELECT enabled FROM projects WHERE id='qrssmac'") == "0")
-        #expect(try db.scalar("SELECT count(*) FROM schema_migrations") == "4")
+        #expect(try db.scalar("SELECT count(*) FROM schema_migrations") == "5")
         #expect(throws: StoreError.database) {
             _ = try db.run("INSERT INTO processing_jobs(submission,state) VALUES (99,'queued')")
         }
@@ -351,7 +351,7 @@ func interruption(_ point: Checkpoint) async throws {
                 "CREATE TABLE projects(duplicate INTEGER)"
             ]]
             #expect(throws: StoreError.database) { try db.migrate(broken) }
-            #expect(try db.scalar("PRAGMA user_version") == "3")
+            #expect(try db.scalar("PRAGMA user_version") == "4")
             #expect(try db.scalar("SELECT count(*) FROM sqlite_schema WHERE name='test_only'") == "0")
         }
         try seed()
@@ -494,5 +494,164 @@ func interruption(_ point: Checkpoint) async throws {
         for item in items {
             await #expect(throws: (any Error).self) { try await store.openRetained(item).close() }
         }
+    }
+}
+
+@Test func registryUpgradeAndRollback() async throws {
+    for version in 1...3 {
+        try await fixture { root in
+            func seed() throws {
+                let vault = try Vault(root: root)
+                let db = try vault.database()
+                let old = Array(Database.steps.prefix(version))
+                try db.migrate(old)
+                try db.run("UPDATE projects SET enabled=0 WHERE id='qrssmac'")
+                var interrupted = Database.steps
+                interrupted[3].append("CREATE TABLE projects(x INTEGER)")
+                #expect(throws: StoreError.database) { try db.migrate(interrupted) }
+                #expect(try db.scalar("PRAGMA user_version") == String(version))
+                try db.migrate()
+                #expect(throws: StoreError.schema) { try db.migrate(old) }
+                #expect(try db.scalar("SELECT enabled FROM projects WHERE id='qrssmac'") == "0")
+            }
+            try seed()
+            let store = try Coordinator(root: root)
+            func proposal(_ id: String, _ rev: Int, _ generation: Int) -> DefinitionRecord {
+                DefinitionRecord(
+                    id: id, revision: rev, label: id, bytes: Data("snapshot-\(rev)".utf8),
+                    generation: generation, enabled: true)
+            }
+            try await store.applyDefinitions([proposal("weather", 1, 0)])
+            try await store.applyDefinitions([proposal("weather", 1, 1)])
+            await expectFailure(.conflict) {
+                try await store.applyDefinitions([proposal("test", 1, 0), proposal("weather", 2, 0)])
+            }
+            #expect(try await store.definitions().map(\.id) == ["weather"])
+            try await store.applyDefinitions([proposal("weather", 3, 1)])
+            try await store.applyDefinitions([proposal("weather", 1, 2)], rollback: true)
+            await expectFailure(.conflict) { try await store.applyDefinitions([proposal("weather", 2, 3)]) }
+            #expect(try await store.definitions().first?.generation == 3)
+        }
+    }
+}
+
+@Test func blockedManualBackup() async throws {
+    try await fixture { root in
+        let store = try Coordinator(root: root.appendingPathComponent("source"))
+        let data = Data("test".utf8)
+        let item = sample()
+        let id = try await store.admitManual(item, sha256: Data(SHA256.hash(data: data)))
+        let lease = try await store.claim(id)
+        try await store.finish(lease, data: data)
+        try await store.quarantine(item)
+        let copy = root.appendingPathComponent("backup")
+        try await store.backup(to: copy)
+        let restored = try Coordinator(root: copy)
+        #expect(try await restored.snapshot(id).disposition == "quarantine")
+        #expect(try Data(contentsOf: copy.appendingPathComponent("Incoming/" + lease.token.uuidString)) == data)
+        await expectFailure(.invalidTransition) { _ = try await restored.openDownloaded(item) }
+    }
+}
+
+@Test func conflictReplayAndDisable() async throws {
+    try await fixture { root in
+        let store = try Coordinator(root: root)
+        let proposal = DefinitionRecord(
+            id: "weather", revision: 1, label: "Weather",
+            bytes: Data("v1".utf8), generation: 0, enabled: true)
+        try await store.applyDefinitions([proposal])
+        let uuid = UUID().uuidString.lowercased()
+        let digest = String(repeating: "a", count: 64)
+        let bytes = Data("first".utf8)
+        let id = try await store.saveStandardZIP(
+            bytes, project: "weather", generation: 1, uuid: uuid, receipt: digest, keyLabel: "test")
+        await expectFailure(.conflict) {
+            _ = try await store.saveStandardZIP(
+                bytes, project: "weather", generation: 1, uuid: UUID().uuidString.lowercased(),
+                receipt: digest, keyLabel: "test")
+        }
+        await expectFailure(.conflict) {
+            _ = try await store.saveStandardZIP(
+                Data("next".utf8), project: "weather", generation: 1, uuid: uuid,
+                receipt: digest, keyLabel: "test")
+        }
+        #expect(try await store.conflicts("weather").count == 2)
+        #expect(try await store.standardOriginal(id, project: "weather").0 == bytes)
+        let records = try await store.definitions()
+        let first = try #require(records.first)
+        let prior = try await store.standardOriginal(id, project: "weather").2
+        try await store.setStandardEnabled(first, enabled: false)
+        await expectFailure(.invalidTransition) { _ = try await store.standardOriginal(id, project: "weather") }
+        let disabled = try await store.definitions()
+        let inactive = try #require(disabled.first)
+        try await store.setStandardEnabled(inactive, enabled: true)
+        for valid in [true, false] {
+            await expectFailure(.invalidTransition) {
+                try await store.recordStandardInspection(id, project: "weather", valid: valid, generation: prior)
+            }
+        }
+        let current = try await store.standardOriginal(id, project: "weather").2
+        try await store.recordStandardInspection(id, project: "weather", valid: true, generation: current)
+        await expectFailure(.conflict) {
+            _ = try await store.saveStandardZIP(
+                bytes, project: "weather", generation: 1, uuid: uuid, receipt: digest, keyLabel: "test")
+        }
+    }
+}
+
+@Test func historicalManualBackup() async throws {
+    try await fixture { root in
+        let store = try Coordinator(root:root.appendingPathComponent("original"))
+        let legacy = sample(project:.qrssmac)
+        let id = try await store.admitManual(legacy)
+        let lease = try await store.claim(id)
+        try await store.finish(lease,data:Data("test".utf8))
+        let backup = root.appendingPathComponent("backup")
+        try await store.backupManualStore(to:backup)
+        let copy = try Coordinator(root:backup)
+        let history = try await copy.legacyHistory()
+        #expect(history.map(\.id) == [id])
+        let handle = try await copy.openDownloaded(legacy)
+        defer { try? handle.close() }
+        #expect(try handle.readToEnd() == Data("test".utf8))
+    }
+}
+
+@Test func preservesPreUpgradeMetadata() async throws {
+    for version in 1...3 {
+        try await fixture { root in
+            func seed() throws {
+                let vault = try Vault(root:root)
+                let db = try vault.database()
+                try db.migrate(Array(Database.steps.prefix(version)))
+                try db.run("UPDATE projects SET enabled=0 WHERE id='wsprrypi'")
+            }
+            try seed()
+            let store = try Coordinator(root:root)
+            let marker = URL(fileURLWithPath: root.path.hasPrefix("/var/") ? "/private" + root.path : root.path).appendingPathComponent("Database/before-v4-v\(version).sqlite")
+            let old = try Database(marker)
+            try old.validate()
+            #expect(try old.scalar("PRAGMA user_version") == String(version))
+            #expect(try old.scalar("SELECT enabled FROM projects WHERE id='wsprrypi'") == "0")
+            #expect(try await store.definitions().isEmpty)
+        }
+    }
+}
+
+@Test func standardCapacityContention() async throws {
+    try await fixture { root in
+        let store = try Coordinator(root: root, limits: Limits(bytes: 6))
+        let proposal = DefinitionRecord(id: "weather", revision: 1, label: "Weather",
+                                        bytes: Data("v1".utf8), generation: 0, enabled: true)
+        try await store.applyDefinitions([proposal])
+        let id = try await store.saveStandardZIP(Data("first".utf8), project: "weather", generation: 1)
+        await expectFailure(.limit) {
+            _ = try await store.saveStandardZIP(Data("second".utf8), project: "weather", generation: 1,
+                uuid: UUID().uuidString.lowercased(), receipt: String(repeating: "b", count: 64), keyLabel: "test")
+        }
+        #expect(try await store.standardCases(project: "weather").map(\.id) == [id])
+        #expect(try await store.usage().reserved == 0)
+        _ = try await store.saveStandardZIP(Data([1]), project: "weather", generation: 1)
+        #expect(try await store.standardOriginal(id, project: "weather").0 == Data("first".utf8))
     }
 }

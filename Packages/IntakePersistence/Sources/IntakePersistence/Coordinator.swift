@@ -70,6 +70,7 @@ public actor Coordinator {
         else { throw StoreError.limit }
         let vault = try Vault(root: root)
         let db = try vault.database()
+        try vault.preserveBeforeMigration(db, reserve: limits.reserve)
         try db.migrate()
         try Self.recover(db, files: vault.inventory(), time: now())
         self.vault = vault
@@ -166,8 +167,18 @@ public actor Coordinator {
     }
 
     /// Only for explicit offline imports. Discovery and authorization retain their smaller ceilings.
-    public func admitManual(_ item: Declaration) throws -> Int64 {
-        try db.transaction { try insert(item, manual: true) }
+    public func admitManual(_ item: Declaration, sha256: Data? = nil) throws -> Int64 {
+        try db.transaction {
+            let id = try insert(item, manual: true)
+            if let sha256 {
+                guard sha256.count == 32 else { throw StoreError.conflict }
+                let digest = sha256.base64EncodedString()
+                try db.run("INSERT OR IGNORE INTO manual_originals VALUES (?,?)", [String(id), digest])
+                guard try db.scalar("SELECT digest FROM manual_originals WHERE submission=?", [String(id)]) == digest
+                else { throw StoreError.conflict }
+            }
+            return id
+        }
     }
 
     /// One dedicated intake store per account. The checkpoint holds only bounded provider metadata.
@@ -408,14 +419,33 @@ public actor Coordinator {
         _ = try vault.inventory()
         let target = try Vault(root: destination, backupOf: vault.root)
         let output = try target.database(fresh: true)
-        for row in try db.run("SELECT name,bytes,digest FROM retained JOIN artifacts USING(submission) JOIN submissions ON id=submission") {
-            guard let size = Int64(row[1]), size > 0, size <= Project.wsprrypi.encryptedLimit,
+        for row in try db.run("""
+            SELECT name,bytes,digest,project,0 FROM retained JOIN artifacts USING(submission) JOIN submissions ON id=submission
+            UNION ALL
+            SELECT name,bytes,digest,project,1 FROM manual_originals JOIN artifacts USING(submission)
+            JOIN submissions ON id=submission WHERE transport='downloaded' AND submission NOT IN (SELECT submission FROM retained)
+            """) {
+            let project = Project(rawValue: row[3])
+            guard project != nil || row[4] == "1",
+                  let size = Int64(row[1]), size > 0,
+                  size <= (row[4] == "1" ? (project?.manualLimit ?? 8454144) : Project.wsprrypi.encryptedLimit),
                   try target.space() >= limits.reserve, try target.space() - limits.reserve >= size else { throw StoreError.limit }
             let bytes = try retainedBytes(vault.openIncoming(row[0], size: size), size: size)
             guard Data(SHA256.hash(data: bytes)).base64EncodedString() == row[2] else { throw StoreError.conflict }
             try target.write(bytes, name: row[0], interrupt: interrupt)
         }
+        guard try definitions().count == Int(db.scalar("SELECT count(*) FROM active_definitions")) else { throw StoreError.schema }
+        for project in try definitions() {
+            _ = try revisions(project.id)
+            _ = try artwork(project.id)
+        }
         try db.copy(to: output)
+        try output.transaction {
+            try output.run("UPDATE installation SET token=hex(randomblob(16))")
+            try output.run("DELETE FROM project_setup")
+            try output.run("DELETE FROM pending_keys")
+            try output.validate()
+        }
     }
 }
 
@@ -571,5 +601,437 @@ extension Coordinator {
             guard let bytes = Data(base64Encoded: $0[0]) else { throw StoreError.schema }
             return bytes
         }
+    }
+}
+
+public struct DefinitionRecord: Sendable {
+    public let id: String
+    public let revision: Int
+    public let label: String
+    public let bytes: Data
+    public let generation: Int
+    public let enabled: Bool
+
+    public init(id: String, revision: Int, label: String, bytes: Data, generation: Int, enabled: Bool) {
+        self.id = id
+        self.revision = revision
+        self.label = label
+        self.bytes = bytes
+        self.generation = generation
+        self.enabled = enabled
+    }
+
+    public var digest: String {
+        SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+extension Coordinator {
+    public func definitions() throws -> [DefinitionRecord] {
+        try db.run(
+            """
+            SELECT project,revision,label,body,generation,enabled,digest
+            FROM active_definitions JOIN definitions USING(project,revision)
+            JOIN projects ON projects.id=project ORDER BY project
+            """
+        ).compactMap { row in
+            guard let revision = Int(row[1]), let generation = Int(row[4]) else { throw StoreError.schema }
+            let record = DefinitionRecord(
+                id: row[0], revision: revision, label: row[2],
+                bytes: Data(row[3].utf8), generation: generation, enabled: row[5] == "1")
+            guard record.digest == row[6] else { return nil }
+            return record
+        }
+    }
+
+    /// The security layer validates the complete definition and sample before calling this transaction.
+    public func applyDefinitions(
+        _ changes: [DefinitionRecord], rollback: Bool = false, branding: ArtworkRecord? = nil,
+        expectedGenerations: [String: Int]? = nil
+    ) throws {
+        guard changes.count <= 64, Set(changes.map(\.id)).count == changes.count else {
+            throw StoreError.conflict
+        }
+        try db.transaction {
+            let installed = try definitions()
+            if let expectedGenerations,
+                Dictionary(uniqueKeysWithValues: installed.map { ($0.id, $0.generation) }) != expectedGenerations
+            { throw StoreError.conflict }
+            guard installed.count == Int(try db.scalar("SELECT count(*) FROM active_definitions")) else {
+                throw StoreError.schema
+            }
+            for change in changes {
+                try Task.checkCancellation()
+                let id = change.id
+                guard id.wholeMatch(of: /[a-z][a-z0-9-]{0,47}/) != nil, Project(rawValue: id) == nil,
+                    (1...64).contains(change.label.utf8.count), change.bytes.count <= 262144,
+                    let body = String(data: change.bytes, encoding: .utf8)
+                else { throw StoreError.conflict }
+                let revision = String(change.revision)
+                let current = try db.run(
+                    "SELECT generation,revision FROM active_definitions WHERE project=?", [id]
+                ).first
+                guard (current?[0] ?? "0") == String(change.generation) else { throw StoreError.conflict }
+                let retained = try db.run(
+                    "SELECT digest,body FROM definitions WHERE project=? AND revision=?", [id, revision]
+                ).first
+                if let retained {
+                    guard retained[0] == change.digest, Data(retained[1].utf8) == change.bytes else {
+                        throw StoreError.conflict
+                    }
+                    if current?[1] == revision { continue }
+                    guard rollback else { throw StoreError.conflict }
+                } else {
+                    guard !rollback,
+                        try db.scalar(
+                            "SELECT count(*) FROM definitions WHERE project=? AND revision>=?", [id, revision])
+                            == "0"
+                    else { throw StoreError.conflict }
+                    if current == nil { try db.run("INSERT INTO projects VALUES (?,1)", [id]) }
+                    try db.run("INSERT INTO definitions VALUES (?,?,?,?)", [id, revision, body, change.digest])
+                }
+                try db.run(
+                    """
+                    INSERT INTO active_definitions VALUES (?,?,?,1)
+                    ON CONFLICT(project) DO UPDATE SET revision=excluded.revision,label=excluded.label,generation=generation+1
+                    """, [id, revision, change.label])
+            }
+            let labels = try db.run("SELECT project,label FROM active_definitions")
+            var owners = [String: String]()
+            for row in labels {
+                for value in row {
+                    let name = value.lowercased().filter { $0.isLetter || $0.isNumber }
+                    if let other = owners.updateValue(row[0], forKey: name), other != row[0] {
+                        throw StoreError.conflict
+                    }
+                }
+            }
+            if let branding {
+                let current = try artwork(branding.id)
+                guard (current?.generation ?? 0) == branding.generation,
+                    branding.pixels.count <= 3_000_000
+                else { throw StoreError.conflict }
+                try db.run(
+                    """
+                    INSERT INTO branding VALUES (?,1,?,?) ON CONFLICT(project) DO UPDATE SET
+                    generation=generation+1,pixels=excluded.pixels,digest=excluded.digest
+                    """, [branding.id, branding.pixels.base64EncodedString(), branding.digest])
+            }
+            guard try Int(db.scalar("SELECT count(*) FROM active_definitions")) ?? 65 <= 64 else {
+                throw StoreError.limit
+            }
+            try Task.checkCancellation()
+        }
+    }
+}
+
+public struct StandardCase: Identifiable, Sendable {
+    public let id: Int64
+    public let project: String
+    public let revision: Int
+    public let created: Date
+    public let outcome: String
+    public let uuid: String
+    public let receipt: String
+    public let keyLabel: String
+    public let recipient: String
+}
+
+extension Coordinator {
+    public func standardCases(project: String) throws -> [StandardCase] {
+        try db.run(
+            """
+            SELECT submission,c.project,c.revision,created,
+                CASE WHEN disposition='open' THEN outcome ELSE 'blocked' END,coalesce(uuid,''),coalesce(receipt,''),coalesce(key_label,''),coalesce(recipient,'')
+            FROM standard_cases c JOIN submissions s ON s.id=c.submission AND s.project=c.project
+            WHERE c.project=? ORDER BY submission DESC LIMIT 500
+            """, [project]
+        ).map { row in
+            guard let id = Int64(row[0]), let revision = Int(row[2]), let date = Double(row[3])
+            else { throw StoreError.schema }
+            return StandardCase(
+                id: id, project: row[1], revision: revision,
+                created: Date(timeIntervalSince1970: date), outcome: row[4], uuid: row[5], receipt: row[6],
+                keyLabel: row[7], recipient: row[8])
+        }
+    }
+
+    public func saveStandardZIP(
+        _ bytes: Data, project: String, generation: Int,
+        uuid: String = "", receipt: String = "", keyLabel: String = "", recipient: String = ""
+    ) throws -> Int64 {
+        try admitStandardZIP(bytes, project: project, generation: generation, uuid: uuid,
+                             receipt: receipt, keyLabel: keyLabel, recipient: recipient).id
+    }
+
+    public func admitStandardZIP(
+        _ bytes: Data, project: String, generation: Int,
+        uuid: String = "", receipt: String = "", keyLabel: String = "", recipient: String = ""
+    ) throws -> (id: Int64, becameReady: Bool) {
+        guard (1...(uuid.isEmpty ? 8_388_608 : 8_454_144)).contains(bytes.count) else { throw StoreError.limit }
+        let digest = Data(SHA256.hash(data: bytes)).base64EncodedString()
+        let id: Int64 = try db.transaction {
+            try Task.checkCancellation()
+            guard
+                let active = try db.run(
+                    """
+                    SELECT revision FROM active_definitions JOIN projects ON id=project
+                    WHERE project=? AND enabled=1 AND generation=?
+                    """, [project, String(generation)]
+                ).first
+            else { throw StoreError.conflict }
+            func conflict() throws -> Int64 {
+                guard !uuid.isEmpty, uuid.utf8.count == 36, receipt.utf8.count == 64 else {
+                    throw StoreError.conflict
+                }
+                try db.run(
+                    """
+                    INSERT OR IGNORE INTO pair_conflicts SELECT ?,?,?,?
+                    WHERE (SELECT count(*) FROM pair_conflicts WHERE project=?)<128
+                    """, [project, uuid, receipt, digest, project])
+                return -1
+            }
+            if let old = try db.run(
+                """
+                SELECT id,coalesce(uuid,''),coalesce(receipt,''),coalesce(key_label,''),coalesce(recipient,'') FROM submissions s
+                JOIN standard_cases c ON s.id=c.submission WHERE s.project=? AND identity=?
+                """, [project, digest]
+            ).first, let id = Int64(old[0]) {
+                guard Array(old.dropFirst()) == [uuid, receipt, keyLabel, recipient] else {
+                    return try conflict()
+                }
+                return id
+            }
+            if !uuid.isEmpty,
+                try db.scalar(
+                    "SELECT count(*) FROM standard_cases WHERE project=? AND uuid=?", [project, uuid]) != "0"
+            {
+                return try conflict()
+            }
+            try checkCapacity(additional: Int64(bytes.count))
+            try db.run(
+                "INSERT INTO submissions(project,identity,revision,artifact,bytes) VALUES (?,?,1,?,?)",
+                [project, digest, UUID().uuidString, String(bytes.count)])
+            let key = try db.scalar("SELECT last_insert_rowid()")
+            try db.run("INSERT INTO manual_originals VALUES (?,?)", [key, digest])
+            try db.run(
+                "INSERT INTO standard_cases(submission,project,revision) VALUES (?,?,?)",
+                [key, project, active[0]])
+            if !uuid.isEmpty {
+                guard UUID(uuidString: uuid)?.uuidString.lowercased() == uuid, receipt.utf8.count == 64,
+                    (1...64).contains(keyLabel.utf8.count)
+                else { throw StoreError.conflict }
+                try db.run(
+                    "UPDATE standard_cases SET uuid=?,receipt=?,key_label=?,recipient=? WHERE submission=?",
+                    [uuid, receipt, keyLabel, recipient, key])
+            }
+            try db.run("INSERT INTO processing_jobs(submission,state) VALUES (?,'queued')", [key])
+            try Self.event(db, key, "queued")
+            guard let id = Int64(key) else { throw StoreError.schema }
+            return id
+        }
+        guard id > 0 else { throw StoreError.conflict }
+        let state = try snapshot(id)
+        guard state.disposition == "open" else { throw StoreError.invalidTransition }
+        if state.job != "done" {
+            let lease = try claim(id)
+            do { try finish(lease, data: bytes) } catch {
+                try fail(lease)
+                throw error
+            }
+        }
+        return (id, state.job != "done")
+    }
+
+    public func standardOriginal(_ id: Int64, project: String) throws -> (Data, Data, String) {
+        guard
+            let row = try db.run(
+                """
+                SELECT name,bytes,m.digest,d.body,d.digest,a.generation FROM standard_cases c
+                JOIN active_definitions a ON a.project=c.project
+                JOIN manual_originals m USING(submission) JOIN artifacts USING(submission)
+                JOIN submissions s ON s.id=c.submission AND s.project=c.project
+                JOIN definitions d ON d.project=c.project AND d.revision=c.revision
+                JOIN projects p ON p.id=c.project
+                WHERE c.submission=? AND c.project=? AND enabled=1 AND disposition='open'
+                AND transport='downloaded' AND phase='present' AND outcome!='blocked'
+                """, [String(id), project]
+            ).first, let size = Int64(row[1]), (1...8_454_144).contains(size)
+        else { throw StoreError.invalidTransition }
+        let bytes = try retainedBytes(vault.openIncoming(row[0], size: size), size: size)
+        let definition = Data(row[3].utf8)
+        guard Data(SHA256.hash(data: bytes)).base64EncodedString() == row[2],
+            SHA256.hash(data: definition).map({ String(format: "%02x", $0) }).joined() == row[4]
+        else { throw StoreError.conflict }
+        return (bytes, definition, row[5])
+    }
+
+    public func checkReview(_ project: String, generation: String) throws {
+        guard try db.scalar("SELECT generation FROM active_definitions WHERE project=?", [project]) == generation
+        else { throw StoreError.invalidTransition }
+    }
+
+    public func recordStandardInspection(_ id: Int64, project: String, valid: Bool, generation: String) throws {
+        try db.transaction {
+            try checkReview(project, generation: generation)
+            guard
+                try db.scalar(
+                    """
+                    SELECT count(*) FROM standard_cases c JOIN submissions s ON s.id=c.submission
+                    JOIN projects p ON p.id=c.project WHERE c.submission=? AND c.project=? AND s.project=c.project
+                    AND enabled=1 AND disposition='open' AND transport='downloaded' AND outcome!='blocked'
+                    """, [String(id), project]) == "1"
+            else { throw StoreError.invalidTransition }
+            if !valid { try Self.block(db, id: String(id), reason: "quarantine") }
+            try db.run(
+                "UPDATE standard_cases SET outcome=? WHERE submission=?",
+                [valid ? "inspected" : "blocked", String(id)])
+        }
+    }
+}
+
+extension Coordinator {
+    public func withStandardCiphertext<T: Sendable>(
+        size: Int64, perform: @Sendable (FileHandle) async throws -> T
+    ) async throws -> T {
+        guard scratchBytes == 0, (1...8_454_144).contains(size) else { throw StoreError.limit }
+        try checkCapacity(additional: size)
+        let handle = try vault.scratch()
+        scratchBytes = size
+        defer {
+            try? handle.close()
+            scratchBytes = 0
+        }
+        return try await perform(handle)
+    }
+}
+
+public struct ArtworkRecord: Sendable {
+    public let id: String
+    public let generation: Int
+    public let pixels: Data
+    public var digest: String { Data(SHA256.hash(data: pixels)).base64EncodedString() }
+    public init(id: String, generation: Int, pixels: Data) {
+        self.id = id
+        self.generation = generation
+        self.pixels = pixels
+    }
+}
+
+extension Coordinator {
+    public func artwork(_ id: String) throws -> ArtworkRecord? {
+        guard let row = try db.run("SELECT generation,pixels,digest FROM branding WHERE project=?", [id]).first
+        else { return nil }
+        guard let generation = Int(row[0]), let data = Data(base64Encoded: row[1]) else {
+            throw StoreError.schema
+        }
+        let record = ArtworkRecord(id: id, generation: generation, pixels: data)
+        guard record.digest == row[2] else { throw StoreError.schema }
+        return record
+    }
+
+    public func revisions(_ id: String) throws -> [DefinitionRecord] {
+        try db.run(
+            """
+            SELECT d.revision,d.body,d.digest,a.generation,a.label,p.enabled FROM definitions d
+            JOIN active_definitions a ON d.project=a.project JOIN projects p ON p.id=d.project
+            WHERE d.project=? ORDER BY d.revision DESC
+            """, [id]
+        ).map { row in
+            guard let revision = Int(row[0]), let generation = Int(row[3]) else { throw StoreError.schema }
+            let record = DefinitionRecord(
+                id: id, revision: revision, label: row[4], bytes: Data(row[1].utf8),
+                generation: generation, enabled: row[5] == "1")
+            guard record.digest == row[2] else { throw StoreError.schema }
+            return record
+        }
+    }
+
+    public func setStandardEnabled(_ record: DefinitionRecord, enabled: Bool) throws {
+        try db.transaction {
+            guard
+                try db.scalar("SELECT generation FROM active_definitions WHERE project=?", [record.id])
+                    == String(record.generation)
+            else { throw StoreError.conflict }
+            try db.run("UPDATE projects SET enabled=? WHERE id=?", [enabled ? "1" : "0", record.id])
+            try db.run("UPDATE active_definitions SET generation=generation+1 WHERE project=?", [record.id])
+        }
+    }
+}
+
+extension Coordinator {
+    public func projectsSeeded() throws -> Bool {
+        try db.scalar("SELECT count(*) FROM project_setup") == "1"
+    }
+    public func finishProjectSetup() throws {
+        try db.run("INSERT OR IGNORE INTO project_setup VALUES (1)")
+    }
+}
+
+extension Coordinator {
+    public func installationID() throws -> String {
+        try db.scalar("SELECT token FROM installation")
+    }
+}
+
+extension Coordinator {
+    public func conflicts(_ id: String) throws -> [String] {
+        try db.run("SELECT uuid,receipt,ciphertext FROM pair_conflicts WHERE project=? ORDER BY uuid", [id])
+            .map { $0[0] + " · " + $0[1] + " · " + $0[2] }
+    }
+}
+
+extension Coordinator {
+    public func prepareKey(_ id: String, reference: UUID) throws {
+        try db.transaction {
+            guard
+                try db.scalar(
+                    "SELECT count(*) FROM active_definitions JOIN projects ON id=project WHERE project=? AND enabled=1",
+                    [id]) == "1"
+            else { throw StoreError.invalidTransition }
+            try db.run("INSERT INTO pending_keys VALUES (?,?)", [id, reference.uuidString])
+        }
+    }
+
+    public func finishKey(_ id: String, reference: UUID) throws {
+        try db.run("DELETE FROM pending_keys WHERE project=? AND token=?", [id, reference.uuidString])
+    }
+}
+
+public struct LegacyCase: Identifiable, Sendable {
+    public let id: Int64
+    public let project: Project
+    public let disposition: String
+}
+
+extension Coordinator {
+    public func legacyHistory() throws -> [LegacyCase] {
+        try db.run("""
+            SELECT id,project,disposition FROM submissions
+            WHERE project IN ('wsprrypi','qrssmac') ORDER BY id DESC LIMIT 500
+            """).map { row in
+                guard let id = Int64(row[0]), let project = Project(rawValue:row[1]) else { throw StoreError.schema }
+                return LegacyCase(id:id,project:project,disposition:row[2])
+            }
+    }
+
+    /// Only the dedicated manual ledger may use this path. Pre-v4 digests attest to
+    /// the bytes at backup time, never to the sender or a previous inspection.
+    public func backupManualStore(to destination: URL) throws {
+        guard try db.scalar("SELECT count(*) FROM dropbox_pages") == "0",
+              try db.scalar("SELECT count(*) FROM provider_cursors") == "0" else { throw StoreError.conflict }
+        try db.transaction {
+            for row in try db.run("""
+                SELECT s.id,s.project,s.bytes,a.name FROM submissions s JOIN artifacts a ON a.submission=s.id
+                WHERE s.transport='downloaded' AND s.project IN ('wsprrypi','qrssmac')
+                  AND s.id NOT IN (SELECT submission FROM manual_originals)
+                """) {
+                guard let project = Project(rawValue:row[1]), let size = Int64(row[2]), (1...project.manualLimit).contains(size)
+                else { throw StoreError.limit }
+                let data = try retainedBytes(vault.openIncoming(row[3],size:size),size:size)
+                try db.run("INSERT INTO manual_originals VALUES (?,?)",[row[0],Data(SHA256.hash(data:data)).base64EncodedString()])
+            }
+        }
+        try backup(to:destination)
     }
 }

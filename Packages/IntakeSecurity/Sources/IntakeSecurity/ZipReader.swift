@@ -25,14 +25,14 @@ private struct ZIP {
 }
 
 extension ArchiveReader {
-    mutating func zip(_ bytes: Data) throws {
+    mutating func zip(_ bytes: Data, standard: Bool = false) throws {
         let z = ZIP(data: bytes)
         let end = bytes.count - 22
         guard try z.word(end, 4) == 0x06054b50, try z.word(end + 4, 4) == 0,
               try z.word(end + 20) == 0 else { throw InspectionFailure.unsafe }
         let count = try z.word(end + 10)
         let central = try z.word(end + 16, 4)
-        guard count > 0, count <= 4096, try z.word(end + 8) == count,
+        guard count > 0, count <= (standard ? 129 : 4096), try z.word(end + 8) == count,
               try central + z.word(end + 12, 4) == end else { throw InspectionFailure.unsafe }
         var cursor = central
         var local = 0
@@ -63,6 +63,11 @@ extension ArchiveReader {
                   size <= min(remaining, 64 * Self.mib)
             else { throw InspectionFailure.unsafe }
             let directory = name.hasSuffix("/")
+            if standard {
+                guard !directory, size <= (name == "manifest.json" ? 262144 : 8388608),
+                      size <= remaining - 224 * Self.mib else { throw InspectionFailure.limit }
+                if name != "manifest.json" { try StandardReport.validate(path: name) }
+            }
             // The low DOS attribute byte must not contradict a regular file or identify a volume or device.
             let attributes = bytes[cursor + 38]
             guard attributes & 0x48 == 0, directory || attributes & 0x10 == 0,
@@ -88,7 +93,7 @@ extension ArchiveReader {
                 crc32(0, raw.bindMemory(to: UInt8.self).baseAddress, uInt(raw.count))
             }
             guard data.count == size, checksum == crc else { throw InspectionFailure.unsafe }
-            try add(name, directory: directory, contents: data, pi: false)
+            try add(standard ? "bundle/" + name : name, directory: directory, contents: data, pi: standard, opaque: standard)
             cursor = next
         }
         guard cursor == end, local == central else { throw InspectionFailure.unsafe }

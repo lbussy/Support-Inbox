@@ -1,3 +1,4 @@
+import IntakeSecurity
 import AppKit
 import SwiftUI
 import OSLog
@@ -44,7 +45,17 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     static func main() {
+        if CommandLine.arguments.dropFirst().first == "--decode-static-png" {
+            do { try StaticArtwork.runWorker() } catch { exit(1) }
+            return
+        }
         let app = NSApplication.shared
+        if CommandLine.arguments.contains("--check-external-projects") {
+            #if DEBUG
+            runProjectChecks()
+            #endif
+            return
+        }
         if CommandLine.arguments.contains("--shell-check") {
             #if DEBUG
             runChecks(app)
@@ -92,6 +103,11 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         NSApp.setActivationPolicy(.accessory)
         if inbox == nil && !CommandLine.arguments.contains("--shell-check") {
             dropbox.prepareBeta()
+            dropbox.standardReviewer = inspector.reviewer
+            dropbox.startDiscovery()
+            let center = DistributedNotificationCenter.default()
+            center.addObserver(self, selector: #selector(lockReview), name: .init("com.apple.screenIsLocked"), object: nil)
+            center.addObserver(self, selector: #selector(unlockReview), name: .init("com.apple.screenIsUnlocked"), object: nil)
         }
         installMenus()
         updateIcon()
@@ -145,7 +161,11 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         log.info("Support Inbox stopped")
     }
 
+    @objc private func lockReview() { dropbox.lockStandardReview() }
+    @objc private func unlockReview() { dropbox.unlockStandardReview() }
+
     @objc private func wake() {
+        dropbox.scanParent()
         dropbox.resumeIfMonitoring()
         if let inbox, !inbox.paused { dropbox.refresh() }
     }
@@ -248,7 +268,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             menu.addItem(command("Show Inspection", #selector(showInspection), "2"))
         }
         let refresh = command(inbox == nil ? "Check Now" : "Check Samples Now", #selector(check), "r")
-        refresh.isEnabled = inbox.map { !$0.busy } ?? dropbox.canCheck
+        refresh.isEnabled = inbox.map { !$0.busy } ?? dropbox.canCheckInbox
         menu.addItem(refresh)
         let monitor = command((inbox?.paused ?? !dropbox.monitoring) ? "Resume Monitoring" : "Pause Monitoring", #selector(toggle))
         monitor.isEnabled = inbox != nil || dropbox.monitoring || dropbox.canCheck
@@ -319,7 +339,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if inbox == nil { login.refresh() }
         if preferences == nil {
             preferences = window("Settings", size: .init(width: 600, height: 390),
-                                 view: Preferences(inbox: inbox, login: login, dropbox: dropbox))
+                                 view: Preferences(inbox: inbox, login: login, dropbox: dropbox, inspector: inspector))
         }
         present(preferences)
     }
@@ -337,7 +357,7 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     @objc func check() {
-        if let inbox { inbox.check() } else { dropbox.checkBeta() }
+        if let inbox { inbox.check() } else { dropbox.checkInbox() }
     }
     @objc func toggle() {
         if let inbox { inbox.toggleMonitoring() }

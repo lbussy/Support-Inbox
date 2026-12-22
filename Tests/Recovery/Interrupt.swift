@@ -10,6 +10,15 @@ struct Interrupt {
         let item = Declaration(project: .wsprrypi, identity: UUID(uuidString: "00000000-0000-4000-8000-000000000011")!,
                                revision: 1, artifact: UUID(uuidString: "00000000-0000-4000-8000-000000000012")!,
                                bytes: 90000)
+        if action == "activation" {
+            let vault = try Vault(root: root)
+            let db = try vault.database()
+            try db.migrate()
+            try db.run("BEGIN IMMEDIATE")
+            try db.run("INSERT INTO projects VALUES ('weather',1)")
+            try db.run("INSERT INTO definitions VALUES ('weather',1,'{}',hex(randomblob(32)))")
+            _exit(86)
+        }
         if action == "transaction" {
             let vault = try Vault(root: root)
             let db = try vault.database()
@@ -21,6 +30,46 @@ struct Interrupt {
         let store = try Coordinator(root: root, now: { 100 }, interrupt: { step in
             if String(describing: step) == action { _exit(86) }
         })
+        if action == "verify-activation" {
+            let records = try await store.definitions()
+            precondition(records.isEmpty)
+            print(action, "passed")
+            return
+        }
+        if ["standardStored","standardBlocked","pendingKey"].contains(action) {
+            let record = DefinitionRecord(id:"weather",revision:1,label:"Weather",
+                                          bytes:Data("snapshot".utf8),generation:0,enabled:true)
+            try await store.applyDefinitions([record])
+            if action == "pendingKey" {
+                try await store.prepareKey("weather",reference:item.identity)
+                _exit(86)
+            }
+            let id = try await store.saveStandardZIP(Data("synthetic".utf8),project:"weather",generation:1)
+            if action == "standardBlocked" {
+                let generation = try await store.standardOriginal(id,project:"weather").2
+                try await store.recordStandardInspection(id,project:"weather",valid:false,generation:generation)
+            }
+            _exit(86)
+        }
+        if action == "verify-pendingKey" {
+            do {
+                try await store.prepareKey("weather",reference:UUID())
+                fatalError("Pending enrollment replaced")
+            } catch StoreError.database {}
+            print(action, "passed")
+            return
+        }
+        if action == "verify-standardStored" || action == "verify-standardBlocked" {
+            let cases = try await store.standardCases(project:"weather")
+            let blocked = action == "verify-standardBlocked"
+            precondition(cases.count == 1 && cases[0].outcome == (blocked ? "blocked":"pending"))
+            do {
+                let (bytes,_,_) = try await store.standardOriginal(cases[0].id,project:"weather")
+                precondition(!blocked && bytes == Data("synthetic".utf8))
+            } catch StoreError.invalidTransition { precondition(blocked) }
+            print(action, "passed")
+            return
+        }
         if action == "cursor" || action == "cursorCommitted" {
             try await store.recordDropboxPage(.wsprrypi, after: 0, inventory: Data("checkpoint".utf8),
                                               rebuilding: true, stale: [])
