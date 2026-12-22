@@ -13,7 +13,11 @@ Use [Section 20 of the plan](implementation-plan.md) for the full size matrix, t
 | Local lifecycle | Unit and integration tests for state transitions, migrations, hash boundaries, decryption, archive validation, resource limits, duplicate events, and recovery after interruption. | Gate B within the selected phase. Keep all private output outside Git. |
 | UI and performance | Measure idle and busy behavior, memory, disk, wake, and large inbox responsiveness. Review keyboard access, contrast, scaling, notifications, and both appearances using Impeccable. | Baseline before selecting thresholds. Simulate services first. |
 | External qualification | Demonstrate actual provider limits, offset and deletion semantics, invocation telemetry, costs, and teardown. Separate sink and real-provider results. | Gates C through F and I as applicable. Never reuse historical approvals. |
-| Release | Fresh installation, upgrades, signature and dependency checks, Keychain continuity, live macOS folder and notification permission prompts (allow, deny, and recover), security review, and recovery. | Activation and release require distinct Gates J and K. |
+| Personal installation | Isolated clean stores, upgrades, local signing continuity, sleep and wake, dependency review, performance, and recovery. | [ADR-016](decisions/ADR-016.md) excludes binary publication. No fresh macOS account is available. |
+
+## Release candidate
+
+Follow the [qualification procedure](release-qualification.md#reproduce-the-local-checks). Release rejects Debug-only probes with exit status 2. A Debug probe also requires one unambiguous mode and the three nonempty fixture settings. Verify test counts and completion messages before accepting a run.
 
 ## Standard project checks
 

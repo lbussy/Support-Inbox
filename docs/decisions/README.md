@@ -19,7 +19,7 @@ These statuses come from Section 22 of the [plan](../implementation-plan.md). Se
 | [ADR-013 · Dropbox application and permission boundaries](ADR-013.md) | Temporary WsprryPi grants verified | 7 and 8 |
 | [ADR-014 · Archive inspection isolation](ADR-014.md) | In-memory isolation selected, process sandbox open | 6 |
 | [ADR-015 · Maintenance and local submission actions](ADR-015.md) | Selected | 15 |
-| [ADR-016 · macOS signing and distribution](ADR-016.md) | Open | 18 |
+| [ADR-016 · macOS signing and distribution](ADR-016.md) | Personal local builds only | 18 |
 | [ADR-017 · Repository software license](ADR-017.md) | Owner decision | Before licensing or distribution |
 | [ADR-018 · GitHub integration](ADR-018.md) | Deferred | 9 or separate future scope |
 | [ADR-019 · Project accounts and partitioned intake](ADR-019.md) | Local partitions, layout superseded by ADR-022 | 8 |

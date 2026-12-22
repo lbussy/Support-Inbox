@@ -10,6 +10,8 @@ Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation
 
 ## Deployment status
 
+[Phase 18 release qualification](release-qualification.md) records the supported test environment, local packaging procedure, recovery plan, and release blockers.
+
 Use the [Gate J activation result](phase-8-1-10-gate-j.md#activation-result) for the last recorded WsprryPi configuration, including the automatic issue allowance and five concurrent PINs. The [stop and rollback proposal](phase-8-1-10-gate-j.md#stop-and-rollback) is historical. Its authority is spent. Earlier trial endpoints, transfer experiments, and cutover proposals are not installation instructions. A local project cannot authorize a deployment. Obtain fresh [Section 21 authorization](implementation-plan.md#21-external-execution-authorization-gates) before changing services or performing live checks. Release qualification and publication remain separate.
 
 ## Design and risk

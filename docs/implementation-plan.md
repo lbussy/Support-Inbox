@@ -1761,7 +1761,7 @@ Add explicit instructions that a plan, roadmap, or future-phase document does no
 
 # 19. Implementation phases
 
-The first release covers WsprryPi. Schedule all remaining QRSSMac work, including provisioning, producer changes, and independent and combined qualification, after publication. Keep existing offline compatibility and safety checks for shipped code. Earlier records use the original milestone numbers.
+The personal installation covers WsprryPi. Keep the legacy compatibility checks. QRSSMac online integration is deferred until separately selected. Earlier records use the original milestone numbers.
 
 Each phase must produce a coherent, independently testable result.
 
@@ -2197,7 +2197,7 @@ Discover each new application folder directly under the selected Dropbox Support
 - Follow the [documentation prompt](development/phase-17-prompt.md). Verify the Phase 16 Dropbox folder setup, encrypted review, Branding and Configuration imports, optional Projects overrides, Reload Definitions, validation, and recovery workflow with a synthetic project.
 
 - Link from the README to a guide explaining who the app serves, supported workflows, prerequisites, account requirements, costs, and privacy responsibilities.
-- Walk through an offline evaluation with synthetic data. Explain what changes for live intake, current limitations, troubleshooting, and where to get help. Label QRSSMac integration as post-release.
+- Walk through an offline evaluation with synthetic data. Explain what changes for live intake, current limitations, troubleshooting, and where to get help. Label QRSSMac online integration as deferred.
 
 ### Acceptance
 
@@ -2208,40 +2208,32 @@ Discover each new application folder directly under the selected Dropbox Support
 
 ## Phase 18 — Release qualification
 
-- **Objective:** Establish a secure, reproducible maintainer release.
+**Owner decision · 22 December 2026.** Qualify the maintainer’s personal installation. No application binaries will be distributed. A developer using the source builds, signs, and installs their own copy and provisions their own infrastructure and credentials. See [ADR-016](decisions/ADR-016.md) and the [qualification record](release-qualification.md).
 
 ### Tasks
 
-- Complete full regression testing, including the [Phase 16 onboarding and recovery cases](#phase-16--external-application-definitions).
-- Perform fresh-account and upgrade tests.
-- Perform extended idle and sleep/wake testing.
-- Perform security review.
-- Review dependency provenance.
-- Verify signing and notarization strategy.
-- Verify application distribution.
-- Verify Keychain behavior after application replacement.
-- Verify clean installation and migration.
-- Complete operator documentation.
-- Establish recovery procedures.
+- Complete local functional, security, recovery, compatibility, and dependency checks, including [Phase 16 onboarding](#phase-16--external-application-definitions).
+- Exercise isolated clean stores and upgrades. No fresh macOS account is available. Record that limitation without treating a new store as a new user.
+- Measure local resource use and responsiveness. Test actual sleep and wake, including missed changes and duplicate suppression.
+- Verify that a locally signed rebuild can retrieve an existing disposable Keychain identity and reopen its case. Verify revocation and cleanup.
+- Document personal installation, recovery, developer responsibilities, and the limits of the existing controlled beta.
 
 ### Acceptance
 
-- All required functional and security tests pass.
-- No unresolved critical or high-severity security defect remains.
-- Required external qualifications are complete.
-- Supported deployment environment is documented.
-- Release artifacts are reproducible.
-- Release publication is separately authorized.
+- Required in-scope tests pass with no unresolved critical or high-severity security defect.
+- The supported local environment and reproducible build procedure are documented.
+- Retain the [controlled WsprryPi beta qualification](phase-8-1-10-gate-j.md#activation-result) and [accepted risks](decisions/ADR-027.md). No additional provider activation or unrestricted intake is included.
+- Binary distribution, Developer ID distribution signing, notarization, installer delivery, and publication are outside this phase. Historical publication gates confer no authority.
 
 ---
 
-## Post-release work
+## Deferred work
 
 ## Phase 19 — QRSSMac producer integration
 
 - **Objective:** Add secure submission support while preserving ordinary diagnostic ZIP export.
 
-After the first release, provision QRSSMac under the applicable gates and repeat the provider, storage, and Free-plan checks independently. Verify project isolation and combined operating limits. Require QRSSMac qualification, combined operating evidence, and explicit Gate H authorization to modify QRSSMac.
+If the owner separately selects Phase 19, provision QRSSMac under the applicable gates and repeat the provider, storage, and Free-plan checks independently. Verify project isolation and combined operating limits. Require QRSSMac qualification, combined operating evidence, and explicit Gate H authorization to modify QRSSMac.
 
 ### Tasks
 
@@ -2460,7 +2452,7 @@ Initial proposed records:
 | ADR-013 | Dropbox application and permission boundaries | [Temporary WsprryPi grants verified](decisions/ADR-013.md) |
 | ADR-014 | Archive inspection isolation | Open |
 | ADR-015 | Maintenance and local submission actions | Selected |
-| ADR-016 | macOS signing and distribution | Open |
+| ADR-016 | macOS signing and distribution | Personal builds only |
 | ADR-017 | Repository software license | Owner decision |
 | ADR-018 | GitHub integration | Deferred |
 | ADR-019 | Project-owned Cloudflare deployments and static storage partitions | [Implemented locally, layout superseded by ADR-022](decisions/ADR-019.md) |
@@ -2493,7 +2485,7 @@ They must be resolved before their dependent implementation or production activi
 | Initial automatic decryption | Disabled |
 | Automatic remote deletion | Disabled |
 | GitHub integration | Deferred |
-| Application distribution | Private maintainer application initially |
+| Application distribution | None. Each developer builds and signs locally. |
 | Project enrollment | Compiled, reviewed project profiles initially |
 | Legacy ZIP intake | Explicit manual import |
 | Public upload mechanism | Bounded sessions pending qualification |
@@ -2551,7 +2543,7 @@ Any proposed paid service, account upgrade, additional storage subscription, or 
 
 # 26. Definition of done
 
-Phase 18 applies the following criteria to the WsprryPi release scope. QRSSMac integration and combined operation become requirements for the subsequent multi-project release.
+The [Phase 18 personal-use decision](#phase-18--release-qualification) governs current acceptance. The following broader production criteria remain reference material for future scope. QRSSMac integration and combined operation become requirements for the subsequent multi-project release.
 
 Support Inbox reaches its full multi-project production objective when:
 

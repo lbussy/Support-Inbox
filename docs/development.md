@@ -2,13 +2,13 @@
 
 For every delivery path, confirm that **Untrusted diagnostic content** remains visible during preview. Direct Dropbox review and manual import have different labels, even for identical bytes. Decryption consent authorizes one local inspection. It cannot establish the producer’s identity.
 
-The Mac app uses Swift 6, SwiftUI, AppKit, and ServiceManagement. Use an Apple silicon Mac with Xcode 16 or later and a macOS 14 or newer SDK. macOS 14 is the deployment target for Observation and the native empty state. Only the current development host has been exercised. The identifier `local.development.SupportInbox` is for local builds. Distribution identity, sandbox policy, signing, and notarization remain open.
+The Mac app uses Swift 6, SwiftUI, AppKit, and ServiceManagement. Use an Apple silicon Mac with Xcode 16 or later and a macOS 14 or newer SDK. macOS 14 is the deployment target for Observation and the native empty state. Only the current development host has been exercised. The identifier `local.development.SupportInbox` is for local builds. Use [your own local signing configuration](release-qualification.md#developer-responsibilities) for Keychain operations. The maintainer does not distribute a binary.
 
 ## Build and run
 
 Use a clean local checkout of the revision under review. Quit other copies and run one shell check at a time on an unlocked desktop with window capture available. Use a new Bash session in the repository root. Follow the [evaluation prerequisites and setup](getting-started.md#run-a-private-evaluation). For an engineering build of your checkout, run just the lines between the “Begin shared build and fixture setup” and “End shared build and fixture setup” comments. Keep the same shell open. This builds the unsigned Debug app with local packages and creates the required disposable pairs. Do not run the adopter checkout or switch revisions.
 
-Confirm the build succeeded and both project folders exist under the printed fixtures path. A bare --shell-check can fail when the external store is missing. Without the fixture environment five security checks also skip. Run the engineering checks below in that shell. Stop if the network restriction is unavailable. The [localhost callback](testing.md#explicit-localhost-callback-check) requires a separately scoped network profile and is expected to skip here.
+Confirm the build succeeded and both project folders exist under the printed fixtures path. A bare --shell-check now exits with status 2 if the fixture settings are missing. Without the fixture environment five security checks also skip. Run the engineering checks below in that shell. Stop if the network restriction is unavailable. The [localhost callback](testing.md#explicit-localhost-callback-check) requires a separately scoped network profile and is expected to skip here.
 
 ```bash
 for package in IntakeCore IntakePersistence IntakeSecurity DropboxIntegration; do

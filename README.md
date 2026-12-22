@@ -1,10 +1,12 @@
 # Support Inbox
 
+**Personal use.** The maintainer does not distribute application binaries. Developers using the source must [build, sign, and install their own copy](docs/release-qualification.md#developer-responsibilities) and provision their own infrastructure and credentials.
+
 **[Start here · Evaluate Support Inbox offline](docs/getting-started.md)** with two synthetic projects before connecting any live folder.
 
 **All diagnostic content remains untrusted.** Support Inbox checks specific properties of an archive and shows selected plain text. Even a correctly encrypted, intact submission can contain fabricated or malicious diagnostics. See [ADR-028](docs/decisions/ADR-028.md).
 
-Support Inbox is a native macOS menu bar utility for reviewing diagnostic submissions from WsprryPi, legacy QRSSMac exports, and producers using the [standard report profile](Contracts/Standard/README.md). QRSSMac online integration is post-release. The maintainer’s Mac can inspect local exports and decrypt configured encrypted pairs with explicit approval. The upload service must independently limit remote storage use while the Mac is offline.
+Support Inbox is a native macOS menu bar utility for reviewing diagnostic submissions from WsprryPi, legacy QRSSMac exports, and producers using the [standard report profile](Contracts/Standard/README.md). QRSSMac online integration is deferred. The maintainer’s Mac can inspect local exports and decrypt configured encrypted pairs with explicit approval. The upload service must independently limit remote storage use while the Mac is offline.
 
 ## Current status
 

@@ -50,17 +50,25 @@ final class Application: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             return
         }
         let app = NSApplication.shared
-        if CommandLine.arguments.contains("--check-external-projects") {
-            #if DEBUG
-            runProjectChecks()
-            #endif
-            return
+        let probes = CommandLine.arguments.dropFirst().filter {
+            $0 == "--check-external-projects" || $0 == "--shell-check"
         }
-        if CommandLine.arguments.contains("--shell-check") {
+        if let probe = probes.first {
             #if DEBUG
-            runChecks(app)
-            #endif
+            guard probes.count == 1,
+                ["INBOX_SYNTHETIC_PAIRS", "INBOX_TEST_AGE", "INBOX_TEST_PIN"].allSatisfy({
+                    ProcessInfo.processInfo.environment[$0]?.isEmpty == false
+                })
+            else {
+                FileHandle.standardError.write(Data("Choose one check and prepare the offline fixtures first.\n".utf8))
+                exit(2)
+            }
+            if probe == "--shell-check" { runChecks(app) } else { runProjectChecks() }
             return
+            #else
+            FileHandle.standardError.write(Data("These checks require a Debug build.\n".utf8))
+            exit(2)
+            #endif
         }
         let demo = CommandLine.arguments.contains("--demo")
         let delegate = Application(inbox: demo ? Inbox(items: Samples.cases(), source: LocalSamples(

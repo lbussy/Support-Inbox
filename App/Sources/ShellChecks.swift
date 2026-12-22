@@ -26,9 +26,6 @@ private struct OfflineInvitations: InvitationOperator {
 extension Application {
     /// A separate nonvisual probe. It does not satisfy the shell or accessibility checks.
     static func runProjectChecks() {
-        guard ["INBOX_SYNTHETIC_PAIRS", "INBOX_TEST_AGE", "INBOX_TEST_PIN"].allSatisfy({
-            ProcessInfo.processInfo.environment[$0]?.isEmpty == false
-        }) else { exit(2) }
         Task { @MainActor in
             let suite = "SupportInbox.external." + UUID().uuidString
             let defaults = UserDefaults(suiteName:suite)!
@@ -255,7 +252,7 @@ extension Application {
         let env = ProcessInfo.processInfo.environment
         guard let fixtures = env["INBOX_SYNTHETIC_PAIRS"], let binary = env["INBOX_TEST_AGE"],
             let pin = env["INBOX_TEST_PIN"]
-        else { return }
+        else { throw VerificationError.executable }
         let fm = FileManager.default
         let base = URL(fileURLWithPath: fixtures)
         let parent = URL(fileURLWithPath: "/private/tmp").appendingPathComponent(
@@ -291,6 +288,16 @@ extension Application {
         }
         status.scheduleDiscovery()
         precondition(status.canCheckInbox && !status.canCheck)
+        // Exercise the real wake callback without sleeping the host or notifying other apps.
+        let wake = NSSelectorFromString("wake")
+        precondition(live.responds(to: wake))
+        try fm.removeItem(at: unexpected)
+        _ = live.perform(wake)
+        precondition(status.candidatesForSetup.count == 2 && status.watching.isEmpty)
+        try fm.createDirectory(at: unexpected, withIntermediateDirectories: false)
+        _ = live.perform(wake)
+        precondition(status.candidatesForSetup.count == 3 && status.watching.isEmpty)
+        print("Wake callback reconciled missed events without authorizing monitoring")
         try fm.removeItem(at: unexpected)
         status.checkInbox()
         precondition(status.candidatesForSetup.count == 2)

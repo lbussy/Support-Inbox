@@ -1,13 +1,13 @@
 # Evaluate Support Inbox on a Mac
 
-Support Inbox is for maintainers who need to triage diagnostic submissions without unpacking them. Reporters use their project's export or submission tool. This is a development build for Apple silicon. There is no public installer.
+Support Inbox is for maintainers who need to triage diagnostic submissions without unpacking them. Reporters use their project's export or submission tool. This is a development build for Apple silicon. The maintainer does not distribute binaries. Each developer handles [local compilation, installation, signing, infrastructure, and credentials](release-qualification.md#developer-responsibilities).
 
 | If you need | What works today |
 |---|---|
 | Review an export on one Mac | Manual import of supported legacy exports or a standard project ZIP. No cloud account required. |
 | Add another producer | Use the [standard report contract](../Contracts/Standard/README.md). A folder and a stable project ID are enough to start setup. The producer must already write compatible files. |
 | Receive WsprryPi submissions | The [controlled beta](phase-8-1-10-gate-j.md#activation-result) uses an eligible issue or a maintainer PIN. Access to the receiving folder and the matching identity is restricted. |
-| Enable QRSSMac online or accept arbitrary public uploads | QRSSMac online integration is post-release. Unrestricted public intake is disabled. |
+| Enable QRSSMac online or accept arbitrary public uploads | QRSSMac online integration is deferred. Unrestricted public intake is disabled. |
 
 ## Run a private evaluation
 

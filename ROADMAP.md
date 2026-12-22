@@ -1,6 +1,6 @@
 # Support Inbox roadmap
 
-The first release covers WsprryPi. Schedule all remaining QRSSMac work, including provisioning, producer changes, and independent and combined qualification, after publication. Keep existing offline compatibility and safety checks for shipped code. See the [historical numbering key](#historical-numbering) for earlier records.
+Current work covers personal use with the existing WsprryPi controlled beta. QRSSMac online integration and combined operation require a separate future decision. Keep existing offline compatibility and safety checks. See the [historical numbering key](#historical-numbering) for earlier records.
 
 [ADR-028](docs/decisions/ADR-028.md) applies from Phase 14 and throughout retention. All diagnostic archives remain untrusted.
 
@@ -25,7 +25,7 @@ The first release covers WsprryPi. Schedule all remaining QRSSMac work, includin
 | 15 | [Retention, cleanup, and maintenance](docs/development/phase-15-prompt.md) | Complete | [Inbox, Archived, file links, and recovery](docs/maintenance.md). Gate I remains separate |
 | 16 | [External application definitions](docs/implementation-plan.md#phase-16--external-application-definitions) | Complete | [Acceptance evidence](docs/development/phase-16-assessment.md). Discover one folder per application under Dropbox Support Inbox. Monitor encrypted pairs and support manual imports without rebuilding. Review optional Branding assets and Configuration JSON. Verify isolation and recovery. |
 | 17 | [Documentation](docs/implementation-plan.md#phase-17--documentation) | Complete | [Offline evaluation](docs/getting-started.md) and [clean-checkout evidence](docs/development/phase-17-assessment.md). |
-| 18 | Release qualification | Not started | Security, installation, migration, recovery, and reproducibility. Gates J and K remain separate |
+| 18 | [Release qualification](docs/release-qualification.md) | Complete | Personal installation, local rebuilds, Keychain continuity, recovery, and sleep/wake. No binary distribution. |
 | 19 (post-release) | QRSSMac producer integration | Not started | QRSSMac and combined qualification, Gate H, ordinary ZIP fallback, encrypted submission, consent, and partial evidence |
 
 The [Phase 2 contracts](Contracts/README.md) and [offline checks](Tests/Contracts/README.md) establish a baseline for future implementation. The [Phase 3 app](docs/development.md) initially used synthetic data only. The [Phase 4 ledger](docs/data-model.md) keeps synthetic jobs and downloaded files. [Phase 5](docs/cryptographic-validation.md) verifies synthetic encrypted pairs with disposable identities through archive hashing. [Phase 6](docs/archive-inspection.md) adds manual local inspection, bounded in-memory extraction, and quarantine. [Phase 7](docs/dropbox-integration.md) adds read-only discovery, downloads, and recovery validated against local mocks. Live Dropbox qualification remains separate. [Phase 8](docs/upload-qualification.md) completed the local simulation and [offline Worker rehearsal](docs/phase-7-worker.md). The [Option A rehearsal](docs/option-a.md) separates project ledgers. Unrestricted public intake remains deferred pending [provider and Free-plan qualification](docs/upload-qualification.md). No subsequent work is authorized by this roadmap.
