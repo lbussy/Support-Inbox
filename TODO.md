@@ -26,5 +26,8 @@
 ### Post-release
 
 - ▧ Phase 19 — Provision and qualify QRSSMac, integrate encrypted submissions, and verify isolation and limits during combined operation.
+- ▧ Phase 20 — Generalize the upload client and Cloudflare Worker for [Standard Report](Contracts/Standard/README.md) applications. Write and test an end-to-end guide that takes a developer from fresh Cloudflare and Dropbox accounts to reviewing an encrypted submission from their own app in Support Inbox.
+  - Cover Worker deployment, Dropbox app permissions and folder sync, secrets, encryption keys, GitHub issue and PIN authorization, and storage limits enforced before upload.
+  - Include a working client example and verify upload, receipt matching, decryption, and local export after a failed upload without relying on WsprryPi infrastructure.
 
 [Roadmap](ROADMAP.md) · [Implementation plan](docs/implementation-plan.md)
