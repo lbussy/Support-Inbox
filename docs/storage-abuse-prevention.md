@@ -6,7 +6,7 @@ An attacker can bypass the reporting client, fabricate metadata, replay requests
 |---|---|---|
 | Temporary Dropbox links | A link grant does not establish a byte ceiling. The mock accepted excess storage before rejection. | No unrestricted public fallback. The owner accepted storage exposure for both [WsprryPi issue and PIN grants](decisions/ADR-027.md). Qualification and activation remain separate. |
 | Single-request controlled streaming | A permissive sink may keep a prefix. The B4 staged full-size screen exceeded the CPU budget. | Historical comparison only. |
-| Bounded sequential sessions | Smaller invocations may reduce CPU pressure. Offset semantics, actual cost, and abandoned storage remain unresolved. | [Phase 7 local checks](upload-qualification.md) passed. Provider and CPU evidence remain required. |
+| Bounded sequential sessions | Smaller invocations may reduce CPU pressure. Offset semantics, actual cost, and abandoned storage remain unresolved. | [Phase 7 local checks](archive/qualification/upload-qualification.md) passed. Provider and CPU evidence remain required. |
 
 ## Admission invariant
 
@@ -22,7 +22,7 @@ Subtract pending committed objects, active and uncertain reservations, remote qu
 4. Persist intent before finish. Reconcile lost commits at the exact reserved destination using identity, revision, length, and digest evidence. Never blindly append or overwrite. Verify the receipt and completion declaration independently.
 5. Verify partial session charges, expiry, provider cleanup, and revision-safe deletion separately. A documented lifetime alone proves no space recovery. Require durable local disposition, explicit cleanup approval, and confirmed provider outcome before releasing the corresponding liability.
 
-Preserve manual export and import if qualification fails. No silent transition to paid capacity or unrestricted links. See the [budget](cloudflare-free-budget.md), [recovery cases](wsprrypi-qualification.md), and [decision register](decisions/README.md).
+Preserve manual export and import if qualification fails. No silent transition to paid capacity or unrestricted links. See the [budget](cloudflare-free-budget.md), [recovery cases](archive/qualification/wsprrypi-qualification.md), and [decision register](decisions/README.md).
 
 ## Liability transitions
 

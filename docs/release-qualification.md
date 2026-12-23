@@ -1,6 +1,6 @@
 # Maintainer release qualification
 
-**Personal use only.** The maintainer builds and runs this app locally. No binary distribution, installer delivery, or notarization is planned. The existing [WsprryPi controlled beta](phase-8-1-10-gate-j.md#activation-result) and its accepted limitations remain in force. QRSSMac online integration is a separate future decision.
+**Personal use only.** The maintainer builds and runs this app locally. No binary distribution, installer delivery, or notarization is planned. The existing [WsprryPi controlled beta](archive/qualification/phase-8-1-10-gate-j.md#activation-result) and its accepted limitations remain in force. QRSSMac online integration is a separate future decision.
 
 ## Candidate and scope
 
@@ -81,7 +81,7 @@ For comparisons on this host, investigate a repeatable doubling of these elapsed
 ## Personal-use disposition
 
 - The owner has no fresh Mac account. Fresh-account qualification is excluded and untested. The existing isolated installation, schema migration, and recovery results apply to private test stores on the same Mac.
-- The [Gate J record](phase-8-1-10-gate-j.md#activation-result) covers verified WsprryPi issue and PIN delivery and the [ADR-027 exception](decisions/ADR-027.md) covers residual direct-link storage exposure. These decisions remain specific to the existing controlled beta. No live provider, credential, budget, or account changes were made. No third-party installation inherits this evidence.
+- The [Gate J record](archive/qualification/phase-8-1-10-gate-j.md#activation-result) covers verified WsprryPi issue and PIN delivery and the [ADR-027 exception](decisions/ADR-027.md) covers residual direct-link storage exposure. These decisions remain specific to the existing controlled beta. No live provider, credential, budget, or account changes were made. No third-party installation inherits this evidence.
 - The local ZIP comparison is engineering evidence only. Binary publication, Developer ID distribution signing, notarization, and testing other developers’ installations are outside Phase 18.
 - Physical sleep/wake passed on this Mac on 2026-12-22. The macOS power log recorded software sleep at 10:52:12 and wake activity at 10:52:14 local time. The network-isolated Debug probe staged the missing receipt on the system sleep notification. On the real wake callback, the monitor recovered one pending pair and generated one simulated alert. A rescan produced no duplicate and Weather stayed paused. This brief cycle did not test prolonged sleep or live Dropbox synchronization.
 

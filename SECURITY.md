@@ -2,7 +2,7 @@
 
 [ADR-028](docs/decisions/ADR-028.md) applies throughout the archive lifecycle. Treat every diagnostic file and claim as untrusted, including after successful decryption, inspection, and human review. Report any path that bypasses containment or opens a member in another application.
 
-There is no supported public release. The [controlled WsprryPi beta](docs/phase-8-1-10-gate-j.md#activation-result) is active. Never test a suspected problem against the live service or a real submission. Use [synthetic offline inputs](docs/getting-started.md). The [qualification lab](Development/Qualification/README.md) is experimental.
+There is no supported public release. The [controlled WsprryPi beta](docs/archive/qualification/phase-8-1-10-gate-j.md#activation-result) is active. Never test a suspected problem against the live service or a real submission. Use [synthetic offline inputs](docs/getting-started.md). The [qualification lab](Development/Qualification/README.md) is experimental.
 
 ## Report privately
 

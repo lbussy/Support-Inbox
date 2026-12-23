@@ -1,0 +1,19 @@
+{
+  "name": "replace-with-your-worker",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-01-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {"bindings": [{"name":"INBOX","class_name":"Inbox"}]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["Inbox"]}],
+  "vars": {
+    "PROJECT": "weather",
+    "KEY_ID": "demo-key",
+    "REPO": "OWNER/REPOSITORY",
+    "ACCOUNT_ID": "replace-with-dropbox-account-id",
+    "BUDGET": "33554432",
+    "ISSUES": "off",
+    "PINS": "off"
+  }
+}

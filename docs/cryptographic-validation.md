@@ -24,7 +24,7 @@ Call decrypt only after a maintainer request. The approval callback must present
 
 [Age](../Packages/IntakeSecurity/Sources/IntakeSecurity/Age.swift) requires a protected installation path and externally trusted SHA-256. A path digest alone cannot defeat concurrent local replacement by a party able to modify that installation. The local tests derive a test pin from the installed tool to exercise matching and mismatching pins. They do not establish provenance. See [ADR-009](decisions/ADR-009.md).
 
-The [private WsprryPi beta reader](phase-8-1.md#mac-reader-procedure) uses a fixed local age identity only after explicit approval. It requires a single-link regular file owned by the current user, mode `0400`, at most 4 KiB, with no symlinks in its path. Only the approved WsprryPi key ID is eligible.
+The [private WsprryPi beta reader](archive/qualification/phase-8-1.md#mac-reader-procedure) uses a fixed local age identity only after explicit approval. It requires a single-link regular file owned by the current user, mode `0400`, at most 4 KiB, with no symlinks in its path. Only the approved WsprryPi key ID is eligible.
 
 The standard noninteractive Keychain reader requests a nonsynchronizing data-protection generic password under a development or production service and project-specific key account. Provisioning must assign distinct native keys to projects and validate their public recipients. Pass a single native identity line without comments or newline. No plugin, passphrase, or arbitrary key list is accepted. Only disposable test doubles have been exercised. Signed application access, rotation procedures, and backup recovery remain unqualified.
 

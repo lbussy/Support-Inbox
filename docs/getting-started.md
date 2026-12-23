@@ -5,13 +5,13 @@ Support Inbox is for maintainers who need to triage diagnostic submissions witho
 | If you need | What works today |
 |---|---|
 | Review an export on one Mac | Manual import of supported legacy exports or a standard project ZIP. No cloud account required. |
-| Add another producer | Use the [standard report contract](../Contracts/Standard/README.md). A folder and a stable project ID are enough to start setup. The producer must already write compatible files. |
-| Receive WsprryPi submissions | The [controlled beta](phase-8-1-10-gate-j.md#activation-result) uses an eligible issue or a maintainer PIN. Access to the receiving folder and the matching identity is restricted. |
+| Add another producer | Follow [Receive your first encrypted support report](integrate-your-app.md) to set up the example client, your Worker, and your Dropbox App Folder. The automatic path is an offline-tested candidate pending live qualification. |
+| Receive WsprryPi submissions | The [controlled beta](archive/qualification/phase-8-1-10-gate-j.md#activation-result) uses an eligible issue or a maintainer PIN. Access to the receiving folder and the matching identity is restricted. |
 | Enable QRSSMac online or accept arbitrary public uploads | QRSSMac online integration is deferred. Unrestricted public intake is disabled. |
 
 ## Run a private evaluation
 
-Allow several minutes and room for Xcode build products. The commands use Git, Bash, and the macOS sandbox-exec utility. Use a disposable local account on an unlocked Apple silicon Mac with full Xcode and its command-line tools selected. The target is macOS 14 or later. The [verification record](development/phase-17-assessment.md) lists the tested versions. Quit other copies. Window capture must be available to the test process. The check brings up synthetic windows and closes them automatically.
+Allow several minutes and room for Xcode build products. The commands use Git, Bash, and the macOS sandbox-exec utility. Use a disposable local account on an unlocked Apple silicon Mac with full Xcode and its command-line tools selected. The target is macOS 14 or later. The [verification record](archive/development/phase-17-assessment.md) lists the tested versions. Quit other copies. Window capture must be available to the test process. The check brings up synthetic windows and closes them automatically.
 
 Before going offline, obtain a clean copy of this repository, Python 3, and trusted age and age-keygen binaries on PATH. Use age 1.4.0 for the fixture generator's -pq=false option. Verify the tools independently first. Computing a local hash below only pins the selected copy. No provider account, paid service, developer certificate, personal key, or live folder is needed. A private repository may require Git access to obtain the source.
 

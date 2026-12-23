@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a [guide to automated support reports](docs/integrate-your-app.md), a Python client, and a Cloudflare Worker for developers using their own Dropbox App Folder. The client and Worker passed offline checks with simulated services.
+
 - Added Mark as Resolved and Reopen to inspected submissions in Inbox and Archived. Pending and Quarantine remain automatic.
 
 - Live and demo now share the original split inbox. Project and status counts, received dates, and inspection details reflect the selected mailbox. The live toolbar switches between case and contact columns.

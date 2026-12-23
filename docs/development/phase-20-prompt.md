@@ -1,6 +1,8 @@
 # Phase 20 implementation prompt — Independent uploads
 
-When the owner selects Phase 20, implement the [Phase 20 plan](phase-20-plan.md) in Support-Inbox. A developer starting with a clean checkout and their own accounts must be able to follow one guide, submit synthetic diagnostics from their app, and inspect them on the Mac without WsprryPi access or maintainer assistance.
+**Development complete.** This prompt records the original scope. For deployment, follow the [setup guide](../integrate-your-app.md). Independent live setup and Free-plan performance remain unverified.
+
+The original assignment was to implement the [Phase 20 plan](phase-20-plan.md) in Support-Inbox. A developer starting with a clean checkout and their own accounts must be able to follow one guide, submit synthetic diagnostics from their app, and inspect them on the Mac without WsprryPi access or maintainer assistance.
 
 Follow [repository instructions](../../AGENTS.md), the [execution prompt](implementation-prompt.md), and [Sections 7.2 and 21](../implementation-plan.md). Record the checkout, branch, commit, existing changes, and authorized gates. Preserve unrelated work. This file grants no authority. Use A for documentation and B for local implementation and network-denied synthetic tests when authorized.
 
@@ -25,4 +27,4 @@ Run every offline case in [the plan](phase-20-plan.md#3-prove-it-works), existin
 
 Obtain separate Section 21 approvals before account inspection (C), registration and grants (D), isolated deployment (E), bounded external synthetic runs (F), or remote cleanup (I). Complete independent local work while gated steps remain pending. With authorization, measure the Free deployment against Section 7.2, including maximum-size traffic. Have another developer follow only the guide on isolated infrastructure with synthetic data, including a failed upload and local recovery. Fix gaps and repeat from clean setup.
 
-Report changed files, commands, redacted evidence, skipped or failed checks, and the exact stopping point. Keep Phase 20 open until offline checks, the independent walkthrough, and Free-plan qualification all pass. Leave other repositories, existing deployments, and their grants untouched. No SDK, new service, Mac UI, production activation, or release. Do not stage, commit, push, or publish without explicit authorization.
+Report changed files, commands, redacted evidence, skipped or failed checks, and the exact stopping point. Keep live qualification open until offline checks, the independent walkthrough, and Free-plan qualification all pass. Leave other repositories, existing deployments, and their grants untouched. No SDK, new service, Mac UI, production activation, or release. Do not stage, commit, push, or publish without explicit authorization.

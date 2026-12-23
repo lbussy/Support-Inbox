@@ -2,11 +2,11 @@
 
 **17 December 2026 · Owner decision for support submissions.** Do not check Dropbox account space, request a temporary quota grant, or require a fresh storage reading before opening intake, issuing invitations, or accepting submissions. This supersedes earlier preflight and admission instructions. Keep project limits and existing access controls. If Dropbox rejects a write, report the failure and preserve the local export.
 
-[ADR-027](decisions/ADR-027.md) governs current admission. [ADR-026](decisions/ADR-026.md) records the earlier invitation policy. [Gate J](phase-8-1-10-gate-j.md#activation-result) verified production delivery and decryption for both issue and PIN submissions.
+[ADR-027](decisions/ADR-027.md) governs current admission. [ADR-026](decisions/ADR-026.md) records the earlier invitation policy. [Gate J](archive/qualification/phase-8-1-10-gate-j.md#activation-result) verified production delivery and decryption for both issue and PIN submissions.
 
 ## Current controlled beta
 
-[Phase 8.1.10](phase-8-1-10.md) adds multiple records and selectable invitations in PINs. Choose **New** for an unrelated concern. Save optional notes and an issue number, or create a PIN without entering any personal details. For a follow-up, select the existing record before creating another PIN. Correct or add the issue later with **Save**. Status and revocation use the selected invitation. Check the selected PIN explicitly. The Mac does not fetch grant history. Check both files before a replacement.
+[Phase 8.1.10](archive/qualification/phase-8-1-10.md) adds multiple records and selectable invitations in PINs. Choose **New** for an unrelated concern. Save optional notes and an issue number, or create a PIN without entering any personal details. For a follow-up, select the existing record before creating another PIN. Correct or add the issue later with **Save**. Status and revocation use the selected invitation. Check the selected PIN explicitly. The Mac does not fetch grant history. Check both files before a replacement.
 
 ## Operator workflow
 
@@ -46,7 +46,7 @@ Redemption atomically consumes the PIN and records the binding before obtaining 
 
 The beta Worker requires `POLICY_GENERATION` and `POLICY_EXPIRES` (Unix milliseconds) alongside the separate access secrets. A newer observed generation invalidates older active invitations. The ledger rejects rollback. Shutdown blocks creation and redemption. Properly configured status and revocation can still access the same ledger. The repository template remains disabled without secrets or public routes.
 
-The [deployed Option B Worker](implementation-plan.md#option-b) rejects the old empty issue POST without changing invitation redemption. Both RC.2.4 upload paths passed controlled verification. Since [Gate J](phase-8-1-10-gate-j.md#activation-result), each valid open WsprryPi issue qualifies automatically once. Follow-ups and private contacts use one-time PINs. Do not treat protocol negotiation as caller authentication. The legacy request was confirmed closed during activation. Reconcile consumed invitations against actual pairs before issuing replacements.
+The [deployed Option B Worker](implementation-plan.md#option-b) rejects the old empty issue POST without changing invitation redemption. Both RC.2.4 upload paths passed controlled verification. Since [Gate J](archive/qualification/phase-8-1-10-gate-j.md#activation-result), each valid open WsprryPi issue qualifies automatically once. Follow-ups and private contacts use one-time PINs. Do not treat protocol negotiation as caller authentication. The legacy request was confirmed closed during activation. Reconcile consumed invitations against actual pairs before issuing replacements.
 
 ## Offline verification
 
@@ -78,7 +78,7 @@ Support Inbox verified both returned builds against SHA-256 `1a105486c4b9617bc58
 
 Publish only `support-1a105486c4b9617bc58fb821674f03867a24a030c7bcf3d90370c4f0e169a11f.pyz` after authorization. Gate J verified hosted bytes before use. Both command forms verify the same digest before execution. Use an authorized issue number or `--invitation` alone with interactive PIN entry. Neither the example issue nor the placeholder host authorizes a destination.
 
-Before tester rollout, separately update the WsprryPi operator manual at `docs/User_Interface/Maintenance/support_bundle.md` and `docs/Support/index.md` for paired uploads, consent, private PIN entry, both SSH forms, and uncertain delivery. Review screenshots and render Sphinx. See the [activation result](phase-8-1.md#activation-result).
+Before tester rollout, separately update the WsprryPi operator manual at `docs/User_Interface/Maintenance/support_bundle.md` and `docs/Support/index.md` for paired uploads, consent, private PIN entry, both SSH forms, and uncertain delivery. Review screenshots and render Sphinx. See the [activation result](archive/qualification/phase-8-1.md#activation-result).
 
 ## Long-lived policy
 

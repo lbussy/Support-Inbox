@@ -1,10 +1,10 @@
 # Support Inbox architecture
 
-The [Mac app](development.md) reads local files. The active [WsprryPi controlled beta](phase-8-1-10-gate-j.md#activation-result) admits eligible issues and one-time PINs at the service. The reporter uploads through short-lived direct links. Dropbox desktop synchronizes the pair to a maintainer-selected folder. The reader reconciles both files, checks the project-specific receipt and encrypted bytes, and asks before decrypting. See [live intake](dropbox-integration.md) and [retention](maintenance.md). QRSSMac online integration remains post-release.
+The [Mac app](development.md) reads local files. The active [WsprryPi controlled beta](archive/qualification/phase-8-1-10-gate-j.md#activation-result) admits eligible issues and one-time PINs at the service. The reporter uploads through short-lived direct links. Dropbox desktop synchronizes the pair to a maintainer-selected folder. The reader reconciles both files, checks the project-specific receipt and encrypted bytes, and asks before decrypting. See [live intake](dropbox-integration.md) and [retention](maintenance.md). QRSSMac online integration remains post-release.
 
 For [standard projects](../Contracts/Standard/README.md), discovery lists immediate children of an approved parent. Setup binds one folder to one permanent ID. Definitions, static artwork, and key references have separate approval paths. A watcher admits complete encrypted pairs for later inspection. Manual import can work without a watcher. After approval, the reader checks the decrypted ZIP and its manifest under the pinned revision. Neither a matching receipt nor a valid manifest authenticates the sender. The [manual store](data-model.md#standard-project-recovery) preserves case outcomes and eligible originals. The demo, legacy reader, and manual store have separate ownership.
 
-The [research lab](../Development/Qualification/README.md) and [bounded upload coordinator](upload-qualification.md) describe separate experiments. The following end-to-end model is a design target. Direct beta links do not provide its hard transfer bounds or a trusted coordinator declaration to the local reader.
+The [research lab](../Development/Qualification/README.md) and [bounded upload coordinator](archive/qualification/upload-qualification.md) describe separate experiments. The following end-to-end model is a design target. Direct beta links do not provide its hard transfer bounds or a trusted coordinator declaration to the local reader.
 
 The [App Folder decision](decisions/ADR-022.md) separates server upload destinations. On the Mac the operator maps the WsprryPi project to the local arrival directory. Dropbox desktop owns synchronization.
 
@@ -23,7 +23,7 @@ The [local reader](dropbox-integration.md) uses filesystem events, bounded reads
 
 ## Qualification endpoint
 
-Historical experiment only. For current service state and separately authorized rollback, consult the [Gate J record](phase-8-1-10-gate-j.md#stop-and-rollback).
+Historical experiment only. For current service state and separately authorized rollback, consult the [Gate J record](archive/qualification/phase-8-1-10-gate-j.md#stop-and-rollback).
 
 [ADR-023](decisions/ADR-023.md) selects one temporary Cloudflare-provided HTTPS URL for WsprryPi qualification. Its Worker verifies a short-lived bearer token before accessing the coordinator. Gate E supports control probes and operator shutdown only. Separately authorized synthetic uploads must still pass all admission and storage controls. Production and the existing beta issuer remain independent.
 

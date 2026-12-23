@@ -2,6 +2,8 @@
 
 This local format is for a new producer. WsprryPi and QRSSMac retain their dedicated validators. A self-supplied receipt provides no independent evidence of origin, issue association, authorization, or delivery.
 
+See [Receive your first encrypted support report](../../docs/integrate-your-app.md) for a Python client, signed Mac setup, and automatic uploads using your own Cloudflare and Dropbox accounts.
+
 ## Producer
 
 Use the [definition](definition.schema.json), [manifest](manifest.schema.json), and [receipt](receipt.schema.json) schemas together with these byte-level checks. Encode strict UTF-8 JSON without a BOM, comments, duplicate decoded keys, fractions, or exponent notation. Use fewer than 12 nesting levels. Hash the exact bytes with ordinary SHA-256 and use lowercase hex. The [Weather example](weather.json) is an optional revision 2 override for a project created with the default revision 1.

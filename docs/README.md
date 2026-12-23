@@ -1,18 +1,25 @@
 # Support Inbox documentation
 
-[Evaluate the app offline](getting-started.md) · [Build and test](development.md#build-and-run) · [Standard report contract](../Contracts/Standard/README.md) · [Walkthrough verification](development/phase-17-assessment.md)
+## Using Support Inbox
 
-Start with the [roadmap](../ROADMAP.md) for status, the [complete implementation plan](implementation-plan.md) for requirements, and the [implementation prompt](development/implementation-prompt.md) for execution boundaries. The [decision register](decisions/README.md) tracks unresolved questions.
+- [Evaluate offline](getting-started.md) with disposable reports before connecting an account.
+- [Open and review submissions](development.md#use-the-wsprrypi-inbox), [manage invitations](invitations.md), and [recover archived cases](maintenance.md).
 
-- [WsprryPi APT handoff](development/wsprrypi-apt-handoff.md) covers Cloudflare ownership, GitHub distribution, and Dropbox boundaries.
+## Integrating an app
 
-- [WsprryPi controlled beta activation](phase-8-1.md) covers earlier rollback and historical verification. See [ADR-025](decisions/ADR-025.md) and the [WsprryPi implementation handoff](development/wsprrypi-pi-upload-handoff.md).
+- [Receive your first encrypted report](integrate-your-app.md) walks through setup, automatic upload, and verification.
+- [Review the code and locate the deployment target](../Services/Cloudflare/standard/README.md). Use the [Standard Report contract](../Contracts/Standard/README.md) for a new producer.
+- [Build and run](development.md#build-and-run) and [test locally](testing.md).
+
+## Maintaining the project
+
+Start with the [repository instructions](../AGENTS.md) and [roadmap](../ROADMAP.md). Use the [implementation plan](implementation-plan.md), [execution guidance](development/implementation-prompt.md), and [decisions](decisions/README.md) for scope and authorization. The [evidence archive](archive/README.md) holds prior trials, handoffs, and completed assessments.
 
 ## Deployment status
 
 [Phase 18 release qualification](release-qualification.md) records the supported test environment, local packaging procedure, recovery plan, and release blockers.
 
-Use the [Gate J activation result](phase-8-1-10-gate-j.md#activation-result) for the last recorded WsprryPi configuration, including the automatic issue allowance and five concurrent PINs. The [stop and rollback proposal](phase-8-1-10-gate-j.md#stop-and-rollback) is historical. Its authority is spent. Earlier trial endpoints, transfer experiments, and cutover proposals are not installation instructions. A local project cannot authorize a deployment. Obtain fresh [Section 21 authorization](implementation-plan.md#21-external-execution-authorization-gates) before changing services or performing live checks. Release qualification and publication remain separate.
+Use the [Gate J activation result](archive/qualification/phase-8-1-10-gate-j.md#activation-result) for the last recorded WsprryPi configuration, including the automatic issue allowance and five concurrent PINs. The [stop and rollback proposal](archive/qualification/phase-8-1-10-gate-j.md#stop-and-rollback) is historical. Its authority is spent. Earlier trial endpoints, transfer experiments, and cutover proposals are not installation instructions. A local project cannot authorize a deployment. Obtain fresh [Section 21 authorization](implementation-plan.md#21-external-execution-authorization-gates) before changing services or performing live checks. Release qualification and publication remain separate.
 
 ## Design and risk
 
@@ -26,22 +33,6 @@ Use the [Gate J activation result](phase-8-1-10-gate-j.md#activation-result) for
 - [Threat model](threat-model.md) maps each compromise to prevention and recovery.
 - [Storage abuse prevention](storage-abuse-prevention.md) defines the admission and recovery requirements.
 - [Cloudflare Free budget](cloudflare-free-budget.md) identifies the failed CPU gate and capacity assumptions.
-- [Phase 7 authorization plan](phase-7-authorization.md) lists the proposed execution limits, owner decisions, and stop conditions for each remaining gate.
-- [WsprryPi Gate E preparation](phase-7-5-e2.md) records the E1 snapshot, temporary endpoint decision, and frozen offline controls.
-- [WsprryPi Gate E execution ticket](phase-7-5-e3.md) records transient 1042 responses, bounded readiness, successful live controls, shutdown, and credential removal.
-- [Option A offline results](option-a.md) cover separate project authorities, shared capacity, and qualification isolation.
-- [Phase 7.6](phase-7-6.md) covers direct beta uploads and the stopped session pilot.
-- [Phase 7.3 Worker](phase-7-worker.md) records the sanitized Gate C snapshot, offline test manifest, and remaining decisions.
-- [Phase 7 evidence](upload-qualification.md) covers the bounded session model, local measurements, and unresolved gates.
-- [Cloudflare service boundary](../Services/Cloudflare/README.md) describes the offline launcher and deployment prohibition.
-
-## Compatibility and evidence
-
-- [Existing project integration](existing-project-integration.md) identifies reviewed revisions and contract differences.
-- [Contract ownership](../Contracts/README.md) separates existing formats from planned transport records.
-- [Engineering handoff](wsprrypi-qualification.md) covers receipt compatibility and recovery scenarios.
-- [Historical qualification evidence](qualification-evidence.md) explains the [sanitized measurements](local-qualification.csv).
-- [Preservation inventory](qualification-inventory.md) maps the original research to the [offline qualification lab](../Development/Qualification/README.md).
 
 ## Working in this repository
 

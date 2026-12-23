@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200" role="img" aria-labelledby="title desc">
+<title id="title">Support Inbox • SV-1 and SV-2 runtime interfaces and communications</title>
+<desc id="desc">The reporter encrypts diagnostics locally. A Cloudflare Worker and its SQLite Durable Object authorize an issue through GitHub or redeem a maintainer PIN. The Worker stores the encrypted ZIP and receipt in Dropbox. Dropbox desktop syncs the pair to the Mac, where Support Inbox checks it and decrypts only on approval. HTTPS connections use destination port 443. Dropbox desktop initiates sync. Local file reads and the Cloudflare binding have no public port.</desc>
+<defs>
+<marker id="data" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto-start-reverse" viewBox="0 0 9 8"><path d="M0 0L8 4L0 8Z" fill="#006858"/></marker>
+<marker id="control" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto-start-reverse" viewBox="0 0 9 8"><path d="M0 0L8 4L0 8Z" fill="#425970"/></marker>
+</defs><rect width="1200" height="1200" fill="white"/><g font-family="Helvetica Neue, Arial, sans-serif">
+<text x="24" y="40" font-size="28" fill="#152f45" font-weight="700" text-anchor="start">SV-1 + SV-2   /   Support Inbox</text>
+<path d="M682 32h52" fill="none" stroke="#006858" stroke-width="3" marker-end="url(#data)" />
+<text x="746" y="38" font-size="17" fill="#006858" font-weight="700" text-anchor="start">Report data</text>
+<path d="M892 32h52" fill="none" stroke="#425970" stroke-width="2.3" marker-end="url(#control)" stroke-dasharray="8 5" marker-start="url(#control)"/>
+<text x="956" y="38" font-size="17" fill="#425970" font-weight="700" text-anchor="start">Authorization / status</text>
+<rect x="24" y="74" width="288" height="206" fill="#f5f8fa" stroke="#8295a4" stroke-width="1.5"/>
+<text x="40" y="101" font-size="16" fill="#425970" font-weight="700" text-anchor="start">REPORTER’S DEVICE</text>
+<rect x="478" y="74" width="298" height="338" fill="#f5f8fa" stroke="#8295a4" stroke-width="1.5"/>
+<text x="494" y="101" font-size="16" fill="#425970" font-weight="700" text-anchor="start">CLOUDFLARE</text>
+<rect x="934" y="74" width="242" height="180" fill="#f5f8fa" stroke="#8295a4" stroke-width="1.5"/>
+<text x="950" y="101" font-size="16" fill="#425970" font-weight="700" text-anchor="start">GITHUB</text>
+<rect x="934" y="460" width="242" height="288" fill="#f5f8fa" stroke="#8295a4" stroke-width="1.5"/>
+<text x="950" y="487" font-size="16" fill="#425970" font-weight="700" text-anchor="start">DROPBOX</text>
+<rect x="24" y="460" width="752" height="288" fill="#f5f8fa" stroke="#8295a4" stroke-width="1.5"/>
+<text x="40" y="487" font-size="16" fill="#425970" font-weight="700" text-anchor="start">MAINTAINER’S MAC</text>
+<rect x="42" y="120" width="252" height="135" fill="white" stroke="#152f45" stroke-width="2"/>
+<rect x="42" y="120" width="252" height="42" fill="#152f45" stroke="#152f45" stroke-width="2"/>
+<text x="168.0" y="148" font-size="20" fill="white" font-weight="700" text-anchor="middle">Reporter app</text>
+<text x="168.0" y="188" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">Build ZIP and encrypt</text>
+<text x="168.0" y="213" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">with public recipient</text>
+<text x="168.0" y="238" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">Keep local export</text>
+<rect x="496" y="120" width="262" height="110" fill="white" stroke="#152f45" stroke-width="2"/>
+<rect x="496" y="120" width="262" height="42" fill="#152f45" stroke="#152f45" stroke-width="2"/>
+<text x="627.0" y="148" font-size="20" fill="white" font-weight="700" text-anchor="middle">Worker</text>
+<text x="627.0" y="188" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">HTTPS • TCP 443</text>
+<text x="627.0" y="213" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">Route project requests</text>
+<rect x="496" y="286" width="262" height="110" fill="white" stroke="#152f45" stroke-width="2"/>
+<rect x="496" y="286" width="262" height="42" fill="#152f45" stroke="#152f45" stroke-width="2"/>
+<text x="627.0" y="314" font-size="20" fill="white" font-weight="700" text-anchor="middle">SQLite Durable Object</text>
+<text x="627.0" y="354" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">Check grants and limits</text>
+<text x="627.0" y="379" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">Write to Dropbox</text>
+<rect x="952" y="120" width="206" height="110" fill="white" stroke="#152f45" stroke-width="2"/>
+<rect x="952" y="120" width="206" height="42" fill="#152f45" stroke="#152f45" stroke-width="2"/>
+<text x="1055.0" y="148" font-size="20" fill="white" font-weight="700" text-anchor="middle">Issues API</text>
+<text x="1055.0" y="188" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">api.github.com</text>
+<text x="1055.0" y="213" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">Verify open issue</text>
+<rect x="952" y="557" width="206" height="135" fill="white" stroke="#152f45" stroke-width="2"/>
+<rect x="952" y="557" width="206" height="42" fill="#152f45" stroke="#152f45" stroke-width="2"/>
+<text x="1055.0" y="585" font-size="20" fill="white" font-weight="700" text-anchor="middle">App Folder</text>
+<text x="1055.0" y="625" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">/Reports</text>
+<text x="1055.0" y="650" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">UUID.zip.age</text>
+<text x="1055.0" y="675" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">UUID.receipt.json</text>
+<rect x="42" y="605" width="252" height="135" fill="white" stroke="#152f45" stroke-width="2"/>
+<rect x="42" y="605" width="252" height="42" fill="#152f45" stroke="#152f45" stroke-width="2"/>
+<text x="168.0" y="633" font-size="20" fill="white" font-weight="700" text-anchor="middle">Support Inbox</text>
+<text x="168.0" y="673" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">Verify pair and decrypt</text>
+<text x="168.0" y="698" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">on maintainer approval</text>
+<text x="168.0" y="723" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">Private key in Keychain</text>
+<rect x="496" y="605" width="262" height="135" fill="white" stroke="#152f45" stroke-width="2"/>
+<rect x="496" y="605" width="262" height="42" fill="#152f45" stroke="#152f45" stroke-width="2"/>
+<text x="627.0" y="633" font-size="20" fill="white" font-weight="700" text-anchor="middle">Dropbox desktop</text>
+<text x="627.0" y="673" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">Sync both files</text>
+<text x="627.0" y="698" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">to the local Reports folder</text>
+<text x="627.0" y="723" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">Keep available offline</text>
+<rect x="42" y="499" width="252" height="85" fill="white" stroke="#152f45" stroke-width="2"/>
+<rect x="42" y="499" width="252" height="42" fill="#152f45" stroke="#152f45" stroke-width="2"/>
+<text x="168.0" y="527" font-size="20" fill="white" font-weight="700" text-anchor="middle">PIN command</text>
+<text x="168.0" y="567" font-size="18" fill="#152f45" font-weight="400" text-anchor="middle">report.py --mint</text>
+<path d="M294 160H495" fill="none" stroke="#425970" stroke-width="2.3" marker-end="url(#control)" stroke-dasharray="8 5" marker-start="url(#control)"/>
+<text x="395" y="126" font-size="18" fill="#425970" font-weight="700" text-anchor="middle">01   Issue or PIN</text>
+<text x="395" y="148" font-size="17" fill="#425970" font-weight="400" text-anchor="middle">Upload grant</text>
+<path d="M294 218H495" fill="none" stroke="#006858" stroke-width="3" marker-end="url(#data)" />
+<text x="395" y="190" font-size="17" fill="#006858" font-weight="700" text-anchor="middle">01   Receipt, then</text>
+<text x="395" y="210" font-size="17" fill="#006858" font-weight="700" text-anchor="middle">encrypted ZIP</text>
+<path d="M627 230V285" fill="none" stroke="#006858" stroke-width="3" marker-end="url(#data)" />
+<text x="644" y="264" font-size="16" fill="#006858" font-weight="700" text-anchor="start">03   Binding</text>
+<path d="M758 305H838V172H951" fill="none" stroke="#425970" stroke-width="2.3" marker-end="url(#control)" stroke-dasharray="8 5" marker-start="url(#control)"/>
+<text x="852" y="134" font-size="17" fill="#425970" font-weight="700" text-anchor="middle">04   Issue lookup</text>
+<text x="852" y="155" font-size="17" fill="#425970" font-weight="400" text-anchor="middle">HTTPS • 443</text>
+<path d="M758 367H1055V556" fill="none" stroke="#006858" stroke-width="3" marker-end="url(#data)" />
+<text x="974" y="335" font-size="18" fill="#006858" font-weight="700" text-anchor="middle">05   Encrypted ZIP, then receipt</text>
+<text x="961" y="357" font-size="17" fill="#006858" font-weight="400" text-anchor="middle">Dropbox API • HTTPS 443</text>
+<path d="M952 651H759" fill="none" stroke="#006858" stroke-width="3" marker-end="url(#data)" />
+<text x="855" y="620" font-size="17" fill="#006858" font-weight="700" text-anchor="middle">06   ZIP + receipt</text>
+<text x="855" y="641" font-size="17" fill="#006858" font-weight="400" text-anchor="middle">HTTPS • 443</text>
+<path d="M496 651H295" fill="none" stroke="#006858" stroke-width="3" marker-end="url(#data)" />
+<text x="395" y="620" font-size="18" fill="#006858" font-weight="700" text-anchor="middle">07   Local files</text>
+<text x="395" y="641" font-size="17" fill="#006858" font-weight="400" text-anchor="middle">Read only</text>
+<path d="M294 543H394V261H535V231" fill="none" stroke="#425970" stroke-width="2.3" marker-end="url(#control)" stroke-dasharray="8 5" marker-start="url(#control)"/>
+<text x="373" y="362" font-size="17" fill="#425970" font-weight="700" text-anchor="end">02   Admin request</text>
+<text x="373" y="385" font-size="17" fill="#425970" font-weight="400" text-anchor="end">and PIN</text>
+<path d="M206 499V256" fill="none" stroke="#425970" stroke-width="2.3" marker-end="url(#control)" stroke-dasharray="8 5"/>
+<text x="190" y="349" font-size="17" fill="#425970" font-weight="700" text-anchor="end">Share PIN</text>
+<text x="190" y="371" font-size="17" fill="#425970" font-weight="400" text-anchor="end">out of band</text>
+<text x="24" y="788" font-size="24" font-weight="700" fill="#152f45">Runtime connections</text>
+<text x="314" y="788" font-size="18" font-weight="400" fill="#425970">Arrows show data flow. The table lists the side that opens each connection first.</text>
+<rect x="24" y="808" width="1152" height="40" fill="#152f45"/>
+<text x="38" y="834" font-size="16" font-weight="700" fill="white">ID</text>
+<text x="92" y="834" font-size="16" font-weight="700" fill="white">INITIATOR → DESTINATION</text>
+<text x="465" y="834" font-size="16" font-weight="700" fill="white">PROTOCOL / PORT</text>
+<text x="702" y="834" font-size="16" font-weight="700" fill="white">INTERFACE</text>
+<rect x="24" y="848" width="1152" height="41" fill="#eef3f6"/>
+<text x="38" y="875" font-size="18" font-weight="700" fill="#006858">01</text>
+<text x="92" y="875" font-size="18" font-weight="700" fill="#152f45">Reporter app → Worker</text>
+<text x="465" y="875" font-size="18" font-weight="400" fill="#152f45">HTTPS / TCP 443</text>
+<text x="702" y="875" font-size="17" font-weight="400" fill="#425970">POST /admit, /unit, /finish</text>
+<rect x="24" y="889" width="1152" height="41" fill="#fff"/>
+<text x="38" y="916" font-size="18" font-weight="700" fill="#006858">02</text>
+<text x="92" y="916" font-size="18" font-weight="700" fill="#152f45">PIN command → Worker</text>
+<text x="465" y="916" font-size="18" font-weight="400" fill="#152f45">HTTPS / TCP 443</text>
+<text x="702" y="916" font-size="17" font-weight="400" fill="#425970">POST /pin · admin request and PIN response</text>
+<rect x="24" y="930" width="1152" height="41" fill="#eef3f6"/>
+<text x="38" y="957" font-size="18" font-weight="700" fill="#006858">03</text>
+<text x="92" y="957" font-size="18" font-weight="700" fill="#152f45">Worker → Durable Object</text>
+<text x="465" y="957" font-size="18" font-weight="400" fill="#152f45">Internal · no public port</text>
+<text x="702" y="957" font-size="17" font-weight="400" fill="#425970">INBOX binding · fetch(request)</text>
+<rect x="24" y="971" width="1152" height="41" fill="#fff"/>
+<text x="38" y="998" font-size="18" font-weight="700" fill="#006858">04</text>
+<text x="92" y="998" font-size="18" font-weight="700" fill="#152f45">Durable Object → GitHub</text>
+<text x="465" y="998" font-size="18" font-weight="400" fill="#152f45">HTTPS / TCP 443</text>
+<text x="702" y="998" font-size="17" font-weight="400" fill="#425970">GET api.github.com/repos/{owner}/{repo}/issues/{n}</text>
+<rect x="24" y="1012" width="1152" height="66" fill="#eef3f6"/>
+<text x="38" y="1039" font-size="18" font-weight="700" fill="#006858">05</text>
+<text x="92" y="1039" font-size="18" font-weight="700" fill="#152f45">Durable Object → Dropbox</text>
+<text x="465" y="1039" font-size="18" font-weight="400" fill="#152f45">HTTPS / TCP 443</text>
+<text x="702" y="1039" font-size="17" font-weight="400" fill="#425970">POST api.dropboxapi.com · OAuth token refresh</text>
+<text x="702" y="1063" font-size="17" font-weight="400" fill="#425970">POST content.dropboxapi.com · upload session and receipt</text>
+<rect x="24" y="1078" width="1152" height="41" fill="#fff"/>
+<text x="38" y="1105" font-size="18" font-weight="700" fill="#006858">06</text>
+<text x="92" y="1105" font-size="18" font-weight="700" fill="#152f45">Dropbox desktop → Dropbox</text>
+<text x="465" y="1105" font-size="18" font-weight="400" fill="#152f45">HTTPS / TCP 443</text>
+<text x="702" y="1105" font-size="17" font-weight="400" fill="#425970">Desktop initiates sync · files download to the Mac</text>
+<rect x="24" y="1119" width="1152" height="41" fill="#eef3f6"/>
+<text x="38" y="1146" font-size="18" font-weight="700" fill="#006858">07</text>
+<text x="92" y="1146" font-size="18" font-weight="700" fill="#152f45">Support Inbox → Reports folder</text>
+<text x="465" y="1146" font-size="18" font-weight="400" fill="#152f45">Local · no network port</text>
+<text x="702" y="1146" font-size="17" font-weight="400" fill="#425970">macOS file reads · encrypted ZIP and JSON receipt</text>
+<text x="24" y="1187" font-size="17" font-weight="400" fill="#425970">PIN delivery uses a private channel chosen by the maintainer. Support Inbox requires no inbound network listener.</text>
+</g></svg>

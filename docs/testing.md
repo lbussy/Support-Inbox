@@ -42,7 +42,7 @@ The [persistence tests](../Packages/IntakePersistence/Tests/IntakePersistenceTes
 
 ## Bounded upload simulation
 
-Run all three [coordinator commands](../Services/Cloudflare/README.md) in the private, network-denied launchers. Compare the [recorded results](upload-qualification.md) against the new run by project, unit size, exact byte counts, committed charges, and integrity. Timing varies. The [two-project Worker rehearsal](option-a.md) must complete both controls and the three synthetic pilot sizes with read-only verification. The Node screen must complete 24 cases with 2,258 units. Never compare host process CPU directly to an invocation budget. Test lease loss and expiry, unknown provider outcomes, throttling, cancellation, wrong receipt bytes, quota exhaustion, and replaced revisions. Recheck the historical source manifest and both producer pins. Account inspection, deployment, and external benchmarking are separate gates.
+Run all three [coordinator commands](../Services/Cloudflare/README.md) in the private, network-denied launchers. Compare the [recorded results](archive/qualification/upload-qualification.md) against the new run by project, unit size, exact byte counts, committed charges, and integrity. Timing varies. The [two-project Worker rehearsal](archive/qualification/option-a.md) must complete both controls and the three synthetic pilot sizes with read-only verification. The Node screen must complete 24 cases with 2,258 units. Never compare host process CPU directly to an invocation budget. Test lease loss and expiry, unknown provider outcomes, throttling, cancellation, wrong receipt bytes, quota exhaustion, and replaced revisions. Recheck the historical source manifest and both producer pins. Account inspection, deployment, and external benchmarking are separate gates.
 
 ## Dropbox simulation
 
@@ -88,7 +88,7 @@ Review the Debug shell captures of the empty window, inventory, selected preview
 
 ## Adversarial acceptance
 
-Test zero and one byte, 4 MiB boundaries, exact project caps and adjacent sizes, truncated streams, excessive suffixes, and compressible and incompressible inputs. Exercise simultaneous capability reuse, dropped final responses, stale leases, cursor resets, replaced pairs, missing identities, expired credentials, and disk exhaustion. Assert no promotion on a failed mandatory check, no execution or path escape, no duplicate commit, and no unaccounted remote liability. Review the [historical test matrix](wsprrypi-qualification.md) before designing new cases.
+Test zero and one byte, 4 MiB boundaries, exact project caps and adjacent sizes, truncated streams, excessive suffixes, and compressible and incompressible inputs. Exercise simultaneous capability reuse, dropped final responses, stale leases, cursor resets, replaced pairs, missing identities, expired credentials, and disk exhaustion. Assert no promotion on a failed mandatory check, no execution or path escape, no duplicate commit, and no unaccounted remote liability. Review the [historical test matrix](archive/qualification/wsprrypi-qualification.md) before designing new cases.
 
 For each assessment, compare all tasks and prohibitions with evidence. Record severity and correct confirmed findings within scope. Rerun affected checks, then repeat an independent full review against the original requirements. Perform at least two full reviews and continue until no actionable in-scope issues remain. Report failed, skipped, blocked, and unperformed checks separately. Do not mark an unmet requirement complete.
 

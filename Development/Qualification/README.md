@@ -1,6 +1,6 @@
 # Offline support intake qualification
 
-This is development-only research. The [historical evidence](../../docs/qualification-evidence.md) describes the measured candidates. The [engineering handoff](../../docs/wsprrypi-qualification.md) defines their limits. A passing local run establishes synthetic compatibility and regression coverage only. Public uploads remain unqualified.
+This is development-only research. The [historical evidence](../../docs/archive/qualification/qualification-evidence.md) describes the measured candidates. The [engineering handoff](../../docs/archive/qualification/wsprrypi-qualification.md) defines their limits. A passing local run establishes synthetic compatibility and regression coverage only. Public uploads remain unqualified.
 
 ## Run from the Support-Inbox repository root
 
@@ -35,6 +35,6 @@ Temporary runs include private synthetic inputs, derived ledger state, local dep
 - lab/screen/ retains the synthetic same-deployment consumer and dry setup. observations.json contains only operation classes, timing, outcomes, status, and match flags. The offline checks require the recorded topology and exercise missing evidence and threshold failures. They cannot independently authenticate provider logs.
 - The maintained WsprryPi reference supplies scripts/maintainer/inspect_received_support_bundle.py, support/dropbox-issuer/client.py, src/support_bundle_private_artifact.cpp, src/support_bundle_private_artifact.hpp, and src/json.hpp. The latter carries its own Niels Lohmann MIT notice in the pinned source. None of these files is vendored.
 
-WsprryPi-derived files are preserved under the [upstream MIT notice](LICENSE-WsprryPi.md), copyright © 2024 Lee Bussy. Existing SPDX declarations are preserved. The notice applies to the upstream material and does not choose a license for Support Inbox. Dependencies retain their respective licenses. Consult the [disposition inventory](../../docs/qualification-inventory.md) for original hashes, adaptations, and exclusions.
+WsprryPi-derived files are preserved under the [upstream MIT notice](LICENSE-WsprryPi.md), copyright © 2024 Lee Bussy. Existing SPDX declarations are preserved. The notice applies to the upstream material and does not choose a license for Support Inbox. Dependencies retain their respective licenses. Consult the [disposition inventory](../../docs/archive/qualification/qualification-inventory.md) for original hashes, adaptations, and exclusions.
 
 To compare a checkout with the validated executable snapshot, run `shasum -a 256 -c validated-source.sha256` from this directory. The manifest covers the transferred runtime inputs and launcher. Pinned reference files and random fixtures are separately hashed in each private run.

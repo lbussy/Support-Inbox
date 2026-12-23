@@ -1,6 +1,6 @@
 # Cloudflare Free budget
 
-The target is $0 additional recurring expense with existing capacity. The [qualification evidence](qualification-evidence.md) contains the full historical tables, methodology, published references, and [sanitized observations](local-qualification.csv). These are planning inputs. Recheck effective entitlements and shared consumption before any separately authorized external work.
+The target is $0 additional recurring expense with existing capacity. The [qualification evidence](archive/qualification/qualification-evidence.md) contains the full historical tables, methodology, published references, and [sanitized observations](archive/qualification/local-qualification.csv). These are planning inputs. Recheck effective entitlements and shared consumption before any separately authorized external work.
 
 ## Decision evidence
 
@@ -20,13 +20,13 @@ Eight examples require a mix respecting the proposed six-per-project cap. Six pr
 
 ## Option A budgets
 
-Use [ADR-019](decisions/ADR-019.md) for the current schedule. Four maximum submissions each give WsprryPi 100 MiB and QRSSMac 200 MiB before receipts. With four 16 KiB receipts per project, 99.9375 MiB and 49.9375 MiB respectively remain in the provisional partitions, subject to provider headroom. At 256 KiB, estimate 400 and 800 units and eight surrounding calls per project. Qualify both accounts independently including any APT consumption. See [the campaign split](phase-7-authorization.md).
+Use [ADR-019](decisions/ADR-019.md) for the current schedule. Four maximum submissions each give WsprryPi 100 MiB and QRSSMac 200 MiB before receipts. With four 16 KiB receipts per project, 99.9375 MiB and 49.9375 MiB respectively remain in the provisional partitions, subject to provider headroom. At 256 KiB, estimate 400 and 800 units and eight surrounding calls per project. Qualify both accounts independently including any APT consumption. See [the campaign split](archive/qualification/phase-7-authorization.md).
 
 ## Historical single-ledger comparison
 
 The following stress scenario predates the four-per-project limit. It remains useful for comparison and cannot be admitted by the current schedule.
 
-Use the [offline report](upload-qualification.md) and [screen observations](upload-screen.csv) alongside the published [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/). The following arithmetic assumes six 50 MiB and two 25 MiB submissions, one authorization and one completion per submission, and no renewal or rejected traffic. Transfer writes use the earlier hypothetical ten rows per attempt. Actual rows and index costs remain unknown.
+Use the [offline report](archive/qualification/upload-qualification.md) and [screen observations](archive/qualification/upload-screen.csv) alongside the published [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/). The following arithmetic assumes six 50 MiB and two 25 MiB submissions, one authorization and one completion per submission, and no renewal or rejected traffic. Transfer writes use the earlier hypothetical ten rows per attempt. Actual rows and index costs remain unknown.
 
 | Unit | 25 MiB units | 50 MiB units | Base Worker requests | Transfer writes once | Transfer writes at four attempts | Unit at 0.5 Mbit/s |
 |---|---:|---:|---:|---:|---:|---:|

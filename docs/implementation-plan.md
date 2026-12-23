@@ -4,9 +4,9 @@
 
 **17 December 2026 · Owner decision for support submissions.** Do not check Dropbox account space, request a temporary quota grant, or require a fresh storage reading before opening intake, issuing invitations, or accepting submissions. This supersedes earlier preflight and admission instructions. Keep project limits and existing access controls. If Dropbox rejects a write, report the failure and preserve the local export.
 
-**WsprryPi controlled beta update.** The deployed Worker no longer applies daily or cumulative submission limits to invitation or issue requests. Keep the historical counters, per-issue allowances, single-use PINs, expiry, guess limits, and per-artifact checks. Earlier references to daily slots and pair reservations describe previous policy. Generation 9 uses protocol 2 with a nonrestrictive required SemVer field (`0.0.0-0`). Option B passed controlled live verification with WsprryPi RC.2.4. [Gate J](phase-8-1-10-gate-j.md#activation-result) enabled one automatic submission per valid open WsprryPi issue and up to five concurrent single-use PINs for follow-ups and private contacts.
+**WsprryPi controlled beta update.** The deployed Worker no longer applies daily or cumulative submission limits to invitation or issue requests. Keep the historical counters, per-issue allowances, single-use PINs, expiry, guess limits, and per-artifact checks. Earlier references to daily slots and pair reservations describe previous policy. Generation 9 uses protocol 2 with a nonrestrictive required SemVer field (`0.0.0-0`). Option B passed controlled live verification with WsprryPi RC.2.4. [Gate J](archive/qualification/phase-8-1-10-gate-j.md#activation-result) enabled one automatic submission per valid open WsprryPi issue and up to five concurrent single-use PINs for follow-ups and private contacts.
 
-> This plan incorporates the owner's selection of Option A for application-specific Cloudflare accounts, a proposed partition model for bounded public intake, and [one Dropbox App Folder per project](decisions/ADR-022.md). Its authorization status, checkout assumptions, and Section 27 prompt describe the initial handoff. See the [roadmap](../ROADMAP.md), [current execution prompt](development/implementation-prompt.md), and [preservation inventory](qualification-inventory.md) for present status and replacements for the historical worktree. Source paths are relative to the named repository. No phase is authorized by this document.
+> This plan incorporates the owner's selection of Option A for application-specific Cloudflare accounts, a proposed partition model for bounded public intake, and [one Dropbox App Folder per project](decisions/ADR-022.md). Its authorization status, checkout assumptions, and Section 27 prompt describe the initial handoff. See the [roadmap](../ROADMAP.md), [current execution prompt](development/implementation-prompt.md), and [preservation inventory](archive/qualification/qualification-inventory.md) for present status and replacements for the historical worktree. Source paths are relative to the named repository. No phase is authorized by this document.
 
 - **Repository:** [lbussy/Support-Inbox](https://github.com/lbussy/Support-Inbox)
 - **Application name:** Support Inbox
@@ -258,14 +258,14 @@ The initial project will not:
 
 # 5. System architecture
 
-**Option A — selected.** Each project owns its domain, public endpoints, Worker, and SQLite-backed Durable Object ledger. The Support Inbox repository maintains one reusable coordinator implementation. There is no central support Cloudflare account or cross-account reservation service. The Mac will report combined usage and can remain offline during intake. The historical milestone 7.3 rehearsal used a single ledger. The [local model](option-a.md) now uses independent ledgers. The [WsprryPi controlled beta](phase-8-1.md#live-invitation-verification) is deployed. Multi-project operation and unrestricted public intake remain unqualified.
+**Option A — selected.** Each project owns its domain, public endpoints, Worker, and SQLite-backed Durable Object ledger. The Support Inbox repository maintains one reusable coordinator implementation. There is no central support Cloudflare account or cross-account reservation service. The Mac will report combined usage and can remain offline during intake. The historical milestone 7.3 rehearsal used a single ledger. The [local model](archive/qualification/option-a.md) now uses independent ledgers. The [WsprryPi controlled beta](archive/qualification/phase-8-1.md#live-invitation-verification) is deployed. Multi-project operation and unrestricted public intake remain unqualified.
 
 | Cloudflare account | Planned responsibilities | Proposed Dropbox display path |
 |---|---|---|
 | WsprryPi | `wsprrypi.net`, proposed `apt.wsprrypi.net` redirects, and proposed `support.wsprrypi.net` intake | `/Apps/Support Bundle Intake/WsprryPi/Incoming/` |
 | QRSSMac | Future domain, distribution, and support. Account creation deferred | `/Apps/QRSSMac Support/Incoming/` |
 
-The [Gate C snapshot](phase-7-authorization.md#wsprrypi-gate-c-snapshot) confirms the active WsprryPi zone and Free account. At inspection, the personal account hosted the beta issuer and neither proposed hostname appeared in the zone. Under [ADR-021](decisions/ADR-021.md), Cloudflare handles APT DNS, TLS, and redirects to GitHub-hosted releases. WsprryPi owns repository signing and must verify metadata and package paths separately. No APT Worker is assumed.
+The [Gate C snapshot](archive/qualification/phase-7-authorization.md#wsprrypi-gate-c-snapshot) confirms the active WsprryPi zone and Free account. At inspection, the personal account hosted the beta issuer and neither proposed hostname appeared in the zone. Under [ADR-021](decisions/ADR-021.md), Cloudflare handles APT DNS, TLS, and redirects to GitHub-hosted releases. WsprryPi owns repository signing and must verify metadata and package paths separately. No APT Worker is assumed.
 
 Deploy one project per configuration. Bind its project identity, endpoint, signing authority, ledger, provider grant, and allowed destination together. Reject another project's declarations, paths, and capabilities. Keep APT signing keys and publication permissions separate from diagnostic intake. Preserve the existing WsprryPi issuer until a separately authorized cutover. Domain moves, APT setup, and producer changes are outside this decision.
 
@@ -493,7 +493,7 @@ The proposed reservation lifetimes must be tested against slow upload connection
 
 **Current WsprryPi controlled beta.** Use a dedicated Dropbox App Folder for uploads and monitor its local copy on the Mac. Do not query account space, request quota grants, or gate submissions on a free-space floor. Daily and cumulative pair counters are historical. Preserve individual issue limits, single-use invitations, guessing protections, and local resource checks. If Dropbox rejects a write, report the failure, retain the local export, and reconcile any partial pair before retrying.
 
-**Future unrestricted public submissions.** If the maintainer decides to accept public submissions without a qualifying issue or a maintainer-issued PIN, complete [provider and Free-plan qualification](upload-qualification.md) before enabling that access. This prerequisite is outside the current release scope. The [controlled WsprryPi exceptions](decisions/ADR-027.md) do not extend to unrestricted intake.
+**Future unrestricted public submissions.** If the maintainer decides to accept public submissions without a qualifying issue or a maintainer-issued PIN, complete [provider and Free-plan qualification](archive/qualification/upload-qualification.md) before enabling that access. This prerequisite is outside the current release scope. The [controlled WsprryPi exceptions](decisions/ADR-027.md) do not extend to unrestricted intake.
 
 **Bounded public transport model only.** The following proposed allocations and ledger rules describe the offline design for unrestricted public intake. They do not establish reserved Dropbox capacity or authorize public intake.
 
@@ -1233,7 +1233,7 @@ Historical milestone 7.4.4 verified the WsprryPi App Folder and its empty `_Qual
     └── _Qualification/Incoming/
 ```
 
-Follow the [destination contract](../Contracts/Common/declaration.md#dropbox-destination-binding). Each registration sees its own root. Use `/Incoming/` for production and `/_Qualification/Incoming/` for synthetic qualification. The [WsprryPi direct Worker](invitations.md) stores paired files under a shared server-generated stem in the intake directory. The offline bounded coordinator uses a submission directory and appends `.receipt.json` to the encrypted filename. Verify compatibility and preserve original receipt bytes. Reporters never choose paths.
+Follow the [destination contract](../Contracts/Common/declaration.md#dropbox-destination-binding). Each registration sees its own root. For the original producer contracts use `/Incoming/` for production and `/_Qualification/Incoming/` for synthetic qualification. The [WsprryPi direct Worker](invitations.md) stores paired files under a shared server-generated stem in the intake directory. The offline bounded coordinator uses a submission directory and appends `.receipt.json` to the encrypted filename. Verify compatibility and preserve original receipt bytes. Reporters never choose paths.
 
 Limit normal discovery to the selected project’s intake directory. Use fresh credentials, stores, and cursors per account, registration, project, namespace, and environment. Preserve legacy material wherever the owner has moved it, including the previous WsprryPi sibling directory and the historical `/Support Bundle Intake/` and `/Project Support/` trees. Never migrate pending submissions or fall back to those roots. Preserve prior accounting records. Folder isolation does not partition the account quota.
 
@@ -1606,6 +1606,8 @@ Do not select or publish a software license without the repository owner's decis
 Do not invent signing identities, production domain names, Dropbox application identifiers, or credential values.
 
 ## 18.4 Proposed initial README
+
+Historical example. The links in this code block are relative to the repository root. See the [current README](../README.md) for the maintained entry points.
 
 ```markdown
 # Support Inbox
@@ -1989,7 +1991,7 @@ Live Dropbox validation requires separate authorization.
 ### Tasks
 
 - Review existing WsprryPi experimental implementation.
-- Align the Worker, Mac, and synthetic fixtures with ADR-022 locally under Gate B. Require cross-project rejection at identical relative paths. Follow the [revised Gate D sequence](phase-7-authorization.md#phase-744-app-folder-transition) before live qualification.
+- Align the Worker, Mac, and synthetic fixtures with ADR-022 locally under Gate B. Require cross-project rejection at identical relative paths. Follow the [revised Gate D sequence](archive/qualification/phase-7-authorization.md#phase-744-app-folder-transition) before live qualification.
 - Preserve the evidence from the original issuer. Its URLs were retired in historical milestone 8.1.9. Keep them disabled.
 - Evaluate bounded upload-session variants.
 - Implement local authorization and quota simulations.
@@ -1997,9 +1999,9 @@ Live Dropbox validation requires separate authorization.
 - Implement replay and concurrency protection.
 - For the bounded public transport only, implement static project reservations and enforce the aggregate limits in Section 6.6 across independent deployments.
 - Adapt the historical milestone 7.3 single-authority rehearsal to independent project ledgers. Verify the [destination contract](../Contracts/Common/declaration.md#dropbox-destination-binding) in the Worker, Mac, and fixtures together. Rerun compatibility and offline recovery tests before live testing.
-- For historical milestone 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Unrestricted public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over. See [historical milestone 7.6](phase-7-6.md).
-- [historical milestone 7.6 live result](phase-7-6.md#live-execution) · On 16 December 2026 UTC, the protected WsprryPi direct issuer on Cloudflare Free passed the 64 KiB canary and 25 MiB transfer across separate attempts. Independent readback matched both encrypted bundles and both receipts byte for byte, including SHA-256 and Dropbox content hashes. Intermittent pre-issuance 403 responses required bounded retries. Their cause remains unresolved.
-- After the historical milestone 7.6 pilot, the direct Worker was disabled, temporary credentials were revoked, and secret bindings were removed. [historical milestone 7.8](phase-7-authorization.md#phase-78-cleanup) removed the temporary Gate E deployment and four synthetic Dropbox files under Gate I on 16 December 2026 UTC. The live result establishes functional transport only. CPU thresholds and sustained Free viability remain unverified. The [subsequent controlled beta cutover](phase-8-1.md#activation-result) left unrestricted public intake and paid services off.
+- For historical milestone 7.6, restore the original issue-specific WsprryPi temporary upload links for controlled beta use only. The Worker limits link issuance. It cannot enforce uploaded byte counts before storage. Unrestricted public intake remains disabled. The previous session pilot stopped before transfer and its authorization does not carry over. See [historical milestone 7.6](archive/qualification/phase-7-6.md).
+- [historical milestone 7.6 live result](archive/qualification/phase-7-6.md#live-execution) · On 16 December 2026 UTC, the protected WsprryPi direct issuer on Cloudflare Free passed the 64 KiB canary and 25 MiB transfer across separate attempts. Independent readback matched both encrypted bundles and both receipts byte for byte, including SHA-256 and Dropbox content hashes. Intermittent pre-issuance 403 responses required bounded retries. Their cause remains unresolved.
+- After the historical milestone 7.6 pilot, the direct Worker was disabled, temporary credentials were revoked, and secret bindings were removed. [historical milestone 7.8](archive/qualification/phase-7-authorization.md#phase-78-cleanup) removed the temporary Gate E deployment and four synthetic Dropbox files under Gate I on 16 December 2026 UTC. The live result establishes functional transport only. CPU thresholds and sustained Free viability remain unverified. The [subsequent controlled beta cutover](archive/qualification/phase-8-1.md#activation-result) left unrestricted public intake and paid services off.
 - For separately authorized provider campaigns, reconcile the authorization plan with per-account deployments, credentials, isolation, and resource limits. Partition the proposed outstanding storage caps across deployments before testing. The shares must sum to at most 80 MiB during F1. The owner cancelled WsprryPi extended screening (7.7). The 7.6 pilot and 7.8 cleanup are complete. The [7.9 review](decisions/ADR-020.md#phase-79-wsprrypi-decision) recorded a functional pass and an owner-approved exception for WsprryPi controlled beta development only. Preserve outstanding liabilities and report any unverified performance targets. Charge each test reservation against both its test share and its project ceiling. Divide the separate traffic and operation budgets across deployments as well. Measure CPU and Free-plan compliance independently for each target account. Recheck each target account under Gate C before Gate E.
 - Implement uncertain-provider-operation recovery.
 - Implement authenticated completion records.
@@ -2020,7 +2022,7 @@ Live Dropbox validation requires separate authorization.
 - No paid capacity is required.
 - Failed tests do not trigger automatic fallback to unrestricted direct upload.
 
-Apply [ADR-020](decisions/ADR-020.md) and the [authorization plan](phase-7-authorization.md) per project. Qualify WsprryPi first through cleanup and the 7.9 evidence review. Require its own provider and CPU results, local multi-project isolation tests, and combined operating evidence for unrestricted public intake. The approved 7.9 exception satisfies the evidence prerequisite for controlled beta development only. Full storage and CPU requirements still apply to public intake. Use the two-case result for the WsprryPi decision. Report statistical targets that the sample cannot establish as unverified. Do not schedule extended screening.
+Apply [ADR-020](decisions/ADR-020.md) and the [authorization plan](archive/qualification/phase-7-authorization.md) per project. Qualify WsprryPi first through cleanup and the 7.9 evidence review. Require its own provider and CPU results, local multi-project isolation tests, and combined operating evidence for unrestricted public intake. The approved 7.9 exception satisfies the evidence prerequisite for controlled beta development only. Full storage and CPU requirements still apply to public intake. Use the two-case result for the WsprryPi decision. Report statistical targets that the sample cannot establish as unverified. Do not schedule extended screening.
 
 Defer QRSSMac provisioning and external work until after the first release. Repeat the gates independently and demonstrate combined operation before closing Phase 8 overall. Preserve both projects in the production definition of done.
 
@@ -2030,7 +2032,7 @@ Defer QRSSMac provisioning and external work until after the first release. Repe
 
 - **Objective:** Connect the existing WsprryPi reporting workflow to Support Inbox.
 
-The [Phase 9 producer integration](phase-8.md) was completed under Gate G. Further WsprryPi changes require separate authorization. The beta-only rollout permits a breaking transport change. Follow the [cutover checklist](decisions/ADR-020.md#beta-transition) for signed browser configuration, regenerated SSH packages and pinned commands, tester communication, and recovery. Preserve received submissions. Separate approvals covered Gate J activation and retirement of the personal issuer URLs.
+The [Phase 9 producer integration](archive/qualification/phase-8.md) was completed under Gate G. Further WsprryPi changes require separate authorization. The beta-only rollout permits a breaking transport change. Follow the [cutover checklist](decisions/ADR-020.md#beta-transition) for signed browser configuration, regenerated SSH packages and pinned commands, tester communication, and recovery. Preserve received submissions. Separate approvals covered Gate J activation and retirement of the personal issuer URLs.
 
 ### Tasks
 
@@ -2058,15 +2060,15 @@ The [Phase 9 producer integration](phase-8.md) was completed under Gate G. Furth
 
 ## Phase 10 — WsprryPi controlled beta activation
 
-The [first attempt](phase-8-1.md#operational-results) verified the original browser and standalone SSH deliveries. Activation stopped during manual fallback. The [repair merged into devel](https://github.com/WsprryPi/WsprryPi/commit/322a631a0bcfaca9a832651fe9d43bdc36c1dc24). Retain [ADR-024](decisions/ADR-024.md) recovery controls. Adopt [ADR-025](decisions/ADR-025.md) for the remaining work before QRSSMac.
+The [first attempt](archive/qualification/phase-8-1.md#operational-results) verified the original browser and standalone SSH deliveries. Activation stopped during manual fallback. The [repair merged into devel](https://github.com/WsprryPi/WsprryPi/commit/322a631a0bcfaca9a832651fe9d43bdc36c1dc24). Retain [ADR-024](decisions/ADR-024.md) recovery controls. Adopt [ADR-025](decisions/ADR-025.md) for the remaining work before QRSSMac.
 
 1. **8.1.1–5 · Preserve completed evidence.** Reuse verified grants, stored pairs, Mac checks, issuer, and existing storage protections. Monitoring resumed under the later Gate J approval.
-2. **8.1.6 · Gate G complete.** The [Gate G producer and package](phase-8-1.md#gate-g-result) were used for live verification. Any rollout must include the [merged browser consent repair](phase-8-1.md#browser-consent-repair). Keep the LAN UI on HTTP. Send through the Pi using the same transfer module as the standalone SSH package. Preserve consent, exact reviewed bytes, anonymous handoff, and local export. Require HTTPS for external traffic. No tester certificates or station origin enrollment.
-3. **8.1.7 · Operational verification.** [Both synthetic deliveries passed](phase-8-1.md#gate-j-verification-attempt). The anonymous manual redirect succeeded without an upload. The [browser consent repair](phase-8-1.md#browser-consent-repair) passed review. Preserve counters, retained pairs, and legacy recovery state.
-4. **8.1.8 · Controlled beta.** [Gate J activated with zero issue allowances and no invitations](phase-8-1.md#activation-result). Follow [ADR-026](decisions/ADR-026.md) for one-use six-digit invitations without GitHub, a signed policy without a File Request URL, and a signed `minimum_client_protocol` of 2 for the new beta. Use [24-hour one-use PINs and a long-lived signed policy](invitations.md#long-lived-policy) ending `2099-12-31T23:59:59Z`. No routine policy renewal or signing key rotation is planned. Keep guessing limits and Dropbox upload links independent. The [integrated producer and standalone package](invitations.md#final-gate-g-evidence) passed local reconciliation. The [activation record](phase-8-1.md#activation-result) covers hosted verification and staged recovery. Tester access requires a later decision. Preserve application and APT versions, SemVer checks, and receipt v1. Generation 7 originally used `minimum_upload_version` of `4.0.0-rc.2.2-devel` without the temporary qualification override. The [Worker and reader](invitations.md) passed offline interoperability and recovery checks. Activation verified denial and read-only monitoring. The subsequent generation 9 invitation test passed. Issue access remains closed after controlled verification. Preserve the direct-link risk boundary and disabled public intake.
-5. **8.1.9 · Retirement.** [Legacy production and preview URLs retired](phase-8-1.md#legacy-issuer-retirement) on 17 December 2026. Both legacy paths returned 404. Replacement packages and signed generation 7 verified. Preserve the disabled Worker and evidence.
+2. **8.1.6 · Gate G complete.** The [Gate G producer and package](archive/qualification/phase-8-1.md#gate-g-result) were used for live verification. Any rollout must include the [merged browser consent repair](archive/qualification/phase-8-1.md#browser-consent-repair). Keep the LAN UI on HTTP. Send through the Pi using the same transfer module as the standalone SSH package. Preserve consent, exact reviewed bytes, anonymous handoff, and local export. Require HTTPS for external traffic. No tester certificates or station origin enrollment.
+3. **8.1.7 · Operational verification.** [Both synthetic deliveries passed](archive/qualification/phase-8-1.md#gate-j-verification-attempt). The anonymous manual redirect succeeded without an upload. The [browser consent repair](archive/qualification/phase-8-1.md#browser-consent-repair) passed review. Preserve counters, retained pairs, and legacy recovery state.
+4. **8.1.8 · Controlled beta.** [Gate J activated with zero issue allowances and no invitations](archive/qualification/phase-8-1.md#activation-result). Follow [ADR-026](decisions/ADR-026.md) for one-use six-digit invitations without GitHub, a signed policy without a File Request URL, and a signed `minimum_client_protocol` of 2 for the new beta. Use [24-hour one-use PINs and a long-lived signed policy](invitations.md#long-lived-policy) ending `2099-12-31T23:59:59Z`. No routine policy renewal or signing key rotation is planned. Keep guessing limits and Dropbox upload links independent. The [integrated producer and standalone package](invitations.md#final-gate-g-evidence) passed local reconciliation. The [activation record](archive/qualification/phase-8-1.md#activation-result) covers hosted verification and staged recovery. Tester access requires a later decision. Preserve application and APT versions, SemVer checks, and receipt v1. Generation 7 originally used `minimum_upload_version` of `4.0.0-rc.2.2-devel` without the temporary qualification override. The [Worker and reader](invitations.md) passed offline interoperability and recovery checks. Activation verified denial and read-only monitoring. The subsequent generation 9 invitation test passed. Issue access remains closed after controlled verification. Preserve the direct-link risk boundary and disabled public intake.
+5. **8.1.9 · Retirement.** [Legacy production and preview URLs retired](archive/qualification/phase-8-1.md#legacy-issuer-retirement) on 17 December 2026. Both legacy paths returned 404. Replacement packages and signed generation 7 verified. Preserve the disabled Worker and evidence.
 
-[Post-activation verification](phase-8-1.md#live-invitation-verification) passed with rc.2.3, generation 9, and one synthetic invitation delivery. The [RC.2.4 issue test](phase-8-1.md#option-b-verification) also passed.
+[Post-activation verification](archive/qualification/phase-8-1.md#live-invitation-verification) passed with rc.2.3, generation 9, and one synthetic invitation delivery. The [RC.2.4 issue test](archive/qualification/phase-8-1.md#option-b-verification) also passed.
 
 **Operator manual complete.** [WsprryPi-Docs PR #39](https://github.com/WsprryPi/WsprryPi-Docs/pull/39) merged into the documentation repository’s devel branch at [49ecaf2](https://github.com/WsprryPi/WsprryPi-Docs/commit/49ecaf2ab3024d7a8e8e8fac70b0f1f43ff4ad15). The support overview, Maintenance index, and Support Bundle guide cover private invitations, consent, SSH alternatives, and recovery. The manual describes issue-based delivery conditionally. Communicate current invitation access separately before tester rollout.
 
@@ -2074,7 +2076,7 @@ Acceptance requires the same issue association or absence of an issue, case, v1 
 
 ### Option B
 
-**Complete.** The deployed Worker at `c57d2b7` passed [controlled live verification](phase-8-1.md#option-b-verification) with WsprryPi `657852a1` and the standalone package rebuilt from the release tag. The [offline harness](../Services/Cloudflare/README.md) verified issue and invitation request bodies from WsprryPi `3490ae22` against the candidate Worker using synthetic storage and provider responses. Invalid declarations made zero provider calls and left the full issue allowance available. Earlier Pi clients send an empty POST, and the pre-Option B Worker rejects a nonempty body on an enabled issue. Since [Gate J](phase-8-1-10-gate-j.md#activation-result), each valid open WsprryPi issue qualifies automatically once. Follow-ups and private contacts use one-time PINs. Invitations remain available.
+**Complete.** The deployed Worker at `c57d2b7` passed [controlled live verification](archive/qualification/phase-8-1.md#option-b-verification) with WsprryPi `657852a1` and the standalone package rebuilt from the release tag. The [offline harness](../Services/Cloudflare/README.md) verified issue and invitation request bodies from WsprryPi `3490ae22` against the candidate Worker using synthetic storage and provider responses. Invalid declarations made zero provider calls and left the full issue allowance available. Earlier Pi clients send an empty POST, and the pre-Option B Worker rejects a nonempty body on an enabled issue. Since [Gate J](archive/qualification/phase-8-1-10-gate-j.md#activation-result), each valid open WsprryPi issue qualifies automatically once. Follow-ups and private contacts use one-time PINs. Invitations remain available.
 
 **Selected follow-up.** [Phase 11](#phase-11--issue-and-pin-intake) replaces individual issue approvals after a separately authorized rollout. The preceding status describes the deployed beta.
 
@@ -2103,7 +2105,7 @@ Before opening access, use synthetic fixtures and isolated provider doubles to v
 
 ## Phase 11 — Issue and PIN intake
 
-[ADR-027](decisions/ADR-027.md) governs this phase. [Local implementation and adversarial results](phase-8-1-10.md) cover Gate B only. [R19 Gates C, E, and F closed](phase-8-1-10-qualification-r19.md#accepted-closeout) with an owner-approved exception for the final 403. All three authorization workflows passed with simulated links. [Actual synthetic delivery](phase-8-1-10-delivery.md) passed Gates B, C, D and F. All three pairs verified through the local issuer. [Readiness assessment 1](phase-8-1-10-readiness.md#result) closed. The owner accepted [two controlled exceptions](decisions/ADR-027.md#controlled-activation-exceptions). [Gate J activated](phase-8-1-10-gate-j.md#activation-result) on 21 December 2026. Both production paths passed delivery and decryption. Keep the deployed issue map closed. Use the existing Worker, direct-beta Durable Object, Dropbox transport, and Mac reader. Freeze both WsprryPi RC.2.4 clients, signed policy validation, consent, Option B and invitation wire formats, destinations, encryption, archive, and receipt schema 1.
+[ADR-027](decisions/ADR-027.md) governs this phase. [Local implementation and adversarial results](archive/qualification/phase-8-1-10.md) cover Gate B only. [R19 Gates C, E, and F closed](archive/qualification/phase-8-1-10-qualification-r19.md#accepted-closeout) with an owner-approved exception for the final 403. All three authorization workflows passed with simulated links. [Actual synthetic delivery](archive/qualification/phase-8-1-10-delivery.md) passed Gates B, C, D and F. All three pairs verified through the local issuer. [Readiness assessment 1](archive/qualification/phase-8-1-10-readiness.md#result) closed. The owner accepted [two controlled exceptions](decisions/ADR-027.md#controlled-activation-exceptions). [Gate J activated](archive/qualification/phase-8-1-10-gate-j.md#activation-result) on 21 December 2026. Both production paths passed delivery and decryption. Keep the deployed issue map closed. Use the existing Worker, direct-beta Durable Object, Dropbox transport, and Mac reader. Freeze both WsprryPi RC.2.4 clients, signed policy validation, consent, Option B and invitation wire formats, destinations, encryption, archive, and receipt schema 1.
 
 1. **Issue admission.** Validate the existing protocol 2 request before any external lookup. Query only the fixed WsprryPi/WsprryPi repository using the canonical positive issue number. Require the matching number, repository, stable issue identity, open state, and absence of a pull request marker. Locked open issues qualify. Reject redirects, mismatches, and malformed results. Distinguish invalid or closed issues from temporary lookup failure, rate limiting, and timeout using existing denial and unavailable responses. Never authorize from stale results. Leave the allowance untouched on lookup failure. PIN redemption remains independent of GitHub.
 2. **One durable charge.** In one SQLite transaction, recheck enablement, generation, deadline, and unspent status, charge the issue, and persist its server-generated stem and expected pair before requesting links. Use the existing issue counter and retain stable identity to detect renumbering or transfers. Treat every prior positive production count as spent, including beta tests. Preserve historical counts above one. Resolve ambiguous migration records before activation. Never fall back to the legacy issue map for extra grants. Preserve the charge across restarts, policy changes, closure, reopening, and rollback.
@@ -2167,7 +2169,7 @@ Completed. Enforce [ADR-028](decisions/ADR-028.md) during inspection, retention,
 
 ## Phase 16 — External application definitions
 
-Discover each new application folder directly under the selected Dropbox Support Inbox parent. After one-time setup, the installed Mac app monitors encrypted submissions without custom JSON, rebuilding, or restarting. Follow the [detailed design and failure cases](development/application-definitions-plan.md). Supply verified onboarding steps for the Phase 17 adopter guide.
+Discover each new application folder directly under the selected Dropbox Support Inbox parent. After one-time setup, the installed Mac app monitors encrypted submissions without custom JSON, rebuilding, or restarting. Follow the [detailed design and failure cases](archive/development/application-definitions-plan.md). Supply verified onboarding steps for the Phase 17 adopter guide.
 
 ### Tasks
 
@@ -2194,7 +2196,7 @@ Discover each new application folder directly under the selected Dropbox Support
 
 ### Prospective adopter guide
 
-- Follow the [documentation prompt](development/phase-17-prompt.md). Verify the Phase 16 Dropbox folder setup, encrypted review, Branding and Configuration imports, optional Projects overrides, Reload Definitions, validation, and recovery workflow with a synthetic project.
+- Use the [documentation regression criteria](archive/development/regression-criteria.md#phase-17--documentation). Verify the Phase 16 Dropbox folder setup, encrypted review, Branding and Configuration imports, optional Projects overrides, Reload Definitions, validation, and recovery workflow with a synthetic project.
 
 - Link from the README to a guide explaining who the app serves, supported workflows, prerequisites, account requirements, costs, and privacy responsibilities.
 - Walk through an offline evaluation with synthetic data. Explain what changes for live intake, current limitations, troubleshooting, and where to get help. Label QRSSMac online integration as deferred.
@@ -2222,12 +2224,12 @@ Discover each new application folder directly under the selected Dropbox Support
 
 - Required in-scope tests pass with no unresolved critical or high-severity security defect.
 - The supported local environment and reproducible build procedure are documented.
-- Retain the [controlled WsprryPi beta qualification](phase-8-1-10-gate-j.md#activation-result) and [accepted risks](decisions/ADR-027.md). No additional provider activation or unrestricted intake is included.
+- Retain the [controlled WsprryPi beta qualification](archive/qualification/phase-8-1-10-gate-j.md#activation-result) and [accepted risks](decisions/ADR-027.md). No additional provider activation or unrestricted intake is included.
 - Binary distribution, Developer ID distribution signing, notarization, installer delivery, and publication are outside this phase. Historical publication gates confer no authority.
 
 ---
 
-## Deferred work
+## Post-release work
 
 ## Phase 19 — QRSSMac producer integration
 
@@ -2257,6 +2259,14 @@ If the owner separately selects Phase 19, provision QRSSMac under the applicable
 - QRSSMac-specific limits are enforced.
 - Collection failures remain diagnostically useful.
 - Native UI and accessibility review is completed.
+
+---
+
+## Phase 20 — Automated Standard Report submissions
+
+**Development complete.** Start with the [setup guide](integrate-your-app.md) for deployment. For the original scope, see the [implementation plan](development/phase-20-plan.md) and [phase prompt](development/phase-20-prompt.md). Use the [review map](../Services/Cloudflare/standard/README.md) to locate the independent Worker, client, and offline checks. Keep the existing producer deployments separate. The new path uses a dedicated App Folder with `/Reports`, local Dropbox desktop sync, and bounded upload sessions.
+
+Separate live qualification requires the [developer walkthrough](integrate-your-app.md) from a fresh checkout with independent accounts, both admission paths, approved Mac decryption, local recovery after failed delivery, and Section 7.2 measurements on Free. Offline results do not close the external gates in Section 21.
 
 ---
 
